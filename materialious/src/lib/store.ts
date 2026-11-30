@@ -52,6 +52,7 @@ export {
 	interfaceSearchHistoryEnabled,
 	interfaceAllowInsecureRequests,
 	interfaceDisableAutoUpdate,
+	interfaceCustomTitleBar,
 	interfaceAndroidUseNativeShare,
 	interfaceAdvancedThemingStore,
 	interfaceBorderRadiusStore,

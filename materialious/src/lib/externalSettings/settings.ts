@@ -47,6 +47,7 @@ import {
 	engineCullYTStore,
 	interfaceAllowInsecureRequests,
 	interfaceDisableAutoUpdate,
+	interfaceCustomTitleBar,
 	interfaceAndroidUseNativeShare,
 	playerAndroidPauseOnNetworkChange,
 	playerAndroidAutoFullscreen,
@@ -332,6 +333,12 @@ export const persistedStores: PersistedStore<any>[] = [
 		name: 'preserveTranslation',
 		store: interfacePreserveTranslation,
 		schema: zBoolean
+	},
+	{
+		name: 'customTitleBar',
+		store: interfaceCustomTitleBar,
+		schema: zBoolean,
+		excludeFromBookmarklet: true
 	},
 	{
 		name: 'showMobileBackButton',

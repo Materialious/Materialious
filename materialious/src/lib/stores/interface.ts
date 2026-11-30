@@ -89,6 +89,9 @@ export const interfaceDisableAutoUpdate = persist(
 	createStorage(),
 	'disableAutoUpdate'
 );
+// The Electron desktop app draws its own title bar/top toolbar by default,
+// with the native one available as a fallback.
+export const interfaceCustomTitleBar = persist(writable(true), createStorage(), 'customTitleBar');
 export const interfaceAndroidUseNativeShare = persist(
 	writable(true),
 	createStorage(),

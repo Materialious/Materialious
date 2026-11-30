@@ -388,6 +388,11 @@
 		"hideShorts": "Hide shorts",
 		"allowInsecureRequests": "Allow insecure requests",
 		"disableAutoUpdate": "Disable automatic updates",
+		"customTitleBar": "Use custom title bar",
+		"minimizeWindow": "Minimize",
+		"maximizeWindow": "Maximize",
+		"restoreWindow": "Restore",
+		"closeWindow": "Close",
 		"androidNativeShare": "Use native share",
 		"backendEngine": {
 			"warning": "Advanced settings! For experienced users only. Do not change unless you know what you’re doing.",

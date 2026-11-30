@@ -8,7 +8,7 @@ import {
 	SabrStream,
 	type DownloadFormatSelection
 } from '@materialious/shared/download';
-import { app, BrowserWindow, dialog, ipcMain, session } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, session, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
 import electronIsDev from 'electron-is-dev';
 import { autoUpdater } from 'electron-updater';
 import { createWriteStream } from 'node:fs';
@@ -57,6 +57,8 @@ app.on('certificate-error', (event, webContents, url, error, certificate, callba
 
 // Handle when all of our windows are close (platforms have their own expectations).
 app.on('window-all-closed', function () {
+	// Recreating the main window to switch title bars momentarily closes every window.
+	if (myCapacitorApp.isRecreatingWindow()) return;
 	// On OS X it is common for applications and their menu bar
 	// to stay active until the user quits explicitly with Cmd + Q
 	if (process.platform !== 'darwin') {
@@ -102,6 +104,36 @@ ipcMain.handle('setAllowInsecureSSL', async (_, allow) => {
 	await session.defaultSession.clearCache();
 
 	return allowInsecureSSL;
+});
+
+function isMainWindowSender(event: IpcMainEvent | IpcMainInvokeEvent): boolean {
+	const window = myCapacitorApp.getMainWindow();
+	return !!window && !window.isDestroyed() && event.sender === window.webContents;
+}
+
+ipcMain.on('window-control', (event, action) => {
+	if (!isMainWindowSender(event)) return;
+	if (action === 'minimize' || action === 'maximize' || action === 'close') {
+		myCapacitorApp.windowControl(action);
+	}
+});
+
+ipcMain.handle('window-maximized', (event) => {
+	if (!isMainWindowSender(event)) throw new Error('Invalid window request');
+	return myCapacitorApp.isWindowMaximized();
+});
+
+ipcMain.handle('get-custom-title-bar', (event) => {
+	if (!isMainWindowSender(event)) throw new Error('Invalid window request');
+	return myCapacitorApp.getCustomTitleBar();
+});
+
+ipcMain.handle('set-custom-title-bar', async (event, enabled: boolean) => {
+	if (!isMainWindowSender(event) || typeof enabled !== 'boolean') {
+		throw new Error('Invalid window request');
+	}
+	await myCapacitorApp.setCustomTitleBar(enabled);
+	return myCapacitorApp.getCustomTitleBar();
 });
 
 ipcMain.handle('doUpdateCheck', async (_, disableAutoUpdate) => {

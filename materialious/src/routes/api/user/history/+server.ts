@@ -80,14 +80,18 @@ export async function POST({ locals, request }) {
 		const cullingDate = new Date();
 		cullingDate.setDate(cullingDate.getDate() - cullingDays);
 
-		getSequelize().UserHistoryTable.destroy({
-			where: {
-				UserId: locals.userId,
-				watched: {
-					[Op.lt]: cullingDate
+		// Not awaited so the response isn't delayed, but a failure must be caught:
+		// an unhandled rejection terminates the Node process.
+		getSequelize()
+			.UserHistoryTable.destroy({
+				where: {
+					UserId: locals.userId,
+					watched: {
+						[Op.lt]: cullingDate
+					}
 				}
-			}
-		});
+			})
+			.catch((err) => console.error('Failed to cull watch history:', err));
 	}
 
 	return new Response();

@@ -42,7 +42,9 @@ const ALLOWED_HEADERS = [
 	'Cookie'
 ].join(', ');
 
-const allowedBaseDomains: string[] = [
+// Built-in domains are only reachable on their scheme's default port, so the
+// proxy can't be pointed at arbitrary services on those hosts.
+const builtInBaseDomains: string[] = [
 	'youtube.com',
 	'ytimg.com',
 	'googlevideo.com',
@@ -51,11 +53,16 @@ const allowedBaseDomains: string[] = [
 	'googleapis.com'
 ];
 
+// Operator-configured domains may use any port.
+const operatorBaseDomains: string[] = [];
+
 if (WHITELIST_BASE_DOMAIN) {
 	for (const baseDomain of WHITELIST_BASE_DOMAIN.split(',')) {
-		if (baseDomain) allowedBaseDomains.push(baseDomain);
+		if (baseDomain) operatorBaseDomains.push(baseDomain);
 	}
 }
+
+const MAX_REDIRECTS = 5;
 
 const dynamicAllowDomainsEnvVars = [
 	PUBLIC_DEFAULT_DEARROW_THUMBNAIL_INSTANCE,
@@ -83,6 +90,34 @@ for (const dynamicDomain of dynamicAllowDomainsEnvVars) {
 // CA was requested), and when we do we also use undici's own fetch so the
 // dispatcher and fetch come from the same copy.
 let dispatcher: Agent | undefined;
+
+type ProxyRestrictions = NonNullable<ReturnType<typeof isOwnBackend>>;
+
+function isAllowedTarget(
+	url: URL,
+	restrictions: ProxyRestrictions,
+	userId: string | undefined
+): boolean {
+	if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
+
+	if (dynamicAllowDomains.includes(url.host)) return true;
+
+	const baseDomain = tldParse(url.hostname).domain;
+	if (baseDomain) {
+		if (operatorBaseDomains.includes(baseDomain)) return true;
+		if (builtInBaseDomains.includes(baseDomain) && url.port === '') return true;
+	}
+
+	// allowAnyProxy allows a instance owner to bypass the whitelist.
+	// BUT is extremely strict.
+	// AND I still don't recommend this.
+	return (
+		restrictions.allowAnyProxy &&
+		restrictions.requireAuth &&
+		!restrictions.registrationAllowed &&
+		!!userId
+	);
+}
 
 const certPath = PROXY_TRUST_CA;
 if (certPath && fs.existsSync(certPath)) {
@@ -120,23 +155,8 @@ async function proxyRequest(
 		throw error(400, 'Invalid URL');
 	}
 
-	const baseDomain = tldParse(urlToProxyObj.host).domain;
-
-	if (
-		!dynamicAllowDomains.includes(urlToProxyObj.host) &&
-		(!baseDomain || !allowedBaseDomains.includes(baseDomain))
-	) {
-		// allowAnyProxy allows a instance owner to bypass the whitelist.
-		// BUT is extremely strict.
-		// AND I still don't recommend this.
-		if (
-			!backendRestrictions.allowAnyProxy ||
-			!backendRestrictions.requireAuth ||
-			backendRestrictions.registrationAllowed ||
-			!userId
-		) {
-			throw error(400, 'URL not whitelisted');
-		}
+	if (!isAllowedTarget(urlToProxyObj, backendRestrictions, userId)) {
+		throw error(400, 'URL not whitelisted');
 	}
 
 	const requestHeaders = new Headers(request.headers);
@@ -166,9 +186,11 @@ async function proxyRequest(
 		requestHeaders.delete('authorization');
 	}
 
+	// Redirects are followed by hand so every hop is checked against the
+	// whitelist; letting fetch follow them would allow an open redirect on an
+	// allowed domain to reach internal services.
 	const requestOptions: RequestInit = {
-		method: request.method,
-		redirect: sid ? 'manual' : 'follow',
+		redirect: 'manual',
 		headers: requestHeaders,
 		credentials: 'same-origin',
 		...(request.body ? { duplex: 'half' } : {})
@@ -190,42 +212,94 @@ async function proxyRequest(
 	// global one, so only rely on the parts that actually get read off of it.
 	type ProxiedResponse = Pick<Response, 'status' | 'headers' | 'body'>;
 
-	let response: ProxiedResponse | undefined;
-	let errorMsg = '';
-	try {
-		const target = urlToProxyObj.toString();
-		const signal = AbortSignal.timeout(10000);
+	const signal = AbortSignal.timeout(10000);
 
-		// Keep fetch paired with the dispatcher it was created by.
-		response = dispatcher
-			? ((await undiciFetch(target, {
-					...requestOptions,
-					body,
-					signal,
-					dispatcher
-				})) as unknown as ProxiedResponse)
-			: await fetch(target, { ...requestOptions, body, signal });
-	} catch (err) {
-		const cause = (err as any)?.cause;
-		errorMsg = cause?.code
-			? `${(err as any).toString()} (${cause.code}: ${cause.message})`
-			: (err as any).toString();
-		console.warn('Proxy failed with error: ', errorMsg);
-	}
+	const upstreamFetch = async (
+		target: URL,
+		method: string,
+		requestBody: any
+	): Promise<ProxiedResponse> => {
+		try {
+			// Keep fetch paired with the dispatcher it was created by.
+			return dispatcher
+				? ((await undiciFetch(target.toString(), {
+						...requestOptions,
+						method,
+						body: requestBody,
+						signal,
+						dispatcher
+					})) as unknown as ProxiedResponse)
+				: await fetch(target.toString(), { ...requestOptions, method, body: requestBody, signal });
+		} catch (err) {
+			// Details stay in the server log: echoing connection errors back
+			// would let callers probe which hosts and ports are reachable.
+			const cause = (err as any)?.cause;
+			const detail = cause?.code
+				? `${(err as any).toString()} (${cause.code}: ${cause.message})`
+				: (err as any).toString();
+			console.warn(`Proxy request to ${target.host} failed: ${detail}`);
+			throw error(500, 'Upstream request failed');
+		}
+	};
 
-	if (!response || errorMsg) {
-		throw error(500, errorMsg);
-	}
+	let target = urlToProxyObj;
+	let method = request.method;
+	let response = await upstreamFetch(target, method, body);
 
-	if (sid && response.status >= 300 && response.status < 400) {
+	for (let redirects = 0; ; redirects++) {
+		const location = response.headers.get('location');
+		if (response.status < 300 || response.status >= 400 || response.status === 304 || !location) {
+			break;
+		}
+
 		await response.body?.cancel();
-		throw error(502, 'Unexpected authenticated redirect');
+
+		if (sid) throw error(502, 'Unexpected authenticated redirect');
+		if (redirects >= MAX_REDIRECTS) throw error(502, 'Too many redirects');
+
+		let next: URL;
+		try {
+			next = new URL(location, target);
+		} catch {
+			throw error(502, 'Invalid redirect');
+		}
+
+		if (!isAllowedTarget(next, backendRestrictions, userId)) {
+			throw error(400, 'Redirect target not whitelisted');
+		}
+
+		// Same method rewriting browsers apply when following redirects.
+		if (
+			response.status === 303 ||
+			((response.status === 301 || response.status === 302) && method === 'POST')
+		) {
+			method = method === 'HEAD' ? 'HEAD' : 'GET';
+			body = undefined;
+			requestHeaders.delete('content-type');
+		}
+
+		// Credentials must not follow a redirect to a different origin.
+		if (next.origin !== target.origin) {
+			requestHeaders.delete('authorization');
+		}
+
+		requestHeaders.set('host', next.host);
+		requestHeaders.set('origin', next.origin);
+		target = next;
+		response = await upstreamFetch(target, method, body);
 	}
 
 	const responseHeaders = new Headers(response.headers);
 	responseHeaders.delete('content-encoding');
 	responseHeaders.delete('content-length');
 	responseHeaders.delete('set-cookie');
+
+	// Upstream content is served from this origin. Without these headers, a
+	// whitelisted host that serves user-uploaded files (storage.googleapis.com)
+	// could deliver HTML that runs script with access to the user's session and
+	// stored encryption keys. Neither header affects fetch(), <video> or <img>.
+	responseHeaders.set('Content-Security-Policy', "default-src 'none'; sandbox");
+	responseHeaders.set('X-Content-Type-Options', 'nosniff');
 
 	return new Response(response.body, {
 		status: response.status,

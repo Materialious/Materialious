@@ -154,6 +154,15 @@ services:
       # PUBLIC_RATE_LIMIT_DISABLED is a deprecated alias that also works.
       RATE_LIMIT_DISABLED: "false"
 
+      # Rate limits are applied per client IP. Behind a reverse proxy every
+      # request appears to come from the proxy, so all users share one limit
+      # (a few failed logins would lock everyone out). Set these so the real
+      # client IP is used. XFF_DEPTH is the number of trusted proxies in front
+      # of Materialious. Only set them when a proxy is present: otherwise
+      # clients can spoof the header to dodge limits.
+      # ADDRESS_HEADER: "X-Forwarded-For"
+      # XFF_DEPTH: "1"
+
       # Number of days to keep watch history before automatic deletion.
       # Set to "-1" to keep history forever. Defaults to 365 days.
       HISTORY_CULLING: "365"

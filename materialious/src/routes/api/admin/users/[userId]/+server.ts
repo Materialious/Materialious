@@ -1,4 +1,4 @@
-import { getUser } from '#lib/server/user';
+import { deleteUserAndData, getUser } from '#lib/server/user';
 import { getSequelize } from '#lib/server/database';
 import { error } from '@sveltejs/kit';
 import { isAdminUsername } from '#lib/shared/index';
@@ -11,8 +11,7 @@ export async function DELETE({ locals, params }) {
 		throw error(403);
 	}
 
-	const sequelize = getSequelize();
-	const targetUser = await sequelize.UserTable.findOne({
+	const targetUser = await getSequelize().UserTable.findOne({
 		where: { id: params.userId }
 	});
 
@@ -20,10 +19,7 @@ export async function DELETE({ locals, params }) {
 		throw error(404);
 	}
 
-	await sequelize.ChannelSubscriptionTable.destroy({ where: { UserId: params.userId } });
-	await sequelize.UserKeyValueTable.destroy({ where: { UserId: params.userId } });
-	await sequelize.UserHistoryTable.destroy({ where: { UserId: params.userId } });
-	await targetUser.destroy();
+	await deleteUserAndData(params.userId);
 
 	return new Response();
 }

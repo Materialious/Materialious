@@ -26,7 +26,11 @@ const strictLimiter = new RateLimiter({
 	IP: [10, 'm']
 });
 
-const quickConnectLimiter = new RateLimiter({
+const moderateLimiter = new RateLimiter({
+	IP: [60, 'm']
+});
+
+const relaxedLimiter = new RateLimiter({
 	IP: [120, 'm']
 });
 
@@ -36,10 +40,55 @@ const sensitiveRoutes = new Set([
 	'/api/user/2fa/verify',
 	'/api/user/create',
 	'/api/user/login',
+	'/api/user/passwordReset',
 	'/api/invidious/login'
 ]);
 
+// Endpoints that are expensive to serve or reveal whether an account exists.
+// The proxy is deliberately absent: video playback sends it many requests per
+// second, so a per-IP cap there would break normal viewing.
+const moderateRoutes = new Set([
+	'/api/captcha',
+	'/api/poToken',
+	'/api/download',
+	'/api/download/formats',
+	'/api/user/[userId]/public'
+]);
+
+function isRelaxedRoute(routeId: string): boolean {
+	return (
+		routeId === '/api/user/quickConnect' ||
+		routeId.startsWith('/api/user/quickConnect/') ||
+		routeId === '/api/watchParty/[roomId]'
+	);
+}
+
+async function rateLimited(event: Parameters<typeof strictLimiter.isLimited>[0]) {
+	if (RATE_LIMIT_DISABLED || PUBLIC_RATE_LIMIT_DISABLED) return undefined;
+
+	// Match the resolved route so percent-encoded URLs cannot bypass limits.
+	const routeId = event.route.id ?? '';
+	const limiter = sensitiveRoutes.has(routeId)
+		? strictLimiter
+		: moderateRoutes.has(routeId)
+			? moderateLimiter
+			: isRelaxedRoute(routeId)
+				? relaxedLimiter
+				: undefined;
+
+	if (!limiter || !(await limiter.isLimited(event))) return undefined;
+
+	return new Response(JSON.stringify({ error: 'Too Many Requests' }), {
+		status: 429,
+		headers: { 'Content-Type': 'application/json' }
+	});
+}
+
 export async function handle({ event, resolve }) {
+	// Rate limits apply whether or not internal auth is enabled.
+	const limitedResponse = await rateLimited(event);
+	if (limitedResponse) return limitedResponse;
+
 	if (!isOwnBackend()?.internalAuth) {
 		return await resolve(event);
 	}
@@ -78,28 +127,6 @@ export async function handle({ event, resolve }) {
 			const userId = unsign(token, COOKIE_SECRET);
 			if (userId) {
 				event.locals.userId = userId;
-			}
-		}
-	}
-
-	if (!RATE_LIMIT_DISABLED && !PUBLIC_RATE_LIMIT_DISABLED) {
-		const tooManyRequests = () =>
-			new Response(JSON.stringify({ error: 'Too Many Requests' }), {
-				status: 429,
-				headers: { 'Content-Type': 'application/json' }
-			});
-
-		// Match the resolved route so percent-encoded URLs cannot bypass limits.
-		const routeId = event.route.id ?? '';
-		if (sensitiveRoutes.has(routeId)) {
-			if (await strictLimiter.isLimited(event)) {
-				return tooManyRequests();
-			}
-		}
-
-		if (routeId === '/api/user/quickConnect' || routeId.startsWith('/api/user/quickConnect/')) {
-			if (await quickConnectLimiter.isLimited(event)) {
-				return tooManyRequests();
 			}
 		}
 	}

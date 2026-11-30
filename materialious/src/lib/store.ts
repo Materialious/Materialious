@@ -61,6 +61,7 @@ export {
 	invidiousInstanceStore,
 	backendInUseStore,
 	invidiousAuthStore,
+	notificationsClearedAtStore,
 	returnYtDislikesStore,
 	returnYTDislikesInstanceStore,
 	engineCullYTStore,

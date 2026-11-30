@@ -29,7 +29,8 @@
 		hideSearchStore,
 		keybindStore,
 		interfaceMobileBackButtonStore,
-		videoQueueStore
+		videoQueueStore,
+		notificationsClearedAtStore
 	} from '#lib/store';
 	import { Capacitor } from '@capacitor/core';
 	import ui from 'beercss';
@@ -68,6 +69,13 @@
 
 	let mobileSearchShow = $state(false);
 	let notifications: Notification[] = $state([]);
+	const newNotifications = $derived(
+		notifications.filter((video) => video.published > $notificationsClearedAtStore)
+	);
+
+	function clearNotifications() {
+		notificationsClearedAtStore.set(Math.max(...newNotifications.map((video) => video.published)));
+	}
 	let playerIsPip = $state(false);
 	let isAndroidPictureInPicture = $state(false);
 	let showWatchParty = $state(page.url.searchParams.get('room') !== null);
@@ -533,10 +541,10 @@
 						}}
 						><i>notifications</i>
 						<div class="badge secondary">
-							{#if notifications.length > 99}
+							{#if newNotifications.length > 99}
 								99+
 							{:else}
-								{notifications.length}
+								{newNotifications.length}
 							{/if}
 						</div>
 						<div class="tooltip bottom">{$_('layout.notifications')}</div>
@@ -597,15 +605,21 @@
 	<dialog class="right surface-container" id="dialog-notifications">
 		<header class="row">
 			<h4 class="max">{$_('layout.notifications')}</h4>
+			{#if newNotifications.length > 0}
+				<button class="transparent" onclick={clearNotifications}>
+					<i>clear_all</i>
+					<span>{$_('layout.clearNotifications')}</span>
+				</button>
+			{/if}
 			<button class="circle transparent" data-ui="#dialog-notifications" aria-label={$_('cancel')}
 				><i>close</i></button
 			>
 		</header>
-		{#if notifications.length === 0}
+		{#if newNotifications.length === 0}
 			<p class="notifications-empty">{$_('layout.noNewNotifications')}</p>
 		{:else}
 			<div class="notifications-list">
-				{#each notifications as notification (notification)}
+				{#each newNotifications as notification (notification)}
 					<article class="no-padding border notification-thumbnail">
 						<Thumbnail video={notification} sideways={true}></Thumbnail>
 					</article>

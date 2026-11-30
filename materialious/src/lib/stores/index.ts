@@ -64,7 +64,12 @@ export {
 	interfaceMobileBackButtonStore,
 	hideSearchStore
 } from './interface';
-export { invidiousInstanceStore, backendInUseStore, invidiousAuthStore } from './invidious';
+export {
+	invidiousInstanceStore,
+	backendInUseStore,
+	invidiousAuthStore,
+	notificationsClearedAtStore
+} from './invidious';
 export { returnYtDislikesStore, returnYTDislikesInstanceStore } from './ryd';
 export {
 	engineCullYTStore,

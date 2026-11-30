@@ -38,10 +38,12 @@
 		currentPage++;
 
 		const feed = await getFeed(100, currentPage);
-		if (feed.videos.length === 0) {
+		// Invidious puts unread videos in `notifications`, so a full page can have no `videos`.
+		const newVideos = [...feed.notifications, ...feed.videos];
+		if (newVideos.length === 0) {
 			event.detail.complete();
 		} else {
-			videos = [...videos, ...feed.videos, ...feed.notifications];
+			videos = [...videos, ...newVideos];
 			feedCacheStore.set({ ...get(feedCacheStore), subscription: videos });
 			event.detail.loaded();
 		}

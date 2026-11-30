@@ -12,9 +12,11 @@ import { buildSabrFormat } from 'googlevideo/utils';
 import { isUnrestrictedPlatform } from '#lib/backend';
 import { mintPoTokenForVideo } from '#lib/api/youtubejs/video';
 
-const ATTESTATION_RETRIES = 3;
 const PLAYER_RELOAD_RETRIES = 3;
 const PO_TOKEN_REFRESH_COOLDOWN_MS = 15_000;
+// Status 2 is reported on every response while attestation is pending, so
+// throttle the proactive refreshes it triggers (even failed ones).
+const PENDING_REFRESH_INTERVAL_MS = 15_000;
 
 function usesManifestPlayback(video: VideoPlay): boolean {
 	const info = video.ytjs?.video;
@@ -31,34 +33,13 @@ function sleep(ms: number): Promise<void> {
 	return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-// Primes BotGuard attestation state, without it SABR servers may
-// silently stop sending media mid-playback until the user seeks.
-// https://github.com/LuanRT/YouTube.js/issues/1121
-async function primeSabrAttestation(video: VideoPlay): Promise<void> {
-	if (!video.ytjs) return;
-
-	for (let attempt = 0; attempt < ATTESTATION_RETRIES; attempt++) {
-		try {
-			await video.ytjs.innertube.getAttestationChallenge('ENGAGEMENT_TYPE_UNBOUND');
-			return;
-		} catch (error) {
-			if (attempt === ATTESTATION_RETRIES - 1) {
-				console.warn('[SABR] Failed to prime attestation', error);
-				return;
-			}
-
-			await sleep(500 * (attempt + 1));
-		}
-	}
-}
-
 let lastPoTokenRefresh: { videoId: string; at: number } = { videoId: '', at: 0 };
 let poTokenRefresh: { videoId: string; promise: Promise<void> } | null = null;
 
 /**
  * Re-primes attestation and mints a fresh playback PoToken. Used when the
- * SABR server signals that attestation is required (stream protection
- * status 3) and by the playback stall watchdog.
+ * SABR server reports attestation as pending or required (stream protection
+ * status 2 or 3) and by the playback stall watchdog.
  */
 export async function refreshSabrSession(video: VideoPlay): Promise<void> {
 	if (!video.ytjs || usesManifestPlayback(video)) return;
@@ -73,13 +54,13 @@ export async function refreshSabrSession(video: VideoPlay): Promise<void> {
 		return;
 	}
 
+	const innertube = video.ytjs.innertube;
 	const refreshPromise = (async () => {
-		await primeSabrAttestation(video);
-
 		// Do not leave a rejected token available if minting fails. A failed
 		// refresh must propagate and must not start the success cooldown.
 		if (get(poTokenCacheStore)?.videoId === video.videoId) poTokenCacheStore.set(undefined);
-		await mintPoTokenForVideo(video.videoId, true);
+		// Primes attestation before minting from a fresh BotGuard challenge.
+		await mintPoTokenForVideo(video.videoId, true, innertube);
 
 		lastPoTokenRefresh = { videoId: video.videoId, at: Date.now() };
 	})();
@@ -105,7 +86,17 @@ export async function injectSabr(
 	if (signal?.aborted || !video.ytjs || !isUnrestrictedPlatform() || usesManifestPlayback(video))
 		return null;
 
-	await primeSabrAttestation(video);
+	// Do not start streaming until a PoToken minted against an attested
+	// session exists for this video. continueVideoPlayerYTjs normally provides
+	// one; mint here only if it is missing (e.g. it was cleared by a refresh).
+	if (get(poTokenCacheStore)?.videoId !== video.videoId) {
+		try {
+			await mintPoTokenForVideo(video.videoId, false, video.ytjs.innertube);
+		} catch (error) {
+			// onMintPoToken retries before each media request.
+			console.warn('[SABR] Failed to mint PoToken before playback', error);
+		}
+	}
 	if (signal?.aborted) return null;
 
 	const shakaPlayerAdapter = new ShakaPlayerAdapter(onSegmentActivity);
@@ -126,14 +117,27 @@ export async function injectSabr(
 	});
 
 	let lastProtectionStatus: number | undefined;
+	let lastPendingRefreshAt = 0;
 	shakaPlayerAdapter.setStreamProtectionHandler(async (status) => {
 		if (status !== lastProtectionStatus) {
-			// Status 2 is provisional access; receiving initial media does not
-			// prove that YouTube accepted the token. Log no token or signed URL.
+			// Log no token or signed URL.
 			console.debug('[SABR] Stream protection status:', status);
 			lastProtectionStatus = status;
 		}
-		if (status === 3) {
+		if (status === 2) {
+			// Pending: YouTube has not accepted the token and serves media only
+			// for a grace period (~1 minute) before rejecting it with status 3
+			// and stalling playback. Replace the token now, without blocking
+			// this response, so it is accepted before the grace period ends.
+			// This matches googlevideo's own SabrStream handling.
+			const now = Date.now();
+			if (now - lastPendingRefreshAt < PENDING_REFRESH_INTERVAL_MS) return;
+			lastPendingRefreshAt = now;
+			console.warn('[SABR] Attestation pending, refreshing PoToken');
+			refreshSabrSession(video).catch((error) =>
+				console.warn('[SABR] Pending attestation refresh failed', error)
+			);
+		} else if (status === 3) {
 			console.warn('[SABR] Server requested attestation, refreshing PoToken');
 			await refreshSabrSession(video);
 		}
@@ -149,7 +153,7 @@ export async function injectSabr(
 		// Let Shaka retry a mint failure instead of sending an unauthenticated
 		// request, which can use up the server's protection retry budget.
 		// Audio and video can request their next segment simultaneously.
-		pendingMint ??= mintPoTokenForVideo(video.videoId);
+		pendingMint ??= mintPoTokenForVideo(video.videoId, false, video.ytjs?.innertube);
 		try {
 			return await pendingMint;
 		} finally {

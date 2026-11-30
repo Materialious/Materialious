@@ -112,11 +112,20 @@
 	let bannerSrc = $derived(
 		proxyGoogleImage($channelCacheStore[slug]?.channel?.authorBanners?.[0]?.url ?? '')
 	);
+	let failedBannerSrc = $state<string | null>(null);
+	let showBanner = $derived(bannerSrc !== '' && bannerSrc !== failedBannerSrc);
 </script>
 
 {#if $channelCacheStore[slug]}
 	<div class="padding">
-		<img src={bannerSrc} width="100%" alt="Channel banner" />
+		{#if showBanner}
+			<img
+				src={bannerSrc}
+				width="100%"
+				alt="Channel banner"
+				onerror={() => (failedBannerSrc = bannerSrc)}
+			/>
+		{/if}
 		<div class="description">
 			<div>
 				<Author

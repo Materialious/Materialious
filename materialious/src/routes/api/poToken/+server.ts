@@ -17,7 +17,7 @@ export async function POST({ request, locals }) {
 	const data = zPoTokenGenSchema.safeParse(await request.json());
 
 	if (!data.success) {
-		throw error(400, data.error.message);
+		throw error(400, 'Invalid request');
 	}
 
 	const { requestKey, visitorData, forceRefresh } = data.data;
@@ -27,6 +27,7 @@ export async function POST({ request, locals }) {
 			status: 200
 		});
 	} catch (err) {
-		throw error(500, err instanceof Error ? err.message : 'Failed to generate PO token');
+		console.error('Failed to generate PO token:', err);
+		throw error(500, 'Failed to generate PO token');
 	}
 }

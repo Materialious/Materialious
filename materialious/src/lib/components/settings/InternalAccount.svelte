@@ -19,11 +19,15 @@
 	let deletePassword = $state('');
 	let isDeleting = $state(false);
 	let deleteFailed = $state(false);
+	let deleteTwoFactorRequired = $state(false);
+	let deleteTwoFactorToken = $state('');
 
 	function cancelDeleteAccount() {
 		showDeleteAccount = false;
 		deletePassword = '';
 		deleteFailed = false;
+		deleteTwoFactorRequired = false;
+		deleteTwoFactorToken = '';
 	}
 
 	async function deleteAccount(event: SubmitEvent) {
@@ -32,16 +36,27 @@
 		isDeleting = true;
 		deleteFailed = false;
 		try {
-			if (!(await deleteUserBackend(deletePassword, derivePassword))) {
+			const result = await deleteUserBackend(
+				deletePassword,
+				derivePassword,
+				deleteTwoFactorRequired ? deleteTwoFactorToken : undefined
+			);
+			if (result === 'two_factor_required') {
+				deleteTwoFactorRequired = true;
+				return;
+			}
+			if (result !== 'success') {
 				deleteFailed = true;
+				deletePassword = '';
 				return;
 			}
 			cancelDeleteAccount();
 			await materialiousLogout();
 		} catch {
 			deleteFailed = true;
-		} finally {
 			deletePassword = '';
+		} finally {
+			deleteTwoFactorToken = '';
 			isDeleting = false;
 		}
 	}
@@ -65,6 +80,8 @@
 	let confirmPassword = $state('');
 
 	let isResetting = $state(false);
+	let resetTwoFactorRequired = $state(false);
+	let resetTwoFactorToken = $state('');
 	let statusMessage = $state('');
 	let statusType = $state<'success' | 'error' | ''>('');
 	let settingsTransferMessage = $state('');
@@ -100,17 +117,28 @@
 
 		if (!derivePassword) return;
 		isResetting = true;
-		const success = await resetPasswordBackend(currentPassword, newPassword, derivePassword);
+		const result = await resetPasswordBackend(
+			currentPassword,
+			newPassword,
+			derivePassword,
+			resetTwoFactorRequired ? resetTwoFactorToken : undefined
+		).catch(() => 'failed' as const);
 		isResetting = false;
+		resetTwoFactorToken = '';
 
-		if (success) {
+		if (result === 'two_factor_required') {
+			resetTwoFactorRequired = true;
+		} else if (result === 'success') {
 			statusMessage = $_('layout.passwordResetSuccess');
 			statusType = 'success';
 			currentPassword = '';
 			newPassword = '';
 			confirmPassword = '';
+			resetTwoFactorRequired = false;
 		} else {
-			statusMessage = $_('layout.passwordResetFailed');
+			statusMessage = $_(
+				resetTwoFactorRequired ? 'twoFactor.invalidCode' : 'layout.passwordResetFailed'
+			);
 			statusType = 'error';
 		}
 	}
@@ -155,6 +183,27 @@
 		<input bind:value={confirmPassword} name="confirmPassword" type="password" required />
 		<label for="confirmPassword">{$_('layout.confirmPassword')}</label>
 	</div>
+
+	{#if resetTwoFactorRequired}
+		<p role="status">{$_('twoFactor.enterCode')}</p>
+		<div class="field label prefix surface-container-highest">
+			<i>security</i>
+			<input
+				id="reset-password-two-factor-code"
+				type="text"
+				bind:value={resetTwoFactorToken}
+				inputmode="numeric"
+				autocomplete="one-time-code"
+				pattern={'[0-9]{6}'}
+				minlength="6"
+				maxlength="6"
+				placeholder=" "
+				required
+				disabled={isResetting}
+			/>
+			<label for="reset-password-two-factor-code">{$_('twoFactor.code')}</label>
+		</div>
+	{/if}
 
 	{#if statusMessage}
 		<div
@@ -228,14 +277,39 @@
 			/>
 			<label for="delete-account-password">{$_('layout.currentPassword')}</label>
 		</div>
+		{#if deleteTwoFactorRequired}
+			<p role="status">{$_('twoFactor.enterCode')}</p>
+			<div class="field label prefix surface-container-highest">
+				<i>security</i>
+				<input
+					id="delete-account-two-factor-code"
+					type="text"
+					bind:value={deleteTwoFactorToken}
+					inputmode="numeric"
+					autocomplete="one-time-code"
+					pattern={'[0-9]{6}'}
+					minlength="6"
+					maxlength="6"
+					placeholder=" "
+					required
+					disabled={isDeleting}
+				/>
+				<label for="delete-account-two-factor-code">{$_('twoFactor.code')}</label>
+			</div>
+		{/if}
 		{#if deleteFailed}
-			<p class="error-text" role="alert">{$_('layout.deleteAccountFailed')}</p>
+			<p class="error-text" role="alert">
+				{$_(deleteTwoFactorRequired ? 'twoFactor.invalidCode' : 'layout.deleteAccountFailed')}
+			</p>
 		{/if}
 		<nav>
 			<button
 				type="submit"
 				class="tertiary"
-				disabled={isDeleting || !deletePassword || !derivePassword}
+				disabled={isDeleting ||
+					!deletePassword ||
+					!derivePassword ||
+					(deleteTwoFactorRequired && !/^[0-9]{6}$/.test(deleteTwoFactorToken))}
 			>
 				{#if isDeleting}<progress class="circle indeterminate small"></progress>{/if}
 				<i>warning</i>

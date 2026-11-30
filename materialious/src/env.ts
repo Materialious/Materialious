@@ -3,6 +3,7 @@ import pkg from '../package.json';
 
 export const variables = defineEnvVars({
 	ANDROID_TV_BUILD: { public: true, static: true, schema: (input) => String(input === 'true') },
+	ELECTRON_BUILD: { public: true, static: true, schema: (input) => String(input === 'true') },
 	APP_VERSION: { public: true, static: true, schema: () => pkg.version },
 	DATABASE_CONNECTION_URI: { schema: (input) => input ?? '' },
 	COOKIE_SECRET: { schema: (input) => input ?? '' },

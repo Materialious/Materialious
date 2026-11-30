@@ -199,13 +199,40 @@ export async function getVideoPageYTjs(videoId: string): Promise<VideoPlay> {
 }
 
 const PO_TOKEN_REQUEST_KEY = 'O43z0dpjhgX20SCx4KAo';
+const ATTESTATION_RETRIES = 3;
+
+// Primes BotGuard attestation state for the Innertube session. Without it
+// SABR servers may silently stop sending media mid-playback.
+// https://github.com/LuanRT/YouTube.js/issues/1121
+export async function primeAttestation(innertube: Innertube): Promise<void> {
+	for (let attempt = 0; attempt < ATTESTATION_RETRIES; attempt++) {
+		try {
+			await innertube.getAttestationChallenge('ENGAGEMENT_TYPE_UNBOUND');
+			return;
+		} catch (error) {
+			if (attempt === ATTESTATION_RETRIES - 1) {
+				console.warn('[PoToken] Failed to prime attestation', error);
+				return;
+			}
+			await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
+		}
+	}
+}
 
 /**
  * Mints a fresh playback PoToken for the given video and stores it for reuse.
+ * When an Innertube session is given, attestation is primed first so the
+ * token is minted against an attested session (the order SABR expects).
  * Also used by the SABR player to refresh tokens when YouTube asks for
  * attestation mid-playback.
  */
-export async function mintPoTokenForVideo(videoId: string, forceRefresh = false): Promise<string> {
+export async function mintPoTokenForVideo(
+	videoId: string,
+	forceRefresh = false,
+	innertube?: Innertube
+): Promise<string> {
+	if (innertube) await primeAttestation(innertube);
+
 	let platformMinter: (
 		requestKey: string,
 		visitorData: string,
@@ -293,7 +320,7 @@ export async function continueVideoPlayerYTjs(
 		rawPlayerResponse = livePlayerResponse;
 	}
 
-	const poToken = await mintPoTokenForVideo(videoId, refreshPoToken);
+	const poToken = await mintPoTokenForVideo(videoId, refreshPoToken, innertube);
 
 	let dashUri: string | undefined;
 

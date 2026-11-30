@@ -2,10 +2,13 @@ import { error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import type { WatchPartyEvent } from '#lib/watchParty';
 import {
+	acquireConnection,
 	broadcastWatchParty,
 	createWatchPartyClientId,
+	isValidRoomId,
 	joinWatchParty,
 	leaveWatchParty,
+	releaseConnection,
 	type WatchPartyClient
 } from '#lib/server/watchParty';
 
@@ -16,24 +19,36 @@ const SSE_HEADERS = {
 	'X-Accel-Buffering': 'no'
 };
 
-export const GET: RequestHandler = ({ params }) => {
+export const GET: RequestHandler = ({ params, getClientAddress }) => {
 	const { roomId } = params;
+	if (!isValidRoomId(roomId)) error(400, 'Invalid room ID');
+
+	const address = getClientAddress();
+	if (!acquireConnection(address)) error(429, 'Too many watch party connections');
+
 	const clientId = createWatchPartyClientId();
 	const encoder = new TextEncoder();
 
 	let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
 	let heartbeat: ReturnType<typeof setInterval> | undefined;
 	let stopped = false;
+	// Messages sent while joining, before the stream has started.
+	const pending: WatchPartyEvent[] = [];
 
 	const stop = () => {
 		if (stopped) return;
 		stopped = true;
 		if (heartbeat) clearInterval(heartbeat);
 		leaveWatchParty(roomId, clientId);
+		releaseConnection(address);
 	};
 
 	const send = (message: WatchPartyEvent) => {
-		if (!controller || stopped) return;
+		if (stopped) return;
+		if (!controller) {
+			pending.push(message);
+			return;
+		}
 		try {
 			controller.enqueue(encoder.encode(`data: ${JSON.stringify(message)}\n\n`));
 		} catch {
@@ -43,6 +58,14 @@ export const GET: RequestHandler = ({ params }) => {
 
 	const client: WatchPartyClient = { id: clientId, send };
 
+	// Join before opening the stream so a full room or server gets a plain
+	// error response instead of a stream that never delivers anything.
+	const recent = joinWatchParty(roomId, client);
+	if (!recent) {
+		releaseConnection(address);
+		error(503, 'Watch party is full');
+	}
+
 	const stream = new ReadableStream<Uint8Array>({
 		start(c) {
 			controller = c;
@@ -51,8 +74,7 @@ export const GET: RequestHandler = ({ params }) => {
 				encoder.encode(`data: ${JSON.stringify({ event: 'hello', clientId })}\n\n`)
 			);
 
-			const recent = joinWatchParty(roomId, client);
-			for (const message of recent) {
+			for (const message of [...pending.splice(0), ...recent]) {
 				send(message);
 			}
 
@@ -73,6 +95,8 @@ export const GET: RequestHandler = ({ params }) => {
 };
 
 export const POST: RequestHandler = async ({ params, request }) => {
+	if (!isValidRoomId(params.roomId)) error(400, 'Invalid room ID');
+
 	let body: unknown;
 	try {
 		body = await request.json();

@@ -41,6 +41,9 @@ jobs:
         run: cd ./materialious && npm ci
 
       - name: Build package
+        # Includes the desktop updater bridge, which the web and Android builds leave out.
+        env:
+          ELECTRON_BUILD: "true"
         run: cd ./materialious && npm run build
 
       - name: Sync electron package
@@ -109,6 +112,20 @@ jobs:
           done
           echo "Build failed after 3 attempts"
           exit 1
+
+      - name: Verify Linux update metadata
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          cd ./materialious/electron/dist
+          for manifest in latest-linux.yml latest-linux-arm64.yml; do
+            for format in deb rpm AppImage; do
+              if ! grep -Eq "url: .*\.${format}$" "$manifest"; then
+                echo "::error::$manifest is missing update metadata for .${format}"
+                exit 1
+              fi
+            done
+          done
 
       - name: Save desktop artifacts
         uses: actions/upload-artifact@v4

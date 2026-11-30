@@ -80,3 +80,22 @@ export async function removeTwoFactor(user: UserTableModel, token = '') {
 	);
 	if (!updated) throw error(409, 'Two-factor setup changed; refresh and try again');
 }
+
+export function twoFactorRequiredResponse(): Response {
+	return Response.json(
+		{ error: 'two_factor_required' },
+		{ status: 401, headers: { 'Cache-Control': 'no-store' } }
+	);
+}
+
+// For actions that already checked the password: when 2FA is on, also demand
+// a fresh code. Returns a response to send back if the code is missing.
+export async function requireTwoFactorIfEnabled(
+	user: UserTableModel,
+	token: string | undefined
+): Promise<Response | null> {
+	if (!user.twoFactorVerified) return null;
+	if (!token) return twoFactorRequiredResponse();
+	await verifyTwoFactor(user, token);
+	return null;
+}

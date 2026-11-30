@@ -184,9 +184,17 @@
 					<button
 						type="button"
 						class="transparent circle search-action clear"
-						aria-label={$_('player.pauseTimerClear')}
+						aria-label={search === '' ? $_('cancel') : $_('player.pauseTimerClear')}
 						onclick={(event) => {
 							event.stopPropagation();
+
+							// Nothing to clear, so act like the back button.
+							if (search === '') {
+								resetSearch();
+								dispatch('searchCancelled');
+								return;
+							}
+
 							clearTimeout(debounceTimer);
 							suggestionRequest++;
 							search = '';

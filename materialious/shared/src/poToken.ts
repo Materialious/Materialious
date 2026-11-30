@@ -12,19 +12,41 @@ export interface InnerTubeChallenge {
 
 const REQUEST_TIMEOUT_MS = 15_000;
 
-const CHALLENGE_TTL_MS = 10 * 60 * 1000;
+// The interpreter script is static for a given URL (its hash is part of it),
+// so it is safe to reuse. Keep the cache small; the URL changes rarely.
+const MAX_CACHED_INTERPRETERS = 4;
+const interpreterCache = new Map<string, string>();
 
-let cachedChallenge: { fetchedAt: number; challenge: InnerTubeChallenge } | undefined;
+async function fetchInterpreter(url: string, forceRefresh: boolean): Promise<string> {
+	const cached = forceRefresh ? undefined : interpreterCache.get(url);
+	if (cached) return cached;
 
-export async function fetchInnerTubeChallenge(forceRefresh = false): Promise<InnerTubeChallenge> {
-	// Recovery must not reuse a challenge that may have been rejected. Clear it
-	// before fetching so a failed refresh cannot make the old challenge reusable.
-	if (forceRefresh) cachedChallenge = undefined;
-
-	if (cachedChallenge && Date.now() - cachedChallenge.fetchedAt < CHALLENGE_TTL_MS) {
-		return cachedChallenge.challenge;
+	const bgScriptResponse = await fetch(url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+	if (!bgScriptResponse.ok) {
+		throw new Error('Unable to fetch interpreter');
 	}
 
+	const interpreterJavascript = await bgScriptResponse.text();
+	if (!interpreterJavascript) {
+		throw new Error('Could not load VM');
+	}
+
+	interpreterCache.delete(url);
+	interpreterCache.set(url, interpreterJavascript);
+	while (interpreterCache.size > MAX_CACHED_INTERPRETERS) {
+		interpreterCache.delete(interpreterCache.keys().next().value!);
+	}
+
+	return interpreterJavascript;
+}
+
+/**
+ * Fetches a fresh BotGuard challenge. A challenge program is meant to be run
+ * once; tokens minted from a reused one tend to be left "pending" (stream
+ * protection status 2) and then rejected (status 3) about a minute into SABR
+ * playback, so challenges are never cached.
+ */
+export async function fetchInnerTubeChallenge(forceRefresh = false): Promise<InnerTubeChallenge> {
 	const pageResponse = await fetch('https://www.youtube.com', {
 		signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
 		headers: {
@@ -61,27 +83,12 @@ export async function fetchInnerTubeChallenge(forceRefresh = false): Promise<Inn
 		challengeResponse.bgChallenge.interpreterUrl
 			.privateDoNotAccessOrElseTrustedResourceUrlWrappedValue;
 
-	const bgScriptResponse = await fetch(
+	const interpreterJavascript = await fetchInterpreter(
 		new URL(interpreterUrl ? interpreterUrl : '', 'https://www.youtube.com').href,
-		{
-			signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
-		}
+		forceRefresh
 	);
 
-	if (!bgScriptResponse.ok) {
-		throw new Error('Unable to fetch interpreter');
-	}
-
-	const interpreterJavascript = await bgScriptResponse.text();
-
-	if (!interpreterJavascript) {
-		throw new Error('Could not load VM');
-	}
-
-	const challenge: InnerTubeChallenge = { ytConfig, challengeResponse, interpreterJavascript };
-	cachedChallenge = { fetchedAt: Date.now(), challenge };
-
-	return challenge;
+	return { ytConfig, challengeResponse, interpreterJavascript };
 }
 
 export async function mintPoToken(

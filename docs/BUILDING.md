@@ -47,12 +47,20 @@ Built by [prod-desktop.yml](../.github/workflows/prod-desktop.yml), triggered on
 **Build process:**
 
 1. `npm ci` — install dependencies.
-2. `npm run build && npm prune --omit=dev` — build the web app.
+2. `ELECTRON_BUILD=true npm run build && npm prune --omit=dev` — build the web app. `ELECTRON_BUILD=true` includes the desktop updater bridge in the web bundle; the web and Android builds leave it out and never show the Update settings tab.
 3. `npx cap sync @capacitor-community/electron` — synchronize Capacitor with the Electron platform.
 4. [patch_capacitor_plugin.py](../materialious/electron/patch_capacitor_plugin.py) — removes the `@capawesome/capacitor-nodejs` plugin from the Electron build (not needed on desktop).
 5. `npm ci` in `materialious/electron/` — install Electron-specific dependencies.
 6. For Linux: `snap install snapcraft --classic` and `SNAPCRAFT_STORE_CREDENTIALS` are configured for Snap Store publishing.
 7. `npm run electron:make` — builds and publishes via [electron-builder](https://www.electron.build/) using [electron-builder.config.json](../materialious/electron/electron-builder.config.json).
+
+**Self updates:**
+
+The packaged app checks GitHub for a new release on launch and asks whether to update; if accepted it downloads the update and restarts. The Update settings tab adds a manual check, an option to install updates automatically on quit, and "Check for updates automatically" (on by default), which runs the launch and background checks; turning it off is stored in `updates.json` in the app's user data folder. Self updates are only enabled for installs that Materialious manages itself:
+
+- **Windows:** the NSIS installer (not the zip or 7z).
+- **macOS:** signed builds.
+- **Linux:** the AppImage, and the deb and rpm packages when `dpkg`/`rpm` reports the executable belongs to the `materialious` package. Snap, Flatpak, the zip, and packages repackaged by someone else (for example AUR packages that unpack the deb) are left to their package manager. Packagers can also remove `resources/app-update.yml` to turn self updates off.
 
 **electron-builder targets:**
 

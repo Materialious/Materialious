@@ -6,6 +6,7 @@ import {
 } from '@capacitor-community/electron';
 import { USER_AGENT } from 'bgutils-js/utils';
 import path from 'node:path';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import chokidar, { FSWatcher } from 'chokidar';
 import type { MenuItemConstructorOptions } from 'electron';
 import {
@@ -72,6 +73,10 @@ export class ElectronCapacitorApp {
 	private customScheme: string;
 	private pendingDeepLinks: string[] = [];
 	private deepLinkProtocol = 'materialious';
+	// Windows and Linux use a frameless window whose title bar the app draws itself.
+	// macOS keeps its native traffic lights.
+	private customTitleBar = process.platform !== 'darwin';
+	private recreatingWindow = false;
 
 	constructor(
 		capacitorFileConfig: CapacitorElectronConfig,
@@ -153,23 +158,100 @@ export class ElectronCapacitorApp {
 		return this.customScheme;
 	}
 
-	async init(): Promise<void> {
-		const icon = nativeImage.createFromPath(
+	isCustomTitleBarSupported(): boolean {
+		return process.platform === 'win32' || process.platform === 'linux';
+	}
+
+	getCustomTitleBar(): boolean {
+		return this.customTitleBar;
+	}
+
+	isRecreatingWindow(): boolean {
+		return this.recreatingWindow;
+	}
+
+	private titleBarStateFile(): string {
+		return join(app.getPath('userData'), 'window.json');
+	}
+
+	private async readCustomTitleBar(): Promise<boolean> {
+		if (!this.isCustomTitleBarSupported()) return false;
+		try {
+			const data = JSON.parse(await readFile(this.titleBarStateFile(), 'utf8'));
+			return data?.customTitleBar !== false;
+		} catch {
+			// Custom title bars are the default for new desktop installs.
+			return true;
+		}
+	}
+
+	private async writeCustomTitleBar(enabled: boolean): Promise<void> {
+		try {
+			await mkdir(app.getPath('userData'), { recursive: true });
+			await writeFile(
+				this.titleBarStateFile(),
+				JSON.stringify({ customTitleBar: enabled })
+			);
+		} catch {
+			// Failing to remember the preference should not break the window switch.
+		}
+	}
+
+	/** Switches between the app's own toolbar and the native OS title bar. */
+	async setCustomTitleBar(enabled: boolean): Promise<void> {
+		if (!this.isCustomTitleBarSupported() || enabled === this.customTitleBar) return;
+		this.customTitleBar = enabled;
+		await this.writeCustomTitleBar(enabled);
+
+		const window = this.MainWindow;
+		if (!window || window.isDestroyed()) return;
+		// The frame can only be chosen when a window is created, so recreate it.
+		this.recreatingWindow = true;
+		window.close();
+	}
+
+	windowControl(action: 'minimize' | 'maximize' | 'close'): void {
+		const window = this.MainWindow;
+		if (!window || window.isDestroyed()) return;
+		if (action === 'minimize') {
+			window.minimize();
+		} else if (action === 'maximize') {
+			if (window.isMaximized()) window.unmaximize();
+			else window.maximize();
+		} else if (action === 'close') {
+			window.close();
+		}
+	}
+
+	isWindowMaximized(): boolean {
+		const window = this.MainWindow;
+		return !!window && !window.isDestroyed() && window.isMaximized();
+	}
+
+	private sendWindowState(window: BrowserWindow): void {
+		if (!window.isDestroyed()) {
+			window.webContents.send('window-state', { maximized: window.isMaximized() });
+		}
+	}
+
+	private appIcon() {
+		return nativeImage.createFromPath(
 			join(app.getAppPath(), 'assets', process.platform === 'win32' ? 'appIcon.ico' : 'appIcon.png')
 		);
-		this.mainWindowState = windowStateKeeper({
-			defaultWidth: 1920,
-			defaultHeight: 1080
-		});
+	}
+
+	private createMainWindow(): BrowserWindow {
 		// Setup preload script path and construct our main window.
 		const preloadPath = join(app.getAppPath(), 'build', 'src', 'preload.js');
-		this.MainWindow = new BrowserWindow({
-			icon,
+		const window = new BrowserWindow({
+			icon: this.appIcon(),
 			show: false,
-			x: this.mainWindowState.x,
-			y: this.mainWindowState.y,
-			width: this.mainWindowState.width,
-			height: this.mainWindowState.height,
+			x: this.mainWindowState?.x,
+			y: this.mainWindowState?.y,
+			width: this.mainWindowState?.width,
+			height: this.mainWindowState?.height,
+			// Windows and Linux render the app's own top toolbar; macOS keeps its native title bar.
+			...(this.isCustomTitleBarSupported() && this.customTitleBar ? { frame: false } : {}),
 			webPreferences: {
 				nodeIntegration: true,
 				contextIsolation: true,
@@ -179,21 +261,92 @@ export class ElectronCapacitorApp {
 				preload: preloadPath
 			}
 		});
-		this.mainWindowState.manage(this.MainWindow);
+		this.MainWindow = window;
+		this.mainWindowState?.manage(window);
 
 		if (this.CapacitorFileConfig?.electron?.backgroundColor) {
-			this.MainWindow.setBackgroundColor(this.CapacitorFileConfig.electron.backgroundColor);
+			window.setBackgroundColor(this.CapacitorFileConfig.electron.backgroundColor);
 		}
 
-		// If we close the main window with the splashscreen enabled we need to destory the ref.
-		this.MainWindow.on('closed', () => {
-			if (
-				this.SplashScreen?.getSplashWindow() &&
-				!this.SplashScreen.getSplashWindow().isDestroyed()
-			) {
-				this.SplashScreen.getSplashWindow().close();
+		window.on('maximize', () => this.sendWindowState(window));
+		window.on('unmaximize', () => this.sendWindowState(window));
+
+		window.on('closed', () => {
+			// If we close the main window with the splashscreen enabled we need to destory the ref.
+			const splash = this.SplashScreen?.getSplashWindow();
+			if (splash && !splash.isDestroyed()) splash.close();
+
+			// Switching title bars recreates the window; bring it straight back.
+			if (this.recreatingWindow) {
+				this.createMainWindow();
+				void this.loadMainWindow(this);
+				this.recreatingWindow = false;
 			}
 		});
+
+		this.setupWindow(window);
+		return window;
+	}
+
+	private setupWindow(window: BrowserWindow): void {
+		window.webContents.setWindowOpenHandler((details) => {
+			shell.openExternal(details.url);
+			return { action: 'deny' };
+		});
+		window.webContents.on('will-navigate', (event, _newURL) => {
+			if (!window.webContents.getURL().includes(this.customScheme)) {
+				event.preventDefault();
+			}
+		});
+		// Zoom in/out with Ctrl/Cmd +/-
+		window.webContents.on('before-input-event', (event, input) => {
+			if (input.control || input.meta) {
+				if (input.key === '=' || input.key === '+' || input.key === 'Equal') {
+					event.preventDefault();
+					const zoom = window.webContents.getZoomLevel();
+					window.webContents.setZoomLevel(zoom + 0.5);
+				} else if (input.key === '-' || input.key === 'Minus') {
+					event.preventDefault();
+					const zoom = window.webContents.getZoomLevel();
+					window.webContents.setZoomLevel(zoom - 0.5);
+				} else if (input.key === '0' || input.key === 'Digit0') {
+					event.preventDefault();
+					window.webContents.setZoomLevel(0);
+				}
+			}
+		});
+
+		// When the web app is loaded we hide the splashscreen if needed and show the mainwindow.
+		window.webContents.on('dom-ready', () => {
+			const splash = this.SplashScreen?.getSplashWindow();
+			if (this.CapacitorFileConfig.electron?.splashScreenEnabled && splash && !splash.isDestroyed()) {
+				splash.hide();
+			}
+			if (!this.CapacitorFileConfig.electron?.hideMainWindowOnLaunch) {
+				window.show();
+			}
+			setTimeout(() => {
+				if (electronIsDev) {
+					window.webContents.openDevTools();
+				}
+				CapElectronEventEmitter.emit('CAPELECTRON_DeeplinkListenerInitialized', '');
+				this.flushDeepLinks();
+			}, 400);
+		});
+		window.webContents.on('did-finish-load', () => this.flushDeepLinks());
+	}
+
+	async init(): Promise<void> {
+		this.mainWindowState = windowStateKeeper({
+			defaultWidth: 1920,
+			defaultHeight: 1080
+		});
+		this.customTitleBar = this.isCustomTitleBarSupported()
+			? await this.readCustomTitleBar()
+			: false;
+
+		const icon = this.appIcon();
+		this.createMainWindow();
 
 		// When the tray icon is enabled, setup the options.
 		if (this.CapacitorFileConfig.electron?.trayIconAndMenuEnabled) {
@@ -249,54 +402,8 @@ export class ElectronCapacitorApp {
 		globalShortcut.register('CommandOrControl+Q', () => {
 			app.quit();
 		});
-		// Security
-		this.MainWindow.webContents.setWindowOpenHandler((details) => {
-			shell.openExternal(details.url);
-			return { action: 'deny' };
-		});
-		this.MainWindow.webContents.on('will-navigate', (event, _newURL) => {
-			if (!this.MainWindow?.webContents?.getURL().includes(this.customScheme)) {
-				event.preventDefault();
-			}
-		});
-		// Zoom in/out with Ctrl/Cmd +/-
-		this.MainWindow.webContents.on('before-input-event', (event, input) => {
-			if (input.control || input.meta) {
-				if (input.key === '=' || input.key === '+' || input.key === 'Equal') {
-					event.preventDefault();
-					const zoom = this.MainWindow!.webContents.getZoomLevel();
-					this.MainWindow!.webContents.setZoomLevel(zoom + 0.5);
-				} else if (input.key === '-' || input.key === 'Minus') {
-					event.preventDefault();
-					const zoom = this.MainWindow!.webContents.getZoomLevel();
-					this.MainWindow!.webContents.setZoomLevel(zoom - 0.5);
-				} else if (input.key === '0' || input.key === 'Digit0') {
-					event.preventDefault();
-					this.MainWindow!.webContents.setZoomLevel(0);
-				}
-			}
-		});
 		// Link electron plugins into the system.
 		setupCapacitorElectronPlugins();
-
-		// When the web app is loaded we hide the splashscreen if needed and show the mainwindow.
-		this.MainWindow.webContents.on('dom-ready', () => {
-			if (this.CapacitorFileConfig.electron?.splashScreenEnabled && this.SplashScreen) {
-				this.SplashScreen.getSplashWindow().hide();
-			}
-			if (!this.CapacitorFileConfig.electron?.hideMainWindowOnLaunch) {
-				this.MainWindow?.show();
-			}
-			setTimeout(() => {
-				if (electronIsDev) {
-					this.MainWindow?.webContents?.openDevTools();
-				}
-				CapElectronEventEmitter.emit('CAPELECTRON_DeeplinkListenerInitialized', '');
-				this.flushDeepLinks();
-			}, 400);
-		});
-		this.MainWindow.webContents.on('did-finish-load', () => this.flushDeepLinks());
-
 	}
 }
 

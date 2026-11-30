@@ -10,6 +10,8 @@ let UserHistoryTable: ModelCtor<Model<any, any>>;
 let UserPlaylistVideoTable: ModelCtor<Model<any, any>>;
 let UserPlaylistTable: ModelCtor<Model<any, any>>;
 let QuickConnectTable: ModelCtor<Model<any, any>>;
+let SessionTable: ModelCtor<Model<any, any>>;
+let ServerSettingTable: ModelCtor<Model<any, any>>;
 
 let sequelizeInstance: Sequelize | null = null;
 
@@ -24,6 +26,8 @@ export function getSequelize(): {
 	UserPlaylistVideoTable: ModelCtor<Model<any, any>>;
 	UserPlaylistTable: ModelCtor<Model<any, any>>;
 	QuickConnectTable: ModelCtor<Model<any, any>>;
+	SessionTable: ModelCtor<Model<any, any>>;
+	ServerSettingTable: ModelCtor<Model<any, any>>;
 } {
 	if (sequelizeInstance) {
 		return {
@@ -35,7 +39,9 @@ export function getSequelize(): {
 			UserHistoryTable,
 			QuickConnectTable,
 			UserPlaylistTable,
-			UserPlaylistVideoTable
+			UserPlaylistVideoTable,
+			SessionTable,
+			ServerSettingTable
 		};
 	}
 
@@ -289,6 +295,24 @@ export function getSequelize(): {
 	UserTable.hasMany(UserPlaylistTable, { onDelete: 'CASCADE' });
 	UserPlaylistTable.belongsTo(UserTable, { as: 'owner', foreignKey: 'UserId' });
 
+	// id is the SHA-256 of the session token, so a database dump does not
+	// contain usable tokens.
+	SessionTable = sequelizeInstance.define(
+		'Session',
+		{
+			id: { type: DataTypes.STRING(64), primaryKey: true, allowNull: false },
+			expires: { type: DataTypes.DATE, allowNull: false },
+			lastUsed: { type: DataTypes.DATE, allowNull: false }
+		},
+		{ indexes: [{ fields: ['expires'] }] }
+	);
+	UserTable.hasMany(SessionTable, { onDelete: 'CASCADE' });
+
+	ServerSettingTable = sequelizeInstance.define('ServerSetting', {
+		key: { type: DataTypes.STRING, primaryKey: true, allowNull: false },
+		value: { type: DataTypes.STRING, allowNull: false }
+	});
+
 	UserTable.hasMany(ChannelSubscriptionTable);
 	UserTable.hasMany(UserKeyValueTable);
 	UserTable.hasMany(UserHistoryTable);
@@ -302,7 +326,9 @@ export function getSequelize(): {
 		UserHistoryTable,
 		QuickConnectTable,
 		UserPlaylistTable,
-		UserPlaylistVideoTable
+		UserPlaylistVideoTable,
+		SessionTable,
+		ServerSettingTable
 	};
 }
 

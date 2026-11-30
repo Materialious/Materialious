@@ -29,7 +29,7 @@
 		interfaceWatchOnYouTubeButton,
 		interfaceHideShorts,
 		interfaceDefaultPage,
-		interfaceDisableAutoUpdate,
+		interfaceCustomTitleBar,
 		interfaceForceCase,
 		interfaceRegionStore,
 		interfaceSearchHistoryEnabled,
@@ -93,10 +93,11 @@
 		location.reload();
 	}
 
-	if (Capacitor.getPlatform() === 'electron') {
-		interfaceDisableAutoUpdate.subscribe((isDisabled) => {
-			window.electronAPI.doUpdateCheck(isDisabled);
-		});
+	function toggleCustomTitleBar() {
+		const enabled = !$interfaceCustomTitleBar;
+		interfaceCustomTitleBar.set(enabled);
+		// The window is recreated so the OS frame can change.
+		void window.electronAPI?.setCustomTitleBar(enabled).catch(() => {});
 	}
 
 	let pages: Pages = $state([]);
@@ -411,22 +412,24 @@
 {/if}
 
 {#if Capacitor.getPlatform() == 'electron'}
-	<div class="field no-margin">
-		<nav class="no-padding">
-			<div class="max">
-				<div>{$_('layout.disableAutoUpdate')}</div>
-			</div>
-			<label class="switch" tabindex="0">
-				<input
-					type="checkbox"
-					bind:checked={$interfaceDisableAutoUpdate}
-					onclick={() => interfaceDisableAutoUpdate.set(!$interfaceDisableAutoUpdate)}
-					role="switch"
-				/>
-				<span></span>
-			</label>
-		</nav>
-	</div>
+	{#if window.electronAPI?.customTitleBarSupported}
+		<div class="field no-margin">
+			<nav class="no-padding">
+				<div class="max">
+					<div>{$_('layout.customTitleBar')}</div>
+				</div>
+				<label class="switch" tabindex="0">
+					<input
+						type="checkbox"
+						bind:checked={$interfaceCustomTitleBar}
+						onclick={toggleCustomTitleBar}
+						role="switch"
+					/>
+					<span></span>
+				</label>
+			</nav>
+		</div>
+	{/if}
 {/if}
 
 <ComboBox

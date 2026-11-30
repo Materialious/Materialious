@@ -9,6 +9,7 @@ declare global {
 		// interface Error {}
 		interface Locals {
 			userId: string;
+			sessionId?: string;
 			captchaKey: string;
 			captchaSignature: string;
 		}
@@ -21,6 +22,8 @@ declare global {
 			config_: { [key: string]: unknown };
 		};
 		electronAPI: {
+			platform: string;
+			customTitleBarSupported: boolean;
 			loginInvidious: (credentials: InvidiousCredentials) => Promise<InvidiousLoginResult>;
 			generatePoToken: (
 				requestKey: string,
@@ -28,7 +31,21 @@ declare global {
 				forceRefresh?: boolean
 			) => Promise<string>;
 			setAllowInsecureSSL: (allowInsecureSSL: boolean) => Promise<boolean>;
-			doUpdateCheck: (disableAutoUpdate: boolean) => Promise<void>;
+			windowControl: (action: 'minimize' | 'maximize' | 'close') => void;
+			isWindowMaximized: () => Promise<boolean>;
+			getCustomTitleBar: () => Promise<boolean>;
+			setCustomTitleBar: (enabled: boolean) => Promise<boolean>;
+			onWindowState: (callback: (state: { maximized: boolean }) => void) => () => void;
+			selfUpdateSupported: boolean;
+			updates: {
+				getState: () => Promise<unknown>;
+				check: () => Promise<void>;
+				install: () => Promise<void>;
+				dismissPrompt: () => Promise<void>;
+				setAutomatic: (enabled: boolean) => Promise<void>;
+				setChecksDisabled: (disabled: boolean) => Promise<void>;
+				onState: (callback: (state: unknown) => void) => () => void;
+			};
 			getDownloadFormats: (videoId: string) => Promise<{
 				title: string;
 				formats: {

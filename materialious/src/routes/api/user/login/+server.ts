@@ -1,9 +1,9 @@
 import { authenticateUser } from '#lib/server/user';
 import { error } from '@sveltejs/kit';
 import z from 'zod';
-import { verifyTwoFactor } from '#lib/server/twoFactor';
+import { requireTwoFactorIfEnabled } from '#lib/server/twoFactor';
 import { isOwnBackend } from '#lib/shared/index';
-import { generateAuthToken, setAuthCookie } from '#lib/server/misc';
+import { createSession, setSessionCookie } from '#lib/server/session';
 import { captchaPayload, verifyCaptcha } from '#lib/server/captcha';
 
 const zUserLogin = z.object({
@@ -36,21 +36,18 @@ export async function POST({ request, cookies, locals }) {
 
 	const userModel = await authenticateUser(userLogin.data.username, userLogin.data.passwordHash);
 
-	if (userModel.data.twoFactorVerified) {
-		if (!userLogin.data.twoFactorToken) {
-			return Response.json(
-				{ error: 'two_factor_required' },
-				{ status: 401, headers: { 'Cache-Control': 'no-store' } }
-			);
-		}
-		await verifyTwoFactor(userModel.data, userLogin.data.twoFactorToken);
-	}
+	const twoFactorResponse = await requireTwoFactorIfEnabled(
+		userModel.data,
+		userLogin.data.twoFactorToken
+	);
+	if (twoFactorResponse) return twoFactorResponse;
 
-	setAuthCookie(userModel.id, cookies);
+	const token = await createSession(userModel.id);
+	setSessionCookie(token, cookies);
 
 	return Response.json(
 		{
-			token: generateAuthToken(userModel.id),
+			token,
 			masterKeyCipher: userModel.data.masterKeyCipher,
 			masterKeyNonce: userModel.data.masterKeyNonce
 		},

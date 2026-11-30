@@ -15,7 +15,7 @@ export async function POST({ locals, request, params }) {
 	if (!locals.userId) throw error(401, 'Unauthorized');
 
 	const data = zUserHistoryUpdate.safeParse(await request.json());
-	if (!data.success) throw error(400, data.error.message);
+	if (!data.success) throw error(400, 'Invalid request');
 
 	await getSequelize().UserHistoryTable.update(data.data, {
 		where: { UserId: locals.userId, id: params.videoHash }

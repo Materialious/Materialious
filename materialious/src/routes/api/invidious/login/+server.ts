@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { z } from 'zod';
-import { loginInvidious } from '@materialious/shared/invidious';
+import { loginInvidious, requestInvidious } from '@materialious/shared/invidious';
+import { upstreamFetch } from '#lib/server/upstream';
 import { isOwnBackend } from '#lib/shared';
 import {
 	PUBLIC_DEFAULT_INVIDIOUS_INSTANCE,
@@ -40,6 +41,10 @@ export async function POST({ request, locals }) {
 		throw error(400, 'Instance not whitelisted');
 	}
 
-	const result = await loginInvidious(credentials.data);
+	// Requests go through the guarded fetch so a whitelisted name cannot be
+	// pointed at an internal address.
+	const result = await loginInvidious(credentials.data, (url, options) =>
+		requestInvidious(url, options, (target, init) => upstreamFetch(new URL(target), init))
+	);
 	return Response.json(result, { headers: { 'Cache-Control': 'no-store' } });
 }

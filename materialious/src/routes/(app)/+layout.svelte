@@ -19,6 +19,7 @@
 		invidiousAuthStore,
 		invidiousInstanceStore,
 		interfaceDefaultPage,
+		interfaceCustomTitleBar,
 		playerLoadingStore,
 		playerState,
 		playerTheatreModeIsActive,
@@ -92,6 +93,28 @@
 
 	let pages = $state(getPages());
 	let pictureInPictureListener: { remove: () => Promise<void> } | undefined;
+
+	// The desktop app draws its own top toolbar unless the user picks the native title bar.
+	const desktopTitleBarSupported =
+		Capacitor.getPlatform() === 'electron' && window.electronAPI?.customTitleBarSupported === true;
+	const customTitleBarVisible = $derived(desktopTitleBarSupported && $interfaceCustomTitleBar);
+	let desktopWindowMaximized = $state(false);
+
+	onMount(() => {
+		if (!desktopTitleBarSupported) return;
+
+		// Keep the Electron window in sync with the persisted preference.
+		void window.electronAPI.setCustomTitleBar($interfaceCustomTitleBar).catch(() => {});
+		void window.electronAPI
+			.isWindowMaximized()
+			.then((maximized) => (desktopWindowMaximized = maximized))
+			.catch(() => {});
+		return window.electronAPI.onWindowState((state) => (desktopWindowMaximized = state.maximized));
+	});
+
+	function windowControl(action: 'minimize' | 'maximize' | 'close') {
+		window.electronAPI?.windowControl(action);
+	}
 
 	onMount(async () => {
 		if (Capacitor.getPlatform() === 'android') {
@@ -370,7 +393,7 @@
 
 <svelte:window onkeydown={recoverLostFocus} />
 
-<div>
+<div class:custom-title-bar={customTitleBarVisible}>
 	<nav
 		id="left-nav"
 		class="left m l surface-container"
@@ -448,10 +471,49 @@
 		{/if}
 	</nav>
 	{#if !isAndroidTv()}
+		{#if customTitleBarVisible}
+			<div
+				class="window-title-bar"
+				role="presentation"
+				class:hide-element={$playerIsInWindowFullscreen}
+			>
+				<div class="window-controls">
+					<button
+						class="transparent"
+						aria-label={$_('layout.minimizeWindow')}
+						title={$_('layout.minimizeWindow')}
+						onclick={() => windowControl('minimize')}
+					>
+						<i>remove</i>
+					</button>
+					<button
+						class="transparent"
+						aria-label={desktopWindowMaximized
+							? $_('layout.restoreWindow')
+							: $_('layout.maximizeWindow')}
+						title={desktopWindowMaximized
+							? $_('layout.restoreWindow')
+							: $_('layout.maximizeWindow')}
+						onclick={() => windowControl('maximize')}
+					>
+						<i>{desktopWindowMaximized ? 'filter_none' : 'crop_square'}</i>
+					</button>
+					<button
+						class="transparent window-close"
+						aria-label={$_('layout.closeWindow')}
+						title={$_('layout.closeWindow')}
+						onclick={() => windowControl('close')}
+					>
+						<i>close</i>
+					</button>
+				</div>
+			</div>
+		{/if}
 		<nav
 			class="top"
 			id="top-content"
 			class:tv-nav={isAndroidTv()}
+			class:electron-drag={customTitleBarVisible}
 			class:hide-element={$playerIsInWindowFullscreen || isAndroidPictureInPicture}
 		>
 			{#if $playerTheatreModeIsActive}
@@ -712,6 +774,69 @@
 <style>
 	.hide-element {
 		display: none !important;
+	}
+
+	.electron-drag {
+		-webkit-app-region: drag;
+	}
+
+	.electron-drag :global(a),
+	.electron-drag :global(button),
+	.electron-drag :global(input),
+	.electron-drag :global(.field),
+	.electron-drag :global(.chip) {
+		-webkit-app-region: no-drag;
+	}
+
+	.custom-title-bar:has(> main) {
+		--window-title-bar-height: 2.25rem;
+
+		grid-template-rows: auto auto auto minmax(0, 1fr) auto auto;
+		grid-template-areas:
+			'titlebar titlebar titlebar'
+			'left top right'
+			'left header right'
+			'left main right'
+			'left footer right'
+			'left bottom right';
+	}
+
+	/* The side nav starts below the title bar instead of running underneath it. */
+	.custom-title-bar:has(> main) nav.left {
+		block-size: auto;
+	}
+
+	.window-title-bar {
+		grid-area: titlebar;
+		display: flex;
+		align-items: stretch;
+		justify-content: flex-end;
+		block-size: var(--window-title-bar-height);
+		background-color: var(--surface);
+		-webkit-app-region: drag;
+	}
+
+	.window-controls {
+		display: flex;
+		align-items: stretch;
+		-webkit-app-region: no-drag;
+	}
+
+	.window-controls button {
+		width: 2.75rem;
+		min-width: 2.75rem;
+		height: 100%;
+		margin: 0;
+		border-radius: 0 !important;
+	}
+
+	.window-controls button:hover {
+		background: var(--surface-container-highest);
+	}
+
+	.window-controls button.window-close:hover {
+		background: #e81123;
+		color: #ffffff;
 	}
 
 	.tv-nav {

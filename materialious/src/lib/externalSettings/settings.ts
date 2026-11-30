@@ -46,7 +46,7 @@ import {
 	engineCooldownYTStore,
 	engineCullYTStore,
 	interfaceAllowInsecureRequests,
-	interfaceDisableAutoUpdate,
+	interfaceCustomTitleBar,
 	interfaceAndroidUseNativeShare,
 	playerAndroidPauseOnNetworkChange,
 	playerAndroidAutoFullscreen,
@@ -334,6 +334,12 @@ export const persistedStores: PersistedStore<any>[] = [
 		schema: zBoolean
 	},
 	{
+		name: 'customTitleBar',
+		store: interfaceCustomTitleBar,
+		schema: zBoolean,
+		excludeFromBookmarklet: true
+	},
+	{
 		name: 'showMobileBackButton',
 		store: interfaceMobileBackButtonStore,
 		schema: zBoolean
@@ -392,12 +398,6 @@ function registerBackendStores() {
 	persistedStores.push({
 		name: 'allowInsecureRequests',
 		store: interfaceAllowInsecureRequests,
-		schema: zString,
-		excludeFromBookmarklet: true
-	});
-	persistedStores.push({
-		name: 'disableAutoUpdate',
-		store: interfaceDisableAutoUpdate,
 		schema: zString,
 		excludeFromBookmarklet: true
 	});

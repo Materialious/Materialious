@@ -1,4 +1,3 @@
-import { getPublicEnv } from '#lib/env';
 import { type Component } from 'svelte';
 import { Capacitor } from '@capacitor/core';
 import { isMaterialiousAccountActive, isUnrestrictedPlatform } from '#lib/backend';
@@ -19,6 +18,7 @@ import ExportImport from './ExportImport.svelte';
 import InternalAccount from './InternalAccount.svelte';
 import Admin from './Admin.svelte';
 import Update from './Update.svelte';
+import { isSelfUpdateAvailable } from '#lib/updater';
 
 export type SettingsTabCategories =
 	| 'update'
@@ -93,7 +93,7 @@ export function getSettingsTabs(): SettingsTab[] {
 		}
 	];
 
-	if (getPublicEnv('ANDROID_TV_BUILD') === 'true' && isAndroidTv()) {
+	if (isSelfUpdateAvailable()) {
 		tabs.splice(tabs.length - 1, 0, {
 			id: 'update',
 			label: 'Update',

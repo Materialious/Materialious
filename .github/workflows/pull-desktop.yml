@@ -41,6 +41,9 @@ jobs:
         run: cd ./materialious && npm ci
 
       - name: Build package
+        # Includes the desktop updater bridge, which the web and Android builds leave out.
+        env:
+          ELECTRON_BUILD: "true"
         run: cd ./materialious && npm run build
 
       - name: Sync electron package

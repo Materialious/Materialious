@@ -21,6 +21,11 @@ export default defineConfig({
 					? './src/lib/android/tvUpdater.ts'
 					: './src/lib/android/tvUpdaterDisabled.ts'
 			),
+			'#lib/desktop/updater': path.resolve(
+				process.env.ELECTRON_BUILD === 'true'
+					? './src/lib/desktop/updater.ts'
+					: './src/lib/desktop/updaterDisabled.ts'
+			),
 			'#lib': path.resolve('./src/lib')
 		},
 		extensions: ['.mjs', '.js', '.ts', '.jsx', '.tsx', '.json', '.svelte']
@@ -65,7 +70,8 @@ export default defineConfig({
 	},
 	define: {
 		'import.meta.env.APP_VERSION': JSON.stringify(pkg.version),
-		'import.meta.env.ANDROID_TV_BUILD': JSON.stringify(process.env.ANDROID_TV_BUILD === 'true')
+		'import.meta.env.ANDROID_TV_BUILD': JSON.stringify(process.env.ANDROID_TV_BUILD === 'true'),
+		'import.meta.env.ELECTRON_BUILD': JSON.stringify(process.env.ELECTRON_BUILD === 'true')
 	},
 	server: {
 		fs: {

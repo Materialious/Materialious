@@ -29,7 +29,6 @@
 		interfaceWatchOnYouTubeButton,
 		interfaceHideShorts,
 		interfaceDefaultPage,
-		interfaceDisableAutoUpdate,
 		interfaceCustomTitleBar,
 		interfaceForceCase,
 		interfaceRegionStore,
@@ -92,12 +91,6 @@
 		backendInUseStore.set(backend as 'ivg' | 'yt');
 		await timeout(100);
 		location.reload();
-	}
-
-	if (Capacitor.getPlatform() === 'electron') {
-		interfaceDisableAutoUpdate.subscribe((isDisabled) => {
-			window.electronAPI.doUpdateCheck(isDisabled);
-		});
 	}
 
 	function toggleCustomTitleBar() {
@@ -419,22 +412,6 @@
 {/if}
 
 {#if Capacitor.getPlatform() == 'electron'}
-	<div class="field no-margin">
-		<nav class="no-padding">
-			<div class="max">
-				<div>{$_('layout.disableAutoUpdate')}</div>
-			</div>
-			<label class="switch" tabindex="0">
-				<input
-					type="checkbox"
-					bind:checked={$interfaceDisableAutoUpdate}
-					onclick={() => interfaceDisableAutoUpdate.set(!$interfaceDisableAutoUpdate)}
-					role="switch"
-				/>
-				<span></span>
-			</label>
-		</nav>
-	</div>
 	{#if window.electronAPI?.customTitleBarSupported}
 		<div class="field no-margin">
 			<nav class="no-padding">

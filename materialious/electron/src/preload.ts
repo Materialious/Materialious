@@ -21,8 +21,22 @@ contextBridge.exposeInMainWorld('electronAPI', {
 		ipcRenderer.on('window-state', listener);
 		return () => ipcRenderer.removeListener('window-state', listener);
 	},
-	doUpdateCheck: (disableAutoUpdate: boolean) =>
-		ipcRenderer.invoke('doUpdateCheck', disableAutoUpdate),
+	// Decided by the main process before the window opens; false for package manager installs.
+	selfUpdateSupported: ipcRenderer.sendSync('update-supported') === true,
+	updates: {
+		getState: () => ipcRenderer.invoke('update-command', 'state'),
+		check: () => ipcRenderer.invoke('update-command', 'check'),
+		install: () => ipcRenderer.invoke('update-command', 'install'),
+		dismissPrompt: () => ipcRenderer.invoke('update-command', 'dismiss'),
+		setAutomatic: (enabled: boolean) => ipcRenderer.invoke('update-command', 'automatic', enabled),
+		setChecksDisabled: (disabled: boolean) =>
+			ipcRenderer.invoke('update-command', 'checksDisabled', disabled),
+		onState: (callback: (state: unknown) => void) => {
+			const listener = (_event: unknown, state: unknown) => callback(state);
+			ipcRenderer.on('update-state', listener);
+			return () => ipcRenderer.removeListener('update-state', listener);
+		}
+	},
 	getDownloadFormats: (videoId: string) => ipcRenderer.invoke('getDownloadFormats', videoId),
 	downloadVideo: (payload: unknown) => ipcRenderer.invoke('downloadVideo', payload),
 	onDownloadProgress: (callback: (videoId: string, progress: number) => void) => {

@@ -46,7 +46,6 @@ import {
 	engineCooldownYTStore,
 	engineCullYTStore,
 	interfaceAllowInsecureRequests,
-	interfaceDisableAutoUpdate,
 	interfaceCustomTitleBar,
 	interfaceAndroidUseNativeShare,
 	playerAndroidPauseOnNetworkChange,
@@ -399,12 +398,6 @@ function registerBackendStores() {
 	persistedStores.push({
 		name: 'allowInsecureRequests',
 		store: interfaceAllowInsecureRequests,
-		schema: zString,
-		excludeFromBookmarklet: true
-	});
-	persistedStores.push({
-		name: 'disableAutoUpdate',
-		store: interfaceDisableAutoUpdate,
 		schema: zString,
 		excludeFromBookmarklet: true
 	});

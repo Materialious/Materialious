@@ -12,10 +12,23 @@ export async function resolvePlatform(): Promise<Platform> {
 	if (native !== 'android') return (cachedPlatform = native as Platform);
 	if (getPublicEnv('ANDROID_TV_BUILD') === 'true' && !updateCheckStarted) {
 		updateCheckStarted = true;
-		void import('#lib/android/tvUpdater').then(({ checkForTvUpdate }) => checkForTvUpdate(true));
+		void startTvUpdateCheck();
 	}
 	const { value } = await androidTv.isAndroidTv();
 	return (cachedPlatform = value ? 'androidTV' : 'android');
+}
+
+async function startTvUpdateCheck(): Promise<void> {
+	const [{ checkForUpdate }, { updateChecksDisabled }, { hydrateSettings }, { get }] =
+		await Promise.all([
+			import('#lib/android/tvUpdater'),
+			import('#lib/stores/update'),
+			import('#lib/stores/storage'),
+			import('svelte/store')
+		]);
+	// Native settings load asynchronously; read the saved choice, not the default.
+	await hydrateSettings();
+	if (!get(updateChecksDisabled)) await checkForUpdate(true);
 }
 
 export function getPlatform(): Platform {

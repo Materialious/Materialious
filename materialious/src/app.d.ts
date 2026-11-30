@@ -35,7 +35,16 @@ declare global {
 			getCustomTitleBar: () => Promise<boolean>;
 			setCustomTitleBar: (enabled: boolean) => Promise<boolean>;
 			onWindowState: (callback: (state: { maximized: boolean }) => void) => () => void;
-			doUpdateCheck: (disableAutoUpdate: boolean) => Promise<void>;
+			selfUpdateSupported: boolean;
+			updates: {
+				getState: () => Promise<unknown>;
+				check: () => Promise<void>;
+				install: () => Promise<void>;
+				dismissPrompt: () => Promise<void>;
+				setAutomatic: (enabled: boolean) => Promise<void>;
+				setChecksDisabled: (disabled: boolean) => Promise<void>;
+				onState: (callback: (state: unknown) => void) => () => void;
+			};
 			getDownloadFormats: (videoId: string) => Promise<{
 				title: string;
 				formats: {

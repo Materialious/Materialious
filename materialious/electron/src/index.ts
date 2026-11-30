@@ -10,12 +10,12 @@ import {
 } from '@materialious/shared/download';
 import { app, BrowserWindow, dialog, ipcMain, session, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
 import electronIsDev from 'electron-is-dev';
-import { autoUpdater } from 'electron-updater';
 import { createWriteStream } from 'node:fs';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
 import { ElectronCapacitorApp, setupContentSecurityPolicy, setupReloadWatcher } from './setup';
+import { createUpdater, type Updater } from './updater';
 
 // Graceful handling of unhandled errors.
 import('electron-unhandled')
@@ -35,6 +35,12 @@ if (electronIsDev) {
 }
 
 let allowInsecureSSL = false;
+let updates: Updater | undefined;
+
+function sendUpdateState(state: ReturnType<Updater['getState']>) {
+	const window = myCapacitorApp.getMainWindow();
+	if (window && !window.isDestroyed()) window.webContents.send('update-state', state);
+}
 
 // Run Application
 (async () => {
@@ -42,8 +48,14 @@ let allowInsecureSSL = false;
 	await app.whenReady();
 	// Security - Set Content-Security-Policy based on whether or not we are in dev mode.
 	setupContentSecurityPolicy(myCapacitorApp.getCustomURLScheme());
+	// The preload asks whether self updates are supported, so decide before opening a window.
+	updates = await createUpdater(sendUpdateState).catch((error) => {
+		console.error('Could not set up updates:', error);
+		return undefined;
+	});
 	// Initialize our app, build windows, and load content.
 	await myCapacitorApp.init();
+	void updates?.start().catch((error) => console.error('Could not check for updates:', error));
 })();
 
 app.on('certificate-error', (event, webContents, url, error, certificate, callback) => {
@@ -136,17 +148,31 @@ ipcMain.handle('set-custom-title-bar', async (event, enabled: boolean) => {
 	return myCapacitorApp.getCustomTitleBar();
 });
 
-ipcMain.handle('doUpdateCheck', async (_, disableAutoUpdate) => {
-	// Check for updates if we are in a packaged app.
-	autoUpdater.autoInstallOnAppQuit = !disableAutoUpdate;
+ipcMain.on('update-supported', (event) => {
+	event.returnValue = isMainWindowSender(event) && updates?.getState().supported === true;
+});
 
-	if (disableAutoUpdate) {
-		await autoUpdater.checkForUpdatesAndNotify({
-			title: 'Update Available',
-			body: 'A new version is available.'
-		});
-	} else {
-		await autoUpdater.checkForUpdatesAndNotify();
+ipcMain.handle('update-command', async (event, command: unknown, enabled: unknown) => {
+	if (!isMainWindowSender(event) || !updates?.getState().supported) {
+		throw new Error('Invalid update request');
+	}
+	switch (command) {
+		case 'state':
+			return updates.getState();
+		case 'check':
+			return await updates.check();
+		case 'install':
+			return await updates.install();
+		case 'dismiss':
+			return updates.dismissPrompt();
+		case 'automatic':
+			if (typeof enabled !== 'boolean') throw new Error('Invalid update preference');
+			return updates.setAutomatic(enabled);
+		case 'checksDisabled':
+			if (typeof enabled !== 'boolean') throw new Error('Invalid update preference');
+			return updates.setChecksDisabled(enabled);
+		default:
+			throw new Error('Unknown update request');
 	}
 });
 

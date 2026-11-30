@@ -16,6 +16,7 @@
 	"captionStyle": "Caption styles",
 	"invalidPassword": "Invalid password",
 	"usernameTaken": "Username taken",
+	"registrationFailed": "Registration failed. Check the server configuration and try again.",
 	"veryWeak": "Very weak",
 	"weak": "Weak",
 	"fair": "Fair",
@@ -171,10 +172,16 @@
 	"player": {
 		"audioOnly": "Audio only",
 		"theatreMode": "Theatre mode",
-		"pauseTimer": "Pause timer",
+		"pauseTimer": "Sleep timer",
 		"pauseVideoIn": "Pause video in ",
 		"pauseTimerClear": "Clear",
-		"pauseTimerFinished": "Pause timer finished",
+		"pauseTimerFinished": "Sleep timer finished",
+		"pauseTimerStart": "Start sleep timer",
+		"pauseTimerDisable": "Disable sleep timer",
+		"pauseTimerClose": "Close sleep timer",
+		"pauseTimerAddTime": "+{{time}}",
+		"pauseTimerShakeToReset": "Shake to reset",
+		"pauseTimerVibrateBeforeEnd": "Vibrate 10 seconds before the timer ends",
 		"pauseOnNetworkChange": "Video paused due to wifi network change",
 		"preferredQuality": "Preferred quality",
 		"premiere": "Video will be available",
@@ -544,5 +551,22 @@
 		"loginFailed": "Login failed. Check your credentials and use a fresh authentication code.",
 		"copyFailed": "Could not copy the secret. You can select and copy it manually.",
 		"recoveryNotice": "Keep a backup of your authenticator. There are no recovery codes. Disabling 2FA requires your password and a fresh authentication code. If you lose access to your authenticator and its backup, you cannot disable 2FA. Existing sessions and Quick Connect remain usable."
+	},
+	"playlistImport": {
+		"supported": "Import extracted YouTube Takeout CSV files or FreeTube exports (.db, .json, .csv) as private playlists.",
+		"selectFiles": "Import playlists",
+		"importing": "Importing playlists…",
+		"incomplete": "Playlist import stopped or finished with errors.",
+		"signIn": "Sign in to Invidious or unlock your Materialious account to import playlists.",
+		"accountChanged": "The playlist account changed. Import stopped.",
+		"finished": "Playlists imported."
+	},
+	"playlistExport": {
+		"title": "Export playlists",
+		"playlist": "Playlist",
+		"cancel": "Cancel",
+		"download": "Export YouTube CSV",
+		"exporting": "Exporting playlist…",
+		"finished": "Playlist exported."
 	}
 }

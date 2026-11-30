@@ -38,7 +38,7 @@ export async function POST({ locals, request }) {
 
 	const data = zUserHistory.safeParse(await request.json());
 
-	if (!data.success) throw error(400, data.error.message);
+	if (!data.success) throw error(400, 'Invalid request');
 
 	const history = await getSequelize().UserHistoryTable.findOne({
 		where: {

@@ -17,7 +17,7 @@ export async function POST({ request, locals }) {
 	const data = zFormatsSchema.safeParse(await request.json());
 
 	if (!data.success) {
-		throw error(400, data.error.message);
+		throw error(400, 'Invalid request');
 	}
 
 	try {
@@ -30,6 +30,7 @@ export async function POST({ request, locals }) {
 			formats: sabrStream.getFormats().filter((format) => !format.hasText)
 		});
 	} catch (err) {
-		throw error(500, err instanceof Error ? err.message : 'Failed to fetch video formats');
+		console.error('Failed to fetch video formats:', err);
+		throw error(500, 'Failed to fetch video formats');
 	}
 }

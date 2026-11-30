@@ -1,18 +1,11 @@
 import { isOwnBackend } from '#lib/shared/index';
-
 import {
-	PUBLIC_DEFAULT_DEARROW_THUMBNAIL_INSTANCE,
-	PUBLIC_DEFAULT_DEARROW_INSTANCE,
-	PUBLIC_DEFAULT_INVIDIOUS_INSTANCE,
-	PUBLIC_DEFAULT_RETURNYTDISLIKES_INSTANCE,
-	PUBLIC_DEFAULT_API_EXTENDED_INSTANCE,
-	PUBLIC_DEFAULT_COMPANION_INSTANCE
-} from '$app/env/public';
+	configuredInstanceHosts,
+	upstreamFetch,
+	type UpstreamResponse
+} from '#lib/server/upstream';
 
-import { WHITELIST_BASE_DOMAIN, PROXY_TRUST_CA } from '$app/env/private';
-import { Agent, fetch as undiciFetch } from 'undici';
-import fs from 'fs';
-import tls from 'tls';
+import { WHITELIST_BASE_DOMAIN } from '$app/env/private';
 
 import { error } from '@sveltejs/kit';
 import { PUBLIC_PROXY_DISABLED, PUBLIC_REQUIRE_BROWSER_COMPANION } from '$app/env/public';
@@ -42,15 +35,59 @@ const ALLOWED_HEADERS = [
 	'Cookie'
 ].join(', ');
 
-// Built-in domains are only reachable on their scheme's default port, so the
-// proxy can't be pointed at arbitrary services on those hosts.
-const builtInBaseDomains: string[] = [
+// Only these request headers reach the upstream. Anything else, notably the
+// client IP headers a reverse proxy adds (X-Real-IP, Forwarded,
+// CF-Connecting-IP, X-Forwarded-*), is dropped so users' addresses are not
+// passed on to Google or other upstreams.
+const FORWARDED_HEADERS = new Set([
+	'accept',
+	'accept-language',
+	'authorization',
+	'content-type',
+	'range',
+	'if-range',
+	'if-none-match',
+	'if-modified-since',
+	'x-origin',
+	'x-user-agent'
+]);
+const FORWARDED_HEADER_PREFIXES = ['x-goog-', 'x-youtube-'];
+
+function forwardedHeaders(incoming: Headers): Headers {
+	const headers = new Headers();
+	incoming.forEach((value, name) => {
+		const key = name.toLowerCase();
+		if (
+			FORWARDED_HEADERS.has(key) ||
+			FORWARDED_HEADER_PREFIXES.some((prefix) => key.startsWith(prefix))
+		) {
+			headers.set(key, value);
+		}
+	});
+	return headers;
+}
+
+// Exact hosts for YouTube and Google APIs. Both domains have many other
+// subdomains (some serving user-controlled content), so they are not allowed
+// wholesale.
+const builtInHosts: string[] = [
 	'youtube.com',
+	'www.youtube.com',
+	'm.youtube.com',
+	'music.youtube.com',
+	'consent.youtube.com',
+	'suggestqueries-clients6.youtube.com',
+	'youtubei.googleapis.com',
+	'jnn-pa.googleapis.com'
+];
+
+// Base domains whose every subdomain is allowed. Video and image CDN hosts
+// are numerous and change constantly, so they cannot be listed one by one.
+const builtInBaseDomains: string[] = [
 	'ytimg.com',
 	'googlevideo.com',
 	'returnyoutubedislikeapi.com',
-	'ajay.app',
-	'googleapis.com'
+	'ajay.app'
 ];
 
 // Operator-configured domains may use any port.
@@ -64,33 +101,6 @@ if (WHITELIST_BASE_DOMAIN) {
 
 const MAX_REDIRECTS = 5;
 
-const dynamicAllowDomainsEnvVars = [
-	PUBLIC_DEFAULT_DEARROW_THUMBNAIL_INSTANCE,
-	PUBLIC_DEFAULT_DEARROW_INSTANCE,
-	PUBLIC_DEFAULT_INVIDIOUS_INSTANCE,
-	PUBLIC_DEFAULT_RETURNYTDISLIKES_INSTANCE,
-	PUBLIC_DEFAULT_API_EXTENDED_INSTANCE,
-	PUBLIC_DEFAULT_COMPANION_INSTANCE
-];
-
-const dynamicAllowDomains: string[] = [];
-
-for (const dynamicDomain of dynamicAllowDomainsEnvVars) {
-	if (dynamicDomain) {
-		dynamicAllowDomains.push(dynamicDomain.replace(/^https?:\/\//, ''));
-	}
-}
-
-// Node's built-in fetch and its bundled dispatcher must come from the same
-// undici copy to interoperate. Since Node 26 (bundled undici 8) the built-in
-// fetch expects a v1 compatible dispatcher, so handing it an Agent from the npm
-// `undici` package makes every request fail with "TypeError: fetch failed".
-//
-// Therefore we only build a dispatcher when we actually need one (i.e. a custom
-// CA was requested), and when we do we also use undici's own fetch so the
-// dispatcher and fetch come from the same copy.
-let dispatcher: Agent | undefined;
-
 type ProxyRestrictions = NonNullable<ReturnType<typeof isOwnBackend>>;
 
 function isAllowedTarget(
@@ -100,7 +110,11 @@ function isAllowedTarget(
 ): boolean {
 	if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
 
-	if (dynamicAllowDomains.includes(url.host)) return true;
+	if (configuredInstanceHosts.includes(url.host)) return true;
+
+	// Built-in hosts are only reachable on their scheme's default port, so the
+	// proxy can't be pointed at arbitrary services on those hosts.
+	if (url.port === '' && builtInHosts.includes(url.hostname)) return true;
 
 	const baseDomain = tldParse(url.hostname).domain;
 	if (baseDomain) {
@@ -117,15 +131,6 @@ function isAllowedTarget(
 		!restrictions.registrationAllowed &&
 		!!userId
 	);
-}
-
-const certPath = PROXY_TRUST_CA;
-if (certPath && fs.existsSync(certPath)) {
-	dispatcher = new Agent({
-		connect: {
-			ca: [fs.readFileSync(certPath), ...tls.rootCertificates]
-		}
-	});
 }
 
 async function proxyRequest(
@@ -159,27 +164,11 @@ async function proxyRequest(
 		throw error(400, 'URL not whitelisted');
 	}
 
-	const requestHeaders = new Headers(request.headers);
-	requestHeaders.set('host', urlToProxyObj.host);
+	const requestHeaders = forwardedHeaders(request.headers);
 	requestHeaders.set('origin', urlToProxyObj.origin);
 	requestHeaders.set('user-agent', USER_AGENT);
 
-	// Remove headers that may cause issues or be auto-managed
-	for (const key of [
-		'referer',
-		'x-forwarded-for',
-		'x-requested-with',
-		'sec-ch-ua-mobile',
-		'sec-ch-ua',
-		'sec-ch-ua-platform',
-		'cookie', // Ensure auth cookies don't become included.
-		'content-length'
-	]) {
-		requestHeaders.delete(key);
-	}
-
-	const sid = requestHeaders.get('x-invidious-sid');
-	requestHeaders.delete('x-invidious-sid');
+	const sid = request.headers.get('x-invidious-sid');
 	if (sid) {
 		if (!/^SID=[^\s;,]+$/.test(sid)) throw error(400, 'Invalid SID');
 		requestHeaders.set('cookie', sid);
@@ -192,15 +181,12 @@ async function proxyRequest(
 	const requestOptions: RequestInit = {
 		redirect: 'manual',
 		headers: requestHeaders,
-		credentials: 'same-origin',
 		...(request.body ? { duplex: 'half' } : {})
 	};
 
 	let body: any = request.body;
 	if (body) {
 		if (request.headers.has('__is_base64_encoded')) {
-			requestHeaders.delete('__is_base64_encoded');
-
 			await sodium.ready;
 			body = Uint8Array.from(sodium.from_base64(await request.text()));
 		} else if (request.method !== 'GET' && request.method !== 'HEAD') {
@@ -208,28 +194,20 @@ async function proxyRequest(
 		}
 	}
 
-	// undici's fetch resolves to undici's own Response class, which is not the
-	// global one, so only rely on the parts that actually get read off of it.
-	type ProxiedResponse = Pick<Response, 'status' | 'headers' | 'body'>;
-
 	const signal = AbortSignal.timeout(10000);
 
-	const upstreamFetch = async (
+	const fetchHop = async (
 		target: URL,
 		method: string,
 		requestBody: any
-	): Promise<ProxiedResponse> => {
+	): Promise<UpstreamResponse> => {
 		try {
-			// Keep fetch paired with the dispatcher it was created by.
-			return dispatcher
-				? ((await undiciFetch(target.toString(), {
-						...requestOptions,
-						method,
-						body: requestBody,
-						signal,
-						dispatcher
-					})) as unknown as ProxiedResponse)
-				: await fetch(target.toString(), { ...requestOptions, method, body: requestBody, signal });
+			return await upstreamFetch(target, {
+				...requestOptions,
+				method,
+				body: requestBody,
+				signal
+			});
 		} catch (err) {
 			// Details stay in the server log: echoing connection errors back
 			// would let callers probe which hosts and ports are reachable.
@@ -244,7 +222,7 @@ async function proxyRequest(
 
 	let target = urlToProxyObj;
 	let method = request.method;
-	let response = await upstreamFetch(target, method, body);
+	let response = await fetchHop(target, method, body);
 
 	for (let redirects = 0; ; redirects++) {
 		const location = response.headers.get('location');
@@ -286,7 +264,7 @@ async function proxyRequest(
 		requestHeaders.set('host', next.host);
 		requestHeaders.set('origin', next.origin);
 		target = next;
-		response = await upstreamFetch(target, method, body);
+		response = await fetchHop(target, method, body);
 	}
 
 	const responseHeaders = new Headers(response.headers);

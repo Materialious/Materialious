@@ -9,14 +9,20 @@ export type InvidiousTransport = (
 	options: { method: 'GET' | 'POST'; body?: string; sid?: string }
 ) => Promise<{ status: number; cookies: string[]; data?: unknown }>;
 
+export type InvidiousFetch = (
+	url: string,
+	init: RequestInit
+) => Promise<Pick<Response, 'status' | 'ok' | 'body' | 'json' | 'headers'>>;
+
 export async function requestInvidious(
 	url: string,
-	options: Parameters<InvidiousTransport>[1]
+	options: Parameters<InvidiousTransport>[1],
+	fetchImpl: InvidiousFetch = fetch
 ): ReturnType<InvidiousTransport> {
 	const headers = new Headers();
 	if (options.body) headers.set('Content-Type', 'application/x-www-form-urlencoded');
 	if (options.sid) headers.set('Cookie', options.sid);
-	const response = await fetch(url, {
+	const response = await fetchImpl(url, {
 		method: options.method,
 		body: options.body,
 		headers,

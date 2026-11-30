@@ -34,7 +34,7 @@ export async function GET({ request, url, locals }) {
 	const data = zDownloadSchema.safeParse(Object.fromEntries(url.searchParams));
 
 	if (!data.success) {
-		throw error(400, data.error.message);
+		throw error(400, 'Invalid request');
 	}
 
 	const { downloadId } = data.data;
@@ -56,7 +56,8 @@ export async function GET({ request, url, locals }) {
 		});
 	} catch (err) {
 		if (downloadId) clearDownloadProgress(downloadId);
-		throw error(500, err instanceof Error ? err.message : 'Failed to prepare download');
+		console.error('Failed to prepare download:', err);
+		throw error(500, 'Failed to prepare download');
 	}
 
 	const headers = new Headers({

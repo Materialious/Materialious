@@ -21,13 +21,6 @@ export class User {
 		return this.data.id;
 	}
 
-	public get publicPasswordSalts() {
-		return {
-			decryptionKeySalt: this.data.decryptionKeySalt,
-			passwordSalt: this.data.passwordSalt
-		};
-	}
-
 	async delete() {
 		await deleteUserAndData(this.id);
 	}
@@ -260,6 +253,7 @@ export async function deleteUserAndData(userId: string): Promise<void> {
 		await db.ChannelSubscriptionTable.destroy({ where: { UserId: userId }, transaction });
 		await db.UserKeyValueTable.destroy({ where: { UserId: userId }, transaction });
 		await db.UserHistoryTable.destroy({ where: { UserId: userId }, transaction });
+		await db.SessionTable.destroy({ where: { UserId: userId }, transaction });
 		await db.UserTable.destroy({ where: { id: userId }, transaction });
 	});
 }

@@ -2,7 +2,7 @@ import { isOwnBackend } from '#lib/shared/index';
 import { createUser } from '#lib/server/user';
 import { error } from '@sveltejs/kit';
 import z from 'zod';
-import { generateAuthToken, setAuthCookie } from '#lib/server/misc';
+import { createSession, setSessionCookie } from '#lib/server/session';
 import { captchaPayload, verifyCaptcha } from '#lib/server/captcha';
 
 const zUserCreate = z.object({
@@ -50,7 +50,8 @@ export async function POST({ request, cookies, locals }) {
 		}
 	});
 
-	setAuthCookie(createdUser.id, cookies);
+	const token = await createSession(createdUser.id);
+	setSessionCookie(token, cookies);
 
-	return Response.json({ token: generateAuthToken(createdUser.id) });
+	return Response.json({ token });
 }

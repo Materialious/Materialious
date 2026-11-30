@@ -170,6 +170,9 @@ services:
       # Comma-separated list of additional domains allowed through the proxy.
       # Use base domains only (e.g. "youtube.com,google.com").
       # Do NOT include protocol or paths (not "https://youtube.com").
+      # These domains must resolve to public IP addresses; the proxy refuses
+      # private, loopback and link-local addresses. Services on your own
+      # network belong in a PUBLIC_DEFAULT_*_INSTANCE setting instead.
       WHITELIST_BASE_DOMAIN: ""
 
       # Path to a CA certificate file to trust (useful for self-signed certs).
@@ -302,10 +305,11 @@ The proof-of-work captcha only works over HTTPS. Either put this container behin
 
 The proxy only allows known base domains, plus whatever you configure:
 
-- Every `PUBLIC_DEFAULT_*_INSTANCE` URL is automatically whitelisted for you.
+- Every `PUBLIC_DEFAULT_*_INSTANCE` URL is automatically whitelisted for you. These are the only hosts allowed to resolve to a private address (for example another container on the same Docker network).
 - Add any other service through `WHITELIST_BASE_DOMAIN`, a comma-separated list of **base domains only**.
   - Correct: `"youtube.com,google.com"`
   - Incorrect: `"https://youtube.com,https://videos.google.com"`
+  - These domains must resolve to public IP addresses. If the proxy log shows `resolves only to private addresses`, configure that service as a `PUBLIC_DEFAULT_*_INSTANCE` instead.
 - After changing any `PUBLIC_*` or `WHITELIST_BASE_DOMAIN` value, restart the container:
 
 ```bash

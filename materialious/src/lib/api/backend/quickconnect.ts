@@ -65,10 +65,16 @@ export async function sendQuickConnectCredentials(
 ): Promise<boolean> {
 	await sodium.ready;
 
-	const token = get(authTokenStore);
 	const rawMasterKey = get(rawMasterKeyStore);
 
-	if (!token || !rawMasterKey) return false;
+	if (!get(authTokenStore) || !rawMasterKey) return false;
+
+	// The other device gets its own session rather than a copy of ours, so
+	// either can sign out without ending the other.
+	const sessionResp = await backendFetch('/api/user/session', { method: 'POST' });
+	if (!sessionResp.ok) return false;
+	const token = (await sessionResp.json().catch(() => null))?.token;
+	if (typeof token !== 'string') return false;
 
 	let username: string | undefined;
 	try {

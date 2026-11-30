@@ -1,7 +1,7 @@
 import { isOwnBackend } from '#lib/shared/index';
 import { getSequelize } from '#lib/server/database';
 import { runSequelizeMigrations } from '#lib/server/migrations';
-import { unsign } from 'cookie-signature';
+import { getSessionCookie, resolveSession, setSessionCookie } from '#lib/server/session';
 
 import {
 	DATABASE_CONNECTION_URI,
@@ -52,7 +52,8 @@ const moderateRoutes = new Set([
 	'/api/poToken',
 	'/api/download',
 	'/api/download/formats',
-	'/api/user/[userId]/public'
+	'/api/user/[userId]/public',
+	'/api/user/session'
 ]);
 
 function isRelaxedRoute(routeId: string): boolean {
@@ -113,20 +114,23 @@ export async function handle({ event, resolve }) {
 			throw new Error('COOKIE_SECRET must be at least 16 characters long');
 		}
 
-		const signedUserId = event.cookies.get('userid');
-		if (signedUserId) {
-			const userId = unsign(signedUserId, COOKIE_SECRET);
-			if (userId) {
-				event.locals.userId = userId;
+		const cookieToken = getSessionCookie(event.cookies);
+		if (cookieToken) {
+			const session = await resolveSession(cookieToken);
+			if (session) {
+				event.locals.userId = session.userId;
+				event.locals.sessionId = session.sessionId;
+				// Keep the cookie lifetime in step with the sliding server expiry.
+				if (session.refreshed) setSessionCookie(cookieToken, event.cookies);
 			}
 		}
 
 		const authorization = event.request.headers.get('authorization');
 		if (!event.locals.userId && authorization?.startsWith('Bearer ')) {
-			const token = authorization.slice(7);
-			const userId = unsign(token, COOKIE_SECRET);
-			if (userId) {
-				event.locals.userId = userId;
+			const session = await resolveSession(authorization.slice(7));
+			if (session) {
+				event.locals.userId = session.userId;
+				event.locals.sessionId = session.sessionId;
 			}
 		}
 	}

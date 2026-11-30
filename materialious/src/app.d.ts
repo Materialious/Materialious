@@ -9,6 +9,7 @@ declare global {
 		// interface Error {}
 		interface Locals {
 			userId: string;
+			sessionId?: string;
 			captchaKey: string;
 			captchaSignature: string;
 		}

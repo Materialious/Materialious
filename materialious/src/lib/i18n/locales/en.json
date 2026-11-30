@@ -228,6 +228,7 @@
 		"playbackErrorYoutubeJs": "The local YouTube.js video source could not be loaded.",
 		"playbackErrorUnknown": "The video could not be played because of an unexpected error.",
 		"retry": "Retry",
+		"watchOnYouTube": "Watch on YouTube",
 		"retrying": "Retrying…",
 		"controls": {
 			"hideUI": "Hide controls",
@@ -382,6 +383,7 @@
 		"previewVideoOnHover": "Preview video on hover",
 		"expandDescription": "Expand description by default",
 		"expandChapters": "Expand chapters by default",
+		"watchOnYouTubeButton": "Show \"Watch on YouTube\" button on the watch page",
 		"expandComments": "Expand comments by default",
 		"hideShorts": "Hide shorts",
 		"allowInsecureRequests": "Allow insecure requests",

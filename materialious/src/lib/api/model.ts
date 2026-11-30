@@ -272,7 +272,7 @@ export interface HashTag {
 	videoCount: number;
 }
 
-export type Notification = VideoBase;
+export type Notification = Video;
 
 export interface Feed {
 	notifications: Notification[];

@@ -479,7 +479,7 @@
 			>
 				<div class="window-controls">
 					<button
-						class="transparent"
+						class="circle small transparent"
 						aria-label={$_('layout.minimizeWindow')}
 						title={$_('layout.minimizeWindow')}
 						onclick={() => windowControl('minimize')}
@@ -487,7 +487,7 @@
 						<i>remove</i>
 					</button>
 					<button
-						class="transparent"
+						class="circle small transparent"
 						aria-label={desktopWindowMaximized
 							? $_('layout.restoreWindow')
 							: $_('layout.maximizeWindow')}
@@ -499,7 +499,7 @@
 						<i>{desktopWindowMaximized ? 'filter_none' : 'crop_square'}</i>
 					</button>
 					<button
-						class="transparent window-close"
+						class="circle small transparent window-close"
 						aria-label={$_('layout.closeWindow')}
 						title={$_('layout.closeWindow')}
 						onclick={() => windowControl('close')}
@@ -788,9 +788,8 @@
 		-webkit-app-region: no-drag;
 	}
 
+	/* Slim window bar across the full width; the side nav starts below it. */
 	.custom-title-bar:has(> main) {
-		--window-title-bar-height: 2.25rem;
-
 		grid-template-rows: auto auto auto minmax(0, 1fr) auto auto;
 		grid-template-areas:
 			'titlebar titlebar titlebar'
@@ -801,7 +800,6 @@
 			'left bottom right';
 	}
 
-	/* The side nav starts below the title bar instead of running underneath it. */
 	.custom-title-bar:has(> main) nav.left {
 		block-size: auto;
 	}
@@ -809,34 +807,32 @@
 	.window-title-bar {
 		grid-area: titlebar;
 		display: flex;
-		align-items: stretch;
+		align-items: center;
 		justify-content: flex-end;
-		block-size: var(--window-title-bar-height);
+		block-size: 2rem;
+		padding-inline: 0.25rem;
 		background-color: var(--surface);
 		-webkit-app-region: drag;
 	}
 
 	.window-controls {
 		display: flex;
-		align-items: stretch;
+		align-items: center;
+		gap: 0.25rem;
 		-webkit-app-region: no-drag;
 	}
 
 	.window-controls button {
-		width: 2.75rem;
-		min-width: 2.75rem;
-		height: 100%;
 		margin: 0;
-		border-radius: 0 !important;
 	}
 
-	.window-controls button:hover {
-		background: var(--surface-container-highest);
+	.window-controls i {
+		font-size: 1.125rem;
 	}
 
 	.window-controls button.window-close:hover {
-		background: #e81123;
-		color: #ffffff;
+		background-color: var(--error);
+		color: var(--on-error);
 	}
 
 	.tv-nav {

@@ -492,7 +492,7 @@
 					<Author channel={data.video} />
 				</div>
 				<div class="s12 m12 l5 video-actions">
-					<div>
+					<div class="video-actions-row">
 						{#if $interfaceWatchOnYouTubeButton}
 							<button
 								class="surface-container-highest"
@@ -794,14 +794,52 @@
 		height: 50vh;
 	}
 
-	.video-actions button {
-		margin-left: 0;
+	.video-actions-row {
+		display: flex;
+		flex-wrap: nowrap;
+		align-items: center;
+		gap: 0.5rem;
+		padding-block: 0.3em;
+		max-width: 100%;
+		min-width: 0;
+	}
+
+	/* Spacing comes from `gap`; buttons from child components (Share, Download,
+	   PlaylistManager) carry their own margins, so reset them all here. */
+	.video-actions-row > :global(button) {
+		margin: 0;
+		flex-shrink: 0;
 	}
 
 	@media screen and (max-width: 1200px) {
 		.video-actions {
 			align-items: flex-start;
 			flex-direction: column;
+		}
+	}
+
+	/* Small screens: fill the row and let buttons shrink (smaller padding,
+	   tighter gap) so every action stays visible on one line. */
+	@media screen and (max-width: 600px) {
+		.video-actions-row {
+			width: 100%;
+			gap: 0.25rem;
+		}
+
+		.video-actions-row > :global(button) {
+			flex: 1 1 auto;
+			min-inline-size: 0;
+			padding-inline: 0.5rem;
+		}
+	}
+
+	@media screen and (max-width: 400px) {
+		.video-actions-row {
+			gap: 0.125rem;
+		}
+
+		.video-actions-row > :global(button) {
+			padding-inline: 0.25rem;
 		}
 	}
 

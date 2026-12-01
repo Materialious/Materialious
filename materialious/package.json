@@ -141,5 +141,10 @@
 	"imports": {
 		"#lib": "./src/lib/index.js",
 		"#lib/*": "./src/lib/*"
+	},
+	"allowScripts": {
+		"sqlite3": true,
+		"ffmpeg-static": true,
+		"@capawesome/capacitor-nodejs": true
 	}
 }

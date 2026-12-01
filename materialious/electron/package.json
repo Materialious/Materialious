@@ -57,5 +57,11 @@
 	"keywords": [
 		"capacitor",
 		"electron"
-	]
+	],
+	"allowScripts": {
+		"ffmpeg-static": true,
+		"electron-winstaller": true,
+		"lzma-native": true,
+		"fsevents": true
+	}
 }

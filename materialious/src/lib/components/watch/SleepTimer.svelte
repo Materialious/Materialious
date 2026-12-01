@@ -24,7 +24,6 @@
 		disablePauseTimer: () => void;
 	} = $props();
 
-	let primaryButton: HTMLButtonElement;
 	const active = $derived(pauseTimerRemaining > 0);
 	const defaultSeconds = $derived(
 		Math.max(1, Math.round(Math.min(videoDuration / 2, maxDefaultSeconds)))
@@ -40,9 +39,10 @@
 		}).format(hours ? minutes / 60 : minutes);
 	}
 
-	function choosePreset(minutes: number) {
-		addPauseTimer(minutes * 60);
-		if (minutes >= 60) primaryButton.focus();
+	function startOrAdd(seconds: number) {
+		const starting = !active;
+		addPauseTimer(seconds);
+		if (starting) dialog?.close();
 	}
 </script>
 
@@ -75,7 +75,7 @@
 				<button
 					type="button"
 					class="round responsive small-padding surface-container-highest"
-					onclick={() => choosePreset(minutes)}
+					onclick={() => startOrAdd(minutes * 60)}
 				>
 					{active
 						? $_('player.pauseTimerAddTime', { time: formatPreset(minutes) })
@@ -88,10 +88,16 @@
 	<div class="small-space"></div>
 
 	<button
-		bind:this={primaryButton}
 		type="button"
 		class="round responsive surface-container-highest bold"
-		onclick={() => (active ? disablePauseTimer() : addPauseTimer(defaultSeconds))}
+		onclick={() => {
+			if (active) {
+				disablePauseTimer();
+				dialog?.close();
+			} else {
+				startOrAdd(defaultSeconds);
+			}
+		}}
 	>
 		{$_(active ? 'player.pauseTimerDisable' : 'player.pauseTimerStart')}
 	</button>

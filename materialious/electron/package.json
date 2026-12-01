@@ -31,7 +31,7 @@
 	"dependencies": {
 		"@capacitor-community/electron": "^5.0.0",
 		"@materialious/shared": "file:../shared",
-		"@types/jsdom": "^28.0.3",
+		"@types/jsdom": "^30.0.0",
 		"bgutils-js": "^4.0.3",
 		"chokidar": "~6.0.0",
 		"electron-is-dev": "~3.0.1",

@@ -63,7 +63,7 @@
 		"@capacitor/motion": "^8.0.1",
 		"@capacitor/network": "^8.0.1",
 		"@capacitor/screen-orientation": "^8.0.2",
-		"@capacitor/share": "^8.0.2",
+		"@capacitor/share": "^8.0.3",
 		"@capawesome/capacitor-nodejs": "^0.2.0",
 		"@capgo/capacitor-file-sharer": "^8.1.16",
 		"@capgo/capacitor-keep-awake": "^8.1.20",

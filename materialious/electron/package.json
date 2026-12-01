@@ -1,6 +1,6 @@
 {
 	"name": "Materialious",
-	"version": "1.19.0",
+	"version": "1.19.1",
 	"description": "Modern material design for YouTube and Invidious.",
 	"desktopName": "us.materialio.Materialious",
 	"build": {
@@ -31,7 +31,7 @@
 	"dependencies": {
 		"@capacitor-community/electron": "^5.0.0",
 		"@materialious/shared": "file:../shared",
-		"@types/jsdom": "^28.0.3",
+		"@types/jsdom": "^30.0.0",
 		"bgutils-js": "^4.0.3",
 		"chokidar": "~6.0.0",
 		"electron-is-dev": "~3.0.1",
@@ -46,7 +46,7 @@
 		"youtubei.js": "^18.3.0"
 	},
 	"devDependencies": {
-		"electron": "^45.4.1",
+		"electron": "^45.5.0",
 		"electron-builder": "^26.18.0",
 		"electron-rebuild": "^3.2.9",
 		"typescript": "^7.0.2"

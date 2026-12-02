@@ -69,6 +69,11 @@
 	);
 
 	let mobileSearchShow = $state(false);
+
+	// The mobile search overlay only makes sense on small screens. If the
+	// viewport grows (e.g. rotating a device or resizing the window) while it
+	// is open, drop it so the desktop search bar is not duplicated.
+	let isSmallScreen = $state(true);
 	let notifications: Notification[] = $state([]);
 	const newNotifications = $derived(
 		notifications.filter((video) => video.published > $notificationsClearedAtStore)
@@ -127,6 +132,16 @@
 		}
 	});
 
+	onMount(() => {
+		const mediaQuery = window.matchMedia('(max-width: 600px)');
+		const updateSmallScreen = (event?: MediaQueryListEvent) => {
+			isSmallScreen = event ? event.matches : mediaQuery.matches;
+		};
+		updateSmallScreen();
+		mediaQuery.addEventListener('change', updateSmallScreen);
+		return () => mediaQuery.removeEventListener('change', updateSmallScreen);
+	});
+
 	onDestroy(async () => {
 		await pictureInPictureListener?.remove();
 	});
@@ -150,6 +165,10 @@
 			playerIsInWindowFullscreen.set(false);
 		}
 		requestAnimationFrame(() => resetScroll());
+	});
+
+	$effect(() => {
+		if (!isSmallScreen) mobileSearchShow = false;
 	});
 
 	async function login() {
@@ -561,8 +580,8 @@
 				<div class="max"></div>
 			{/if}
 
-			{#if mobileSearchShow}
-				<div class="mobile-search-container">
+			{#if mobileSearchShow && isSmallScreen}
+				<div class="mobile-search-container s">
 					<div style="width: 100%;">
 						<Search autoFocus on:searchCancelled={() => (mobileSearchShow = false)} />
 					</div>

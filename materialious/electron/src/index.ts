@@ -8,7 +8,16 @@ import {
 	SabrStream,
 	type DownloadFormatSelection
 } from '@materialious/shared/download';
-import { app, BrowserWindow, dialog, ipcMain, session, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
+import {
+	app,
+	BrowserWindow,
+	dialog,
+	ipcMain,
+	net,
+	session,
+	type IpcMainEvent,
+	type IpcMainInvokeEvent
+} from 'electron';
 import electronIsDev from 'electron-is-dev';
 import { createWriteStream } from 'node:fs';
 import { Readable } from 'node:stream';
@@ -106,7 +115,14 @@ ipcMain.handle('loginInvidious', async (event, credentials: InvidiousCredentials
 ipcMain.handle(
 	'generatePoToken',
 	async (_, requestKey: string, visitorData: string, forceRefresh = false) => {
-		return await mintPoTokenInJSDOM(requestKey, visitorData, forceRefresh);
+		// Electron's global fetch uses Undici, whose default response-header limit
+		// can reject YouTube's headers. Use Chromium's network stack instead.
+		return await mintPoTokenInJSDOM(
+			requestKey,
+			visitorData,
+			forceRefresh,
+			(input, init) => net.fetch(input instanceof URL ? input.href : input, init)
+		);
 	}
 );
 

@@ -9,9 +9,12 @@ let mintQueue: Promise<void> = Promise.resolve();
 export function mintPoTokenInJSDOM(
 	requestKey: string,
 	visitorData: string,
-	forceRefresh = false
+	forceRefresh = false,
+	fetchFn: typeof fetch = fetch
 ): Promise<string> {
-	const result = mintQueue.then(() => runMintPoTokenInJSDOM(requestKey, visitorData, forceRefresh));
+	const result = mintQueue.then(() =>
+		runMintPoTokenInJSDOM(requestKey, visitorData, forceRefresh, fetchFn)
+	);
 	// A rejected mint must not prevent subsequent requests from running.
 	mintQueue = result.then(
 		() => undefined,
@@ -23,7 +26,8 @@ export function mintPoTokenInJSDOM(
 async function runMintPoTokenInJSDOM(
 	requestKey: string,
 	visitorData: string,
-	forceRefresh: boolean
+	forceRefresh: boolean,
+	fetchFn: typeof fetch
 ): Promise<string> {
 	const youtubeUrl = 'https://www.youtube.com/';
 
@@ -47,15 +51,17 @@ async function runMintPoTokenInJSDOM(
 			Object.defineProperty(globalThis, 'navigator', { value: dom.window.navigator });
 		}
 
-		const { ytConfig, challengeResponse, interpreterJavascript } =
-			await fetchInnerTubeChallenge(forceRefresh);
+		const { ytConfig, challengeResponse, interpreterJavascript } = await fetchInnerTubeChallenge(
+			forceRefresh,
+			fetchFn
+		);
 
 		dom.window.yt = { config_: JSON.parse(ytConfig) };
 		Object.assign(globalThis, { yt: dom.window.yt });
 
 		new Function(interpreterJavascript)();
 
-		return await mintPoToken(requestKey, visitorData, challengeResponse);
+		return await mintPoToken(requestKey, visitorData, challengeResponse, fetchFn);
 	} finally {
 		dom.window.close();
 	}

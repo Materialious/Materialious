@@ -487,11 +487,11 @@
 
 			<h5 class="no-margin">{letterCase(data.video.title)}</h5>
 
-			<div class="grid no-padding">
-				<div class="s12 m12 l7" style="height: 100%;display: flex;align-items: center;">
+			<div class="video-meta">
+				<div class="video-author">
 					<Author channel={data.video} />
 				</div>
-				<div class="s12 m12 l5 video-actions">
+				<div class="video-actions">
 					<div class="video-actions-row">
 						{#if $interfaceWatchOnYouTubeButton}
 							<button
@@ -784,10 +784,29 @@
 		margin-top: calc(var(--video-player-height) * -1);
 	}
 
+	/* Author and actions share a line when they fit; otherwise the actions
+	   wrap below the author instead of overflowing into the sidebar. */
+	.video-meta {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem 1rem;
+		margin-block: 0.5rem;
+	}
+
+	.video-author {
+		display: flex;
+		align-items: center;
+		min-width: 0;
+	}
+
 	.video-actions {
 		display: flex;
 		align-items: center;
 		justify-content: flex-end;
+		max-width: 100%;
+		min-width: 0;
 	}
 
 	.video-placeholder {
@@ -796,7 +815,7 @@
 
 	.video-actions-row {
 		display: flex;
-		flex-wrap: nowrap;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.5rem;
 		padding-block: 0.3em;
@@ -811,17 +830,15 @@
 		flex-shrink: 0;
 	}
 
-	@media screen and (max-width: 1200px) {
-		.video-actions {
-			align-items: flex-start;
-			flex-direction: column;
-		}
-	}
-
 	/* Small screens: fill the row and let buttons shrink (smaller padding,
 	   tighter gap) so every action stays visible on one line. */
 	@media screen and (max-width: 600px) {
+		.video-actions {
+			width: 100%;
+		}
+
 		.video-actions-row {
+			flex-wrap: nowrap;
 			width: 100%;
 			gap: 0.25rem;
 		}

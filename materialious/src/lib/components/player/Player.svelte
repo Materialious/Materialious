@@ -189,6 +189,10 @@
 	let playerContainer: HTMLElement;
 	let playerCurrentPlaybackState = $state(false);
 	let playerMaxKnownTime = $state(data.video.lengthSeconds);
+	// Position a pending player.load() will start at. Until that load finishes,
+	// the media element still reports 0, which recovery and history saving
+	// must not mistake for the playback position.
+	let pendingStartTime: number | undefined;
 	let playerIsBuffering = $state(false);
 	let playerVolume = $state($playerPreferredVolumeStore);
 	let playerVideoEndTimePretty: string = $state('');
@@ -469,7 +473,7 @@
 		sabrSessionRecoveryAttempted = true;
 		streamingFailureExhausted = true;
 		console.warn('[Player] Streaming retries exhausted; rebuilding the SABR session', error);
-		void reloadVideo(playerElement?.currentTime ?? 0, true);
+		void reloadVideo(playbackPosition(), true);
 		return true;
 	}
 
@@ -619,7 +623,7 @@
 			} else if (stallRecoveryAttempts < MAX_STALL_RECOVERY_ATTEMPTS) {
 				// Shaka only retries streams with a pending error. Rebuild an idle
 				// session immediately so a silent SABR stall can resume.
-				await reloadVideo(playerElement.currentTime);
+				await reloadVideo(playbackPosition());
 			} else {
 				reportPlaybackError(currentPlaybackErrorSource(), new Error('Playback stalled'));
 			}
@@ -645,6 +649,9 @@
 		loadController = controller;
 		sabrSegmentActive = false;
 		sabrSegmentActivityAt = 0;
+		// Keep a known resume position through SABR setup so recovery that
+		// runs before player.load() finishes resumes there, not at 0.
+		pendingStartTime = data.video.liveNow ? undefined : resumeTime;
 		// A new stream is being loaded; discard any pending retry from the
 		// previous one and give streaming failures a fresh budget.
 		if (streamingFailureRetryTimer) {
@@ -733,11 +740,14 @@
 					$playerProxyVideosStore &&
 					!data.video.fallbackPatch
 				) {
-					const manifest = await manifestDomainInclusion(dashUrl);
-					await player.load(manifest, resumeTime ?? (await getPlaybackHistory()));
-				} else {
-					await player.load(dashUrl, resumeTime ?? (await getPlaybackHistory()));
+					dashUrl = await manifestDomainInclusion(dashUrl);
 				}
+
+				const startTime = resumeTime ?? (await getPlaybackHistory());
+				if (controller.signal.aborted) return;
+				pendingStartTime = startTime;
+				await player.load(dashUrl, startTime);
+				if (!controller.signal.aborted) pendingStartTime = undefined;
 
 				if (data.content.timestamps) {
 					try {
@@ -801,7 +811,7 @@
 			sabrSessionRecoveryAttempted = false;
 		}
 
-		const targetTime = resumeTime ?? playerElement?.currentTime ?? 0;
+		const targetTime = resumeTime ?? playbackPosition();
 		const wasPlaying = playerElement ? !playerElement.paused : false;
 		const source = currentPlaybackErrorSource();
 		const refreshPoToken = resumeTime !== undefined && source === 'sabr';
@@ -1447,9 +1457,16 @@
 		return toSetTime;
 	}
 
+	function playbackPosition(): number {
+		return pendingStartTime ?? playerElement?.currentTime ?? 0;
+	}
+
 	function savePlayerbackHistory() {
 		if (!isDestroyed) historyVideo = data.video;
 		if (historyVideo.liveNow || !$playerSavePlaybackPositionStore || !playerElement) return;
+		// A load (or SABR recovery reload) has not reached its start position
+		// yet; saving now would overwrite the stored progress with 0.
+		if (pendingStartTime !== undefined) return;
 
 		updateWatchHistory(historyVideo.videoId, playerElement.currentTime);
 	}

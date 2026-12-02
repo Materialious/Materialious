@@ -5,20 +5,27 @@ const crypto = require('crypto');
 const PORT = 3000;
 const MAX_REDIRECTS = 10;
 const MAX_REPLAY_BYTES = 2 * 1024 * 1024;
+// Upstream (e.g. YouTube's connection-allowlist-report-only) can exceed Node's 16 KB default.
+const MAX_RESPONSE_HEADER_BYTES = 128 * 1024;
 const httpsAgent = new https.Agent({ keepAlive: true, maxSockets: 12, maxFreeSockets: 4 });
 // Native launch configuration may opt in for development; never changed by HTTP requests.
-let rejectUnauthorized = process.env.MATERIALIOUS_ALLOW_INSECURE_TLS === 'true' ? false : true;
+const envAllowsInsecureTls = process.env.MATERIALIOUS_ALLOW_INSECURE_TLS === 'true';
+let rejectUnauthorized = !envAllowsInsecureTls;
 let proxySessionToken = null;
 
 // TLS exceptions arrive through the Capacitor native bridge, never over HTTP.
 try {
 	const { channel } = require('bridge');
 	channel.on('set-insecure-tls', (isAllowed) => {
-		rejectUnauthorized = isAllowed !== true;
+		rejectUnauthorized = !(isAllowed === true || envAllowsInsecureTls);
 	});
-	channel.on('set-proxy-session', (token, requestId) => {
+	channel.on('set-proxy-session', (token, requestId, allowInsecureTls) => {
 		if (typeof token !== 'string' || token.length < 40) return;
 		proxySessionToken = token;
+		// Applied before acknowledging so no proxied request can race the persisted TLS setting.
+		if (typeof allowInsecureTls === 'boolean') {
+			rejectUnauthorized = !(allowInsecureTls || envAllowsInsecureTls);
+		}
 		channel.post('proxy-session-ready', requestId);
 	});
 } catch (err) {
@@ -86,6 +93,7 @@ function proxyRequest(clientReq, clientRes, parsedUrl, body = null, redirectCoun
 			connection: 'keep-alive'
 		},
 		rejectUnauthorized,
+		maxHeaderSize: MAX_RESPONSE_HEADER_BYTES,
 		agent: isHttps ? httpsAgent : undefined
 	};
 

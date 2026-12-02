@@ -5,6 +5,8 @@ const crypto = require('crypto');
 const PORT = 3000;
 const MAX_REDIRECTS = 10;
 const MAX_REPLAY_BYTES = 2 * 1024 * 1024;
+// Upstream (e.g. YouTube's connection-allowlist-report-only) can exceed Node's 16 KB default.
+const MAX_RESPONSE_HEADER_BYTES = 128 * 1024;
 const httpsAgent = new https.Agent({ keepAlive: true, maxSockets: 12, maxFreeSockets: 4 });
 // Native launch configuration may opt in for development; never changed by HTTP requests.
 const envAllowsInsecureTls = process.env.MATERIALIOUS_ALLOW_INSECURE_TLS === 'true';
@@ -91,6 +93,7 @@ function proxyRequest(clientReq, clientRes, parsedUrl, body = null, redirectCoun
 			connection: 'keep-alive'
 		},
 		rejectUnauthorized,
+		maxHeaderSize: MAX_RESPONSE_HEADER_BYTES,
 		agent: isHttps ? httpsAgent : undefined
 	};
 

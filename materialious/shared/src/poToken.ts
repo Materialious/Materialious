@@ -17,11 +17,15 @@ const REQUEST_TIMEOUT_MS = 15_000;
 const MAX_CACHED_INTERPRETERS = 4;
 const interpreterCache = new Map<string, string>();
 
-async function fetchInterpreter(url: string, forceRefresh: boolean): Promise<string> {
+async function fetchInterpreter(
+	url: string,
+	forceRefresh: boolean,
+	fetchFn: typeof fetch
+): Promise<string> {
 	const cached = forceRefresh ? undefined : interpreterCache.get(url);
 	if (cached) return cached;
 
-	const bgScriptResponse = await fetch(url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+	const bgScriptResponse = await fetchFn(url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
 	if (!bgScriptResponse.ok) {
 		throw new Error('Unable to fetch interpreter');
 	}
@@ -46,8 +50,11 @@ async function fetchInterpreter(url: string, forceRefresh: boolean): Promise<str
  * protection status 2) and then rejected (status 3) about a minute into SABR
  * playback, so challenges are never cached.
  */
-export async function fetchInnerTubeChallenge(forceRefresh = false): Promise<InnerTubeChallenge> {
-	const pageResponse = await fetch('https://www.youtube.com', {
+export async function fetchInnerTubeChallenge(
+	forceRefresh = false,
+	fetchFn: typeof fetch = fetch
+): Promise<InnerTubeChallenge> {
+	const pageResponse = await fetchFn('https://www.youtube.com', {
 		signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
 		headers: {
 			accept: '*/*',
@@ -85,7 +92,8 @@ export async function fetchInnerTubeChallenge(forceRefresh = false): Promise<Inn
 
 	const interpreterJavascript = await fetchInterpreter(
 		new URL(interpreterUrl ? interpreterUrl : '', 'https://www.youtube.com').href,
-		forceRefresh
+		forceRefresh,
+		fetchFn
 	);
 
 	return { ytConfig, challengeResponse, interpreterJavascript };
@@ -94,7 +102,8 @@ export async function fetchInnerTubeChallenge(forceRefresh = false): Promise<Inn
 export async function mintPoToken(
 	requestKey: string,
 	visitorData: string,
-	challengeResponse: IRawResponse
+	challengeResponse: IRawResponse,
+	fetchFn: typeof fetch = fetch
 ): Promise<string> {
 	if (!challengeResponse.bgChallenge) {
 		throw new Error('Could not get BotGuard challenge');
@@ -110,7 +119,7 @@ export async function mintPoToken(
 		const webPoSignalOutput: WebPoSignalOutput = [];
 		const botguardResponse = await botGuardClient.snapshot({ webPoSignalOutput });
 
-		const integrityTokenResponse = await fetch(buildURL('GenerateIT', true), {
+		const integrityTokenResponse = await fetchFn(buildURL('GenerateIT', true), {
 			method: 'POST',
 			signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
 			headers: getHeaders(),

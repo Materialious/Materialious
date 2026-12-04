@@ -27,7 +27,7 @@ declare global {
 			loginInvidious: (credentials: InvidiousCredentials) => Promise<InvidiousLoginResult>;
 			generatePoToken: (
 				requestKey: string,
-				visitorData: string,
+				contentBinding: string,
 				forceRefresh?: boolean
 			) => Promise<string>;
 			setAllowInsecureSSL: (allowInsecureSSL: boolean) => Promise<boolean>;

@@ -28,7 +28,8 @@
 		"dist"
 	],
 	"scripts": {
-		"build": "tsc -p tsconfig.json"
+		"build": "tsc -p tsconfig.json",
+		"test": "npm run build && node --test test/"
 	},
 	"peerDependencies": {
 		"bgutils-js": "^4.0.3",

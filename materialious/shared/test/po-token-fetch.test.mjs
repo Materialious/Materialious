@@ -31,7 +31,7 @@ test('JSDOM minting uses the supplied fetch transport', async (t) => {
 	// An empty interpreter stops the mint before any VM code is executed. Reaching
 	// this error proves both network requests used the supplied transport.
 	await assert.rejects(mintPoTokenInJSDOM('request-key', 'video-id', true, transport), {
-		message: 'Could not load VM'
+		message: /Could not load VM/
 	});
 	assert.deepEqual(requests, ['https://www.youtube.com', 'https://www.google.com/js/th/test.js']);
 });

@@ -11,6 +11,7 @@
 		"check:watch": "npm run build:shared && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"lint": "prettier --check . && eslint .",
 		"eslint": "eslint .",
+		"test": "npm run --prefix shared test && node --test test/",
 		"format": "prettier --write .",
 		"patch:shaka": "node ./scripts/patchShaka.mjs",
 		"postinstall": "patch-package --error-on-fail && npm run patch:shaka"

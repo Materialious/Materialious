@@ -1,0 +1,25 @@
+<i>Materialious</i> to klient dla <a href='https://github.com/iv-org'>Invidious</a> wykorzystujący Material Design.
+Pozwala przeglądać i oglądać filmy, zarządzać playlistami oraz korzystać z kanałów.
+
+<b>Funkcje:</b>
+<ul>
+  <li>Obsługa Invidious companion</li>
+  <li>Rozszerzona integracja z API Invidious</li>
+  <li>Awaryjne przełączanie na YouTube.js, jeśli Invidious nie załaduje filmów na komputerach stacjonarnych i Androidzie</li>
+  <li>Obsługa wyłączania weryfikacji certyfikatów dla użytkowników homelabów</li>
+  <li>Synchronizacja postępu oglądania między sesjami Invidious</li>
+  <li>Wspólne oglądanie (watch sync parties)</li>
+  <li>Wbudowany SponsorBlock</li>
+  <li>Wbudowany Return YouTube Dislike</li>
+  <li>Wbudowany DeArrow (z lokalnym przetwarzaniem awaryjnym)</li>
+  <li>Brak reklam</li>
+  <li>Brak śledzenia</li>
+  <li>Jasny/ciemny motyw</li>
+  <li>Niestandardowe motywy kolorystyczne</li>
+  <li>Integracja z subskrypcjami, historią oglądania i innymi funkcjami Invidious</li>
+  <li>Obsługa transmisji na żywo</li>
+  <li>Obsługa DASH</li>
+  <li>Rozdziały</li>
+  <li>Tryb samego dźwięku</li>
+  <li>Playlisty</li>
+</ul>

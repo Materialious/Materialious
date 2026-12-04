@@ -265,12 +265,10 @@
 	</button>
 
 	<dialog class="surface-container-high" id="download-dialog">
-		<header>
-			<nav class="no-wrap">
-				<h6 class="max no-margin">{$_('player.download')}</h6>
-				<button class="circle transparent" data-ui="#download-dialog"><i>close</i></button>
-			</nav>
-		</header>
+		<nav class="no-wrap dialog-header">
+			<h6 class="max no-margin">{$_('player.download')}</h6>
+			<button class="circle transparent" data-ui="#download-dialog"><i>close</i></button>
+		</nav>
 
 		{#if loading}
 			<div class="center-align middle-align">
@@ -285,7 +283,7 @@
 				</button>
 			</div>
 		{:else if formats}
-			<main>
+			<div class="download-body">
 				<section class="download-section">
 					<h6 class="no-margin">{$_('player.downloadType')}</h6>
 					<div class="field middle-align">
@@ -378,7 +376,7 @@
 						<i>arrow_drop_down</i>
 					</div>
 				</section>
-			</main>
+			</div>
 
 			<footer>
 				<button class="primary large" onclick={startDialogDownload} disabled={downloading}>
@@ -420,16 +418,11 @@
 		padding: 0.75rem 1rem;
 	}
 
-	#download-dialog:has(> main) {
-		height: auto;
-	}
-
-	#download-dialog > header {
-		padding: 0;
+	#download-dialog > .dialog-header {
 		margin-block-end: 0.25rem;
 	}
 
-	#download-dialog main {
+	.download-body {
 		display: flex;
 		flex-direction: column;
 		gap: 0;

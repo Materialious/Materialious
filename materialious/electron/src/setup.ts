@@ -408,7 +408,7 @@ export class ElectronCapacitorApp {
 }
 
 // Set a CSP up for our application based on the custom scheme
-export function setupContentSecurityPolicy(customScheme: string): void {
+export function setupContentSecurityPolicy(customScheme: string, appId?: string): void {
 	session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
 		callback({
 			responseHeaders: {
@@ -419,6 +419,25 @@ export function setupContentSecurityPolicy(customScheme: string): void {
 
 	session.defaultSession.webRequest.onBeforeSendHeaders((details, callback) => {
 		const uri = new URL(details.url);
+
+		// Chromium does not send the app's custom URL scheme as a web referrer.
+		// Identify the app on the official YouTube embed navigation.
+		const embedNavigation =
+			details.resourceType === 'subFrame' &&
+			details.webContents?.getURL().startsWith(`${customScheme}://`) &&
+			uri.origin === 'https://www.youtube-nocookie.com' &&
+			/^\/embed\/[a-zA-Z0-9_-]{11}$/.test(uri.pathname);
+		if (embedNavigation || details.frame?.url.startsWith('https://www.youtube-nocookie.com/embed/')) {
+			if (
+				embedNavigation &&
+				appId &&
+				!Object.keys(details.requestHeaders).some((key) => key.toLowerCase() === 'referer')
+			) {
+				details.requestHeaders.Referer = `https://${appId}/`;
+			}
+			callback({ requestHeaders: details.requestHeaders });
+			return;
+		}
 
 		const sidHeader = Object.keys(details.requestHeaders).find(
 			(key) => key.toLowerCase() === 'x-invidious-sid'

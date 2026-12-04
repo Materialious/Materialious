@@ -56,7 +56,7 @@ function sendUpdateState(state: ReturnType<Updater['getState']>) {
 	// Wait for electron app to be ready.
 	await app.whenReady();
 	// Security - Set Content-Security-Policy based on whether or not we are in dev mode.
-	setupContentSecurityPolicy(myCapacitorApp.getCustomURLScheme());
+	setupContentSecurityPolicy(myCapacitorApp.getCustomURLScheme(), capacitorFileConfig.appId);
 	// The preload asks whether self updates are supported, so decide before opening a window.
 	updates = await createUpdater(sendUpdateState).catch((error) => {
 		console.error('Could not set up updates:', error);

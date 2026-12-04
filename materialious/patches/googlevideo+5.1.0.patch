@@ -1,0 +1,21 @@
+diff --git a/node_modules/googlevideo/dist/src/core/SabrStreamingAdapter.js b/node_modules/googlevideo/dist/src/core/SabrStreamingAdapter.js
+--- a/node_modules/googlevideo/dist/src/core/SabrStreamingAdapter.js
++++ b/node_modules/googlevideo/dist/src/core/SabrStreamingAdapter.js
+@@ -386,7 +386,7 @@
+         }
+         if (streamInfo.redirect?.url) {
+             let redirectUrl = new URL(streamInfo.redirect?.url);
+-            this.logger.info(TAG, `Redirecting to ${redirectUrl}`);
++            this.logger.info(TAG, 'Following server redirect');
+             if (isSABR) {
+                 this.serverAbrStreamingUrl = streamInfo.redirect?.url;
+                 const formatType = format?.width ? 'video' : 'audio';
+@@ -447,7 +447,7 @@
+         }
+         // Try reloading the streaming data, if possible. 
+         if (streamInfo.reloadPlaybackContext && this.onReloadPlayerResponseCallback) {
+-            this.logger.info(TAG, 'Server requested player reload with new parameters:', streamInfo.reloadPlaybackContext);
++            this.logger.info(TAG, 'Server requested player reload');
+             await this.onReloadPlayerResponseCallback(streamInfo.reloadPlaybackContext);
+             return retry();
+         }

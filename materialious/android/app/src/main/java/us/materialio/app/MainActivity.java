@@ -3,15 +3,24 @@ package us.materialio.app;
 import android.os.Bundle;
 import android.app.PictureInPictureParams;
 import android.content.res.Configuration;
+import android.net.Uri;
 import android.os.Build;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.webkit.WebSettings;
 import android.util.Rational;
 
 
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.BridgeWebViewClient;
+import java.util.regex.Pattern;
 
 public class MainActivity extends BridgeActivity {
+    private static final Pattern YOUTUBE_WIDGET_SCRIPT =
+        Pattern.compile("/s/player/[a-zA-Z0-9_-]+/www-widgetapi\\.vflset/www-widgetapi\\.js");
+    private static final Pattern YOUTUBE_EMBED = Pattern.compile("/embed/[a-zA-Z0-9_-]{11}");
+
     private volatile boolean pictureInPicturePlaybackActive = false;
     private volatile boolean automaticPictureInPictureEnabled = true;
 
@@ -42,6 +51,33 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AndroidTv.class);
         registerPlugin(AndroidPictureInPicture.class);
         super.onCreate(savedInstanceState);
+        if (getBridge() == null) return;
+        getBridge().setWebViewClient(new BridgeWebViewClient(getBridge()) {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                Uri url = request.getUrl();
+                String path = url.getPath();
+                // Capacitor serves app assets on this host. Let Chromium fetch the official scripts.
+                if (!request.isForMainFrame() && "GET".equals(request.getMethod()) &&
+                    "https".equals(url.getScheme()) && "www.youtube.com".equals(url.getAuthority()) &&
+                    path != null && ("/iframe_api".equals(path) || YOUTUBE_WIDGET_SCRIPT.matcher(path).matches())) {
+                    return null;
+                }
+                return super.shouldInterceptRequest(view, request);
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri url = request.getUrl();
+                String path = url.getPath();
+                if (!request.isForMainFrame() && "https".equals(url.getScheme()) &&
+                    "www.youtube-nocookie.com".equals(url.getAuthority()) &&
+                    path != null && YOUTUBE_EMBED.matcher(path).matches()) {
+                    return false;
+                }
+                return super.shouldOverrideUrlLoading(view, request);
+            }
+        });
     }
 
     @Override

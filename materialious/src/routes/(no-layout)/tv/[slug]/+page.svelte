@@ -25,6 +25,7 @@
 	let { data } = $props();
 
 	let playerElement: HTMLMediaElement | undefined = $state();
+	let embeddedPlayback = $state(false);
 	let shakaPlayer: shaka.Player | undefined = $state();
 	// SponsorBlock segments, fetched inside Player and shared with TvControls.
 	let tvSegments: Segment[] = $state([]);
@@ -106,7 +107,7 @@
 			return false;
 		}
 
-		if (!playerElement || showInfo || showTvSettings || isSeeking) return true;
+		if (embeddedPlayback || !playerElement || showInfo || showTvSettings || isSeeking) return true;
 
 		userManualSeeking = true;
 		isSeeking = true;
@@ -414,7 +415,7 @@
 		Mousetrap.bind(
 			'down',
 			() => {
-				if (showInfo || showTvSettings) return true;
+				if (embeddedPlayback || showInfo || showTvSettings) return true;
 
 				if (isControlFocused()) {
 					returnFocusTo = document.activeElement as HTMLElement;
@@ -432,7 +433,7 @@
 		Mousetrap.bind(
 			'up',
 			() => {
-				if (showTvSettings) return true;
+				if (embeddedPlayback || showTvSettings) return true;
 
 				if (!showInfo) {
 					if (paused) {
@@ -469,7 +470,7 @@
 
 		// Arrow key seeking bindings
 		// Up/down act on key-up, so stop the WebView from also moving focus natively on key-down.
-		Mousetrap.bind(['up', 'down'], () => !isBarFocused(), 'keydown');
+		Mousetrap.bind(['up', 'down'], () => embeddedPlayback || !isBarFocused(), 'keydown');
 		Mousetrap.bind('right', () => startSeeking('right'), 'keydown');
 		Mousetrap.bind('right', stopSeeking, 'keyup');
 		Mousetrap.bind('left', () => startSeeking('left'), 'keydown');
@@ -510,7 +511,7 @@
 		Mousetrap.bind(
 			'enter',
 			() => {
-				if (showTvSettings) return true;
+				if (embeddedPlayback || showTvSettings) return true;
 
 				// Enter on a focused control is a native click, handled by the button itself.
 				// The press may have moved focus away (Play hides the bar), so use the
@@ -549,6 +550,7 @@
 	<Player
 		bind:playerElement
 		onShakaPlayer={(player) => (shakaPlayer = player)}
+		onYouTubeEmbedChange={(active) => (embeddedPlayback = active)}
 		bind:currentTime
 		bind:userManualSeeking
 		bind:showControls
@@ -567,7 +569,7 @@
 	{playerElement}
 	{currentTime}
 	{userManualSeeking}
-	visible={showControls}
+	visible={showControls && !embeddedPlayback}
 	{playlistPosition}
 	hasNext={hasNextVideo}
 	onPlayPause={togglePlayback}
@@ -575,11 +577,11 @@
 	onSettings={openTvSettings}
 	onInfo={openInfoFromButton}
 />
-{#if showTvSettings && shakaPlayer && playerElement}
+{#if !embeddedPlayback && showTvSettings && shakaPlayer && playerElement}
 	<TvSettings bind:this={tvSettings} player={shakaPlayer} {playerElement} video={data.video} />
 {/if}
 
-{#if showInfo}
+{#if !embeddedPlayback && showInfo}
 	<article
 		id="shown-info"
 		transition:fade
@@ -605,7 +607,9 @@
 
 		<div bind:this={infoScope} class="info-body" tabindex="-1">
 			<section class="info-section">
-				<Author channel={data.video} />
+				{#if !data.video.playbackUnavailable}
+					<Author channel={data.video} />
+				{/if}
 				<div class="space"></div>
 				<LikesDislikes video={data.video} returnYTDislikes={data.streamed.returnYTDislikes} />
 				<article class="border">

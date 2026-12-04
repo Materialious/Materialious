@@ -13,6 +13,7 @@ import {
 	invidiousAuthStore,
 	personalPlaylistsCacheStore,
 	playlistCacheStore,
+	playerYouTubeEmbedFallback,
 	playerYouTubeJsAlways,
 	watchHistoryEnabledStore
 } from '../store';
@@ -128,7 +129,8 @@ export async function getResolveUrl(url: string): Promise<ResolvedUrl> {
 export async function getVideo(
 	videoId: string,
 	local: boolean = false,
-	fetchOptions?: RequestInit
+	fetchOptions?: RequestInit,
+	tryLocalPlayback = false
 ): Promise<VideoPlay> {
 	if (
 		(get(playerYouTubeJsAlways) && isUnrestrictedPlatform()) ||
@@ -138,7 +140,7 @@ export async function getVideo(
 		return getVideoYTjs(videoId);
 	}
 
-	return getVideoInvidious(videoId, local, fetchOptions);
+	return getVideoInvidious(videoId, local, fetchOptions, tryLocalPlayback);
 }
 
 export async function getVideoPage(
@@ -154,7 +156,7 @@ export async function getVideoPage(
 		return getVideoPageYTjs(videoId);
 	}
 
-	return getVideoInvidious(videoId, local, fetchOptions);
+	return getVideoInvidious(videoId, local, fetchOptions, get(playerYouTubeEmbedFallback));
 }
 
 export async function continueVideoPlayer(videoId: string) {

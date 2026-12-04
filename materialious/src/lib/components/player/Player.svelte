@@ -32,6 +32,7 @@
 		playerState,
 		playerIsInWindowFullscreen,
 		playerYouTubeJsFallback,
+		playerYouTubeEmbedFallback,
 		sponsorBlockCategoriesStore,
 		sponsorBlockDisplayToastStore,
 		sponsorBlockStore,
@@ -48,9 +49,8 @@
 		toggleSubtitles
 	} from '#lib/player/index';
 	import { manifestDomainInclusion } from '#lib/player/manifest';
-	import { injectSabr, refreshSabrSession } from '#lib/player/sabr/index';
+	import { injectSabr, type SabrSession } from '#lib/player/sabr/index';
 	import { registerHlsTransmuxer } from '#lib/player/hls';
-	import type { SabrStreamingAdapter } from 'googlevideo/sabr-streaming-adapter';
 	import { addToast } from '#lib/components/Toast.svelte';
 	import { getPublicEnv } from '#lib/env';
 	import { isAndroidTv, isMobile } from '#lib/utils';
@@ -63,6 +63,7 @@
 	import FullscreenToggle from './settings/FullscreenToggle.svelte';
 	import Timeline from './Timeline.svelte';
 	import TouchControls from './TouchControls.svelte';
+	import YouTubeEmbed from './YouTubeEmbed.svelte';
 	import { Network, type ConnectionStatus } from '@capacitor/network';
 	import { ScreenOrientation, type ScreenOrientationResult } from '@capacitor/screen-orientation';
 	import { Motion } from '@capacitor/motion';
@@ -83,6 +84,7 @@
 		playerIsPip?: boolean;
 		// Lets the TV page reach the Shaka instance for its settings panel.
 		onShakaPlayer?: (player: shaka.Player | undefined) => void;
+		onYouTubeEmbedChange?: (active: boolean) => void;
 		// Android TV: SponsorBlock segments, shared with the TV controls overlay.
 		segments?: Segment[];
 		// TV gets its own control overlay (TvControls) instead of the inline bar.
@@ -98,6 +100,7 @@
 		showControls = $bindable(false),
 		holdControls = false,
 		onShakaPlayer = undefined,
+		onYouTubeEmbedChange = undefined,
 		segments = $bindable([])
 	}: Props = $props();
 
@@ -143,7 +146,7 @@
 		}
 	}
 
-	type PlaybackErrorSource = 'sabr' | 'invidious' | 'youtubejs' | 'unknown';
+	type PlaybackErrorSource = 'sabr' | 'invidious' | 'youtubejs' | 'youtubeEmbed' | 'unknown';
 
 	interface PlaybackError {
 		source: PlaybackErrorSource;
@@ -153,11 +156,18 @@
 	let playbackError = $state<PlaybackError | null>(null);
 	let youtubeJsFallbackAttemptedFor: string | null = null;
 	let isRetryingPlayback = $state(false);
+	let localFallbackInProgress = $state(false);
+	let embedAttempted = false;
+	let embed = $state<{ startTime: number; autoplay: boolean }>();
+	let embedUnload: Promise<void> | undefined;
+	let embedSeek: ((seconds: number) => void) | undefined;
+	let embedCurrentTime = 0;
+	let embedHasProgress = false;
 
 	let player: shaka.Player;
 	let isDestroyed = false;
 	let loadController: AbortController | undefined;
-	let sabrAdapter: SabrStreamingAdapter | null = null;
+	let sabrAdapter: SabrSession | null = null;
 	let sabrSegmentActive = false;
 	let sabrSegmentActivityAt = 0;
 	let playerLoadedListenerAdded = false;
@@ -258,18 +268,46 @@
 	});
 
 	function skipSegment(segment: Segment) {
-		if (!playerElement) return;
-
+		const position = embed ? embedCurrentTime : playerElement?.currentTime;
+		if (position === undefined || position < segment.startTime || position > segment.endTime)
+			return;
+		if (embed) {
+			if (!embedSeek) return;
+			embedSeek(segment.endTime + 1);
+		} else if (playerElement) {
+			if (Math.round(position) >= Math.round(playerElement.duration)) return;
+			playerElement.currentTime = segment.endTime + 1;
+		}
 		segmentManualSkip = undefined;
+		if (!get(sponsorBlockDisplayToastStore)) {
+			addToast({ data: { text: `${$_('skipping')} ${segment.category}` } });
+		}
+	}
 
-		if (Math.round(playerElement.currentTime) >= Math.round(playerElement.duration)) {
+	function checkSponsorSegment(position: number) {
+		if (!$sponsorBlockStore || !$sponsorBlockCategoriesStore) return;
+		const segment = segments.find(({ startTime, endTime, category }) => {
+			const trigger = $sponsorBlockCategoriesStore[category];
+			return (
+				(trigger === 'automatic' || trigger === 'manual') &&
+				position >= startTime &&
+				position <= endTime
+			);
+		});
+		if (!segment) {
+			segmentManualSkip = undefined;
 			return;
 		}
-		playerElement.currentTime = segment.endTime + 1;
-		if (!get(sponsorBlockDisplayToastStore)) {
+
+		const trigger = $sponsorBlockCategoriesStore[segment.category];
+		if (trigger === 'automatic') {
+			skipSegment(segment);
+		} else if (trigger === 'manual' && segmentManualSkip?.UUID !== segment.UUID) {
+			segmentManualSkip = segment;
 			addToast({
 				data: {
-					text: `${$_('skipping')} ${segment.category}`
+					text: `${$_('upcomingSegment')} ${segment.category}`,
+					action: { action: () => skipSegment(segment), text: $_('skip') }
 				}
 			});
 		}
@@ -277,54 +315,23 @@
 
 	async function setupSponsorSkip() {
 		if (!$sponsorBlockUrlStore || !$sponsorBlockCategoriesStore || !$sponsorBlockStore) return;
-		const sponsorBlock = new SponsorBlock('', { baseURL: $sponsorBlockUrlStore });
+		const categories = Object.keys($sponsorBlockCategoriesStore) as Category[];
+		if (!categories.length) return;
 
-		const sponsorBlockCategoryKeys = Object.keys($sponsorBlockCategoriesStore);
-
-		if (sponsorBlockCategoryKeys.length === 0) return;
-
+		const videoId = data.video.videoId;
 		try {
-			segments = await sponsorBlock.getSegments(
-				data.video.videoId,
-				sponsorBlockCategoryKeys as Category[]
-			);
+			const sponsorBlock = new SponsorBlock('', { baseURL: $sponsorBlockUrlStore });
+			const fetched = await sponsorBlock.getSegments(videoId, categories);
+			if (isDestroyed || data.video.videoId !== videoId) return;
+			segments = fetched;
 		} catch (error) {
 			console.error('Sponsorskip errored with:', error);
 		}
 
-		if (segments.length === 0) return;
-
-		if (sponsorSkipListenerAdded) return;
+		if (sponsorSkipListenerAdded || !playerElement) return;
 		sponsorSkipListenerAdded = true;
-
-		playerElement?.addEventListener('timeupdate', () => {
-			segments.forEach((segment) => {
-				if (!playerElement) return;
-
-				if (
-					playerElement.currentTime >= segment.startTime &&
-					playerElement.currentTime <= segment.endTime
-				) {
-					const segmentTrigger = $sponsorBlockCategoriesStore[segment.category];
-
-					if (segmentTrigger === 'automatic') {
-						skipSegment(segment);
-					} else if (segmentTrigger === 'manual') {
-						if (!segmentManualSkip) {
-							addToast({
-								data: {
-									text: `${$_('upcomingSegment')} ${segment.category}`,
-									action: {
-										action: () => skipSegment(segment),
-										text: $_('skip')
-									}
-								}
-							});
-						}
-						segmentManualSkip = segment;
-					}
-				}
-			});
+		playerElement.addEventListener('timeupdate', () => {
+			if (playerElement && !embed) checkSponsorSegment(playerElement.currentTime);
 		});
 	}
 
@@ -386,6 +393,8 @@
 				return $_('player.playbackErrorInvidious');
 			case 'youtubejs':
 				return $_('player.playbackErrorYoutubeJs');
+			case 'youtubeEmbed':
+				return $_('player.youtubeEmbedUnavailable');
 			default:
 				return $_('player.playbackErrorUnknown');
 		}
@@ -427,13 +436,17 @@
 	 * crashing on an unhandled rejection.
 	 */
 	function reportPlaybackError(source: PlaybackErrorSource, error: unknown) {
-		if (isDestroyed) return;
-		console.error(`[Player] ${source} playback failed:`, error);
+		if (isDestroyed || embed || (localFallbackInProgress && source === 'invidious')) return;
+		if (source === 'sabr') {
+			const code = error instanceof shaka.util.Error ? error.code : undefined;
+			console.error('[Player] SABR playback failed', { code });
+		} else {
+			console.error(`[Player] ${source} playback failed:`, error);
+		}
 
 		// Stop all automatic recovery loops; the user is now in control.
 		streamingFailureExhausted = true;
 		stallRecoveryExhausted = true;
-		isRetryingPlayback = false;
 
 		if (streamingFailureRetryTimer) {
 			clearTimeout(streamingFailureRetryTimer);
@@ -444,23 +457,66 @@
 
 		playbackError = {
 			source,
-			detail: errorDetail(error)
+			detail:
+				source === 'sabr'
+					? error instanceof shaka.util.Error
+						? String(error.code)
+						: undefined
+					: errorDetail(error)
 		};
 
-		// Streaming errors can happen well after loadVideo() has returned. Apply
-		// the configured fallback here as well as for failures during startup.
-		// Record the video before retrying so a failed YouTube.js attempt cannot
-		// recursively trigger another fallback.
 		if (
-			$playerYouTubeJsFallback &&
+			($playerYouTubeJsFallback || $playerYouTubeEmbedFallback) &&
 			isUnrestrictedPlatform() &&
 			!isYTBackend() &&
+			source !== 'youtubejs' &&
+			source !== 'sabr' &&
+			source !== 'youtubeEmbed' &&
+			!data.video.playbackUnavailable &&
 			data.video.fallbackPatch !== 'youtubejs' &&
 			youtubeJsFallbackAttemptedFor !== data.video.videoId
 		) {
 			youtubeJsFallbackAttemptedFor = data.video.videoId;
-			void retryPlayback(true);
+			localFallbackInProgress = true;
+			void reloadVideo(undefined, true)
+				.catch((error) => reportPlaybackError('youtubejs', error))
+				.finally(() => {
+					localFallbackInProgress = false;
+				});
+			return;
 		}
+
+		if ($playerYouTubeEmbedFallback && !embedAttempted && source !== 'youtubeEmbed') {
+			startEmbed();
+		}
+	}
+
+	function startEmbed() {
+		if (!/^[a-zA-Z0-9_-]{11}$/.test(data.video.videoId)) return;
+		embedAttempted = true;
+		const startTime = data.video.liveNow ? 0 : (timeFromUrl() ?? playbackPosition());
+		embedCurrentTime = startTime;
+		embedHasProgress = false;
+		embed = { startTime, autoplay: playerElement?.paused === false || $playerAutoPlayStore };
+		onYouTubeEmbedChange?.(true);
+		segmentManualSkip = undefined;
+		loadController?.abort();
+		sabrAdapter?.dispose();
+		sabrAdapter = null;
+		playerElement?.pause();
+		embedUnload = player?.unload().catch(() => {});
+		if (!watchProgressInterval && !data.video.liveNow) {
+			watchProgressInterval = setInterval(savePlayerbackHistory, 60_000);
+		}
+		void setupSponsorSkip();
+	}
+
+	function handleEmbedError(code?: number) {
+		pendingStartTime = embedCurrentTime;
+		embed = undefined;
+		onYouTubeEmbedChange?.(false);
+		embedSeek = undefined;
+		reportPlaybackError('youtubeEmbed', code === undefined ? undefined : String(code));
 	}
 
 	function recoverSabrSession(error: shaka.util.Error): boolean {
@@ -472,14 +528,17 @@
 		// that session has expired, fetch fresh YouTube.js playback data once.
 		sabrSessionRecoveryAttempted = true;
 		streamingFailureExhausted = true;
-		console.warn('[Player] Streaming retries exhausted; rebuilding the SABR session', error);
+		console.warn('[Player] Streaming retries exhausted; rebuilding the SABR session', {
+			code: error.code
+		});
 		void reloadVideo(playbackPosition(), true);
 		return true;
 	}
 
 	function scheduleStreamingRetry(error: shaka.util.Error) {
-		if (isDestroyed || error?.code === shaka.util.Error.Code.OPERATION_ABORTED) return;
-		console.error('Streaming failure:', error);
+		if (isDestroyed || embed || error?.code === shaka.util.Error.Code.OPERATION_ABORTED) return;
+		if (sabrAdapter) console.warn('[Player] SABR streaming request failed', { code: error.code });
+		else console.error('Streaming failure:', error);
 
 		if (!isRetryableStreamingError(error)) {
 			if (recoverSabrSession(error)) return;
@@ -526,9 +585,15 @@
 
 	function handlePlayerError(event: Event) {
 		const error = (event as CustomEvent).detail as shaka.util.Error;
-		if (isDestroyed || error?.code === shaka.util.Error.Code.OPERATION_ABORTED || error?.handled)
+		if (
+			isDestroyed ||
+			embed ||
+			error?.code === shaka.util.Error.Code.OPERATION_ABORTED ||
+			error?.handled
+		)
 			return;
-		console.error('Player error:', error);
+		if (sabrAdapter) console.warn('[Player] SABR error', { code: error.code });
+		else console.error('Player error:', error);
 
 		if (error?.severity !== shaka.util.Error.Severity.CRITICAL) return;
 		if (isRetryableStreamingError(error)) {
@@ -576,6 +641,11 @@
 			return;
 		}
 
+		if (sabrAdapter?.isBackingOff()) {
+			stallWatchdogLastProgress = Date.now();
+			return;
+		}
+
 		const now = Date.now();
 		const currentTime = playerElement.currentTime;
 
@@ -617,7 +687,7 @@
 		try {
 			if (!idleSabr && stallRecoveryAttempts === 1) {
 				// Refresh attestation/PoToken first, then let Shaka refetch.
-				await refreshSabrSession(data.video);
+				await sabrAdapter?.refresh();
 				if (isDestroyed || data.video.videoId !== videoId) return;
 				player.retryStreaming(0);
 			} else if (stallRecoveryAttempts < MAX_STALL_RECOVERY_ATTEMPTS) {
@@ -642,7 +712,15 @@
 	}
 
 	async function loadVideo(resumeTime?: number) {
-		if (isDestroyed) return;
+		if (isDestroyed || embed) return;
+		if (data.video.playbackUnavailable) {
+			reportPlaybackError('unknown', undefined);
+			return;
+		}
+		if (!player) {
+			reportPlaybackError('unknown', new Error('Browser not supported for playback'));
+			return;
+		}
 		stopStallWatchdog();
 		loadController?.abort();
 		const controller = new AbortController();
@@ -717,7 +795,10 @@
 				// Due to CORs issues with redirects, hosted instances of Materialious
 				// dirctly provide the companion instance
 				// while clients can just use the reirect provided by Invidious' API
-				if (getPublicEnv('DEFAULT_COMPANION_INSTANCE')) {
+				if (
+					data.video.fallbackPatch !== 'youtubejs' &&
+					getPublicEnv('DEFAULT_COMPANION_INSTANCE')
+				) {
 					dashUrl = `${getPublicEnv('DEFAULT_COMPANION_INSTANCE')}/api/manifest/dash/id/${data.video.videoId}`;
 				} else {
 					if (!data.video.dashUrl) {
@@ -821,7 +902,7 @@
 				forceYoutubeJs || data.video.fallbackPatch === 'youtubejs' || !!data.video.ytjs
 					? await getVideoYTjs(videoId, refreshPoToken)
 					: await getVideo(videoId);
-			if (isDestroyed || data.video.videoId !== videoId) return;
+			if (isDestroyed || embed || data.video.videoId !== videoId) return;
 			data.video = video;
 		} catch (error) {
 			if (isDestroyed || data.video.videoId !== videoId) return;
@@ -830,7 +911,10 @@
 			return;
 		}
 
-		const resumeOnLoad = refreshPoToken && !data.video.liveNow ? targetTime : undefined;
+		const resumeOnLoad =
+			(refreshPoToken || (forceYoutubeJs && targetTime > 0)) && !data.video.liveNow
+				? targetTime
+				: undefined;
 		await loadVideo(resumeOnLoad);
 
 		if (isDestroyed || data.video.videoId !== videoId || playbackError) return;
@@ -850,13 +934,16 @@
 	}
 
 	async function retryPlayback(forceYoutubeJs = false) {
-		if (isRetryingPlayback) return;
+		if (isRetryingPlayback || localFallbackInProgress) return;
 
+		embedAttempted = false;
+		youtubeJsFallbackAttemptedFor = forceYoutubeJs ? data.video.videoId : null;
 		isRetryingPlayback = true;
 		streamingFailureExhausted = false;
 		stallRecoveryExhausted = false;
 
 		try {
+			await embedUnload;
 			await reloadVideo(undefined, forceYoutubeJs);
 		} catch (error) {
 			reportPlaybackError(currentPlaybackErrorSource(), error);
@@ -1101,11 +1188,7 @@
 		shaka.polyfill.installAll();
 		registerHlsTransmuxer();
 		if (!shaka.Player.isBrowserSupported()) {
-			addToast({
-				data: {
-					text: 'Browser not supported for playback.'
-				}
-			});
+			reportPlaybackError('unknown', new Error('Browser not supported for playback'));
 			return;
 		}
 
@@ -1165,7 +1248,12 @@
 		// Change instantly to stop video from being loud for a second
 		restoreVolumePreference();
 
-		if (playerElement) await player.attach(playerElement);
+		try {
+			if (playerElement) await player.attach(playerElement);
+		} catch (error) {
+			reportPlaybackError(currentPlaybackErrorSource(), error);
+			return;
+		}
 
 		player?.addEventListener('error', handlePlayerError);
 
@@ -1458,12 +1546,18 @@
 	}
 
 	function playbackPosition(): number {
+		if (embed) return embedCurrentTime;
 		return pendingStartTime ?? playerElement?.currentTime ?? 0;
 	}
 
 	function savePlayerbackHistory() {
 		if (!isDestroyed) historyVideo = data.video;
-		if (historyVideo.liveNow || !$playerSavePlaybackPositionStore || !playerElement) return;
+		if (historyVideo.liveNow || !$playerSavePlaybackPositionStore) return;
+		if (embed) {
+			if (embedHasProgress) updateWatchHistory(historyVideo.videoId, embedCurrentTime);
+			return;
+		}
+		if (!playerElement) return;
 		// A load (or SABR recovery reload) has not reached its start position
 		// yet; saving now would overwrite the stored progress with 0.
 		if (pendingStartTime !== undefined) return;
@@ -1474,6 +1568,7 @@
 	onDestroy(async () => {
 		// Invalidate pending recovery before any asynchronous platform cleanup.
 		isDestroyed = true;
+		if (embed) onYouTubeEmbedChange?.(false);
 		if (Capacitor.getPlatform() === 'android' && !isAndroidTv()) {
 			playerIsInWindowFullscreen.set(false);
 		}
@@ -1563,65 +1658,46 @@
 	}}
 	bind:this={playerContainer}
 >
-	<ClosedCaptions video={data.video} {playerElement} {showControls} />
-
 	<video
+		class:embedded-video-hidden={!!embed}
 		class:audio-only={audioOnly}
 		controls={false}
 		bind:this={playerElement}
 		poster={getBestThumbnail(data.video.videoThumbnails, 9999, 9999)}
 	></video>
-	{#if !playerIsPip && !audioOnly && !isAndroidPictureInPicture && !isAndroidTv()}
-		<div id="player-top-controls" class="hide" class:show={showControls} inert={!showControls}>
-			<button
-				type="button"
-				class="circle surface-container-highest"
-				aria-label={$_('player.controls.hideUI')}
-				title={$_('player.controls.hideUI')}
-				onclick={hidePlayerUI}
-				onkeydown={onHideControlsKey}
-				onkeyup={onHideControlsKey}
-				bind:this={hideControlsButton}
-			>
-				<i aria-hidden="true">visibility_off</i>
-			</button>
-			{#if isEmbed}
-				<div class="chip surface-container-highest player-title">{data.video.title}</div>
-			{/if}
-			<div id="mobile-time">
-				<p class="chip surface-container-highest s">
-					{#if data.video.liveNow}
-						{$_('thumbnail.live')}
-					{:else}
-						{videoLength(currentTime)} / {videoLength(playerMaxKnownTime)}
-					{/if}
-				</p>
-				{#if playerVideoEndTimePretty}
-					<p class="chip surface-container-highest">{playerVideoEndTimePretty}</p>
-				{/if}
-			</div>
-		</div>
-	{/if}
-	{#if !playerIsPip && !isAndroidPictureInPicture && !audioOnly}
-		<TouchControls
-			{playerElement}
-			{showPlayerUI}
-			{toggleVideoPlaybackStatus}
-			{toggleFullscreen}
-			bind:playerInitalInteract
-			bind:playerMaxKnownTime
-			bind:playerIsBuffering
+	{#if embed}
+		<YouTubeEmbed
+			videoId={data.video.videoId}
+			title={data.video.title}
+			focusOnReady={isAndroidTv()}
+			{...embed}
+			onPlaybackTime={(time, seek) => {
+				embedCurrentTime = time;
+				embedHasProgress ||= time > 0;
+				embedSeek = seek;
+				checkSponsorSegment(time);
+			}}
+			onError={handleEmbedError}
 		/>
-	{/if}
-	{#if !playerIsPip && !isAndroidPictureInPicture && !isAndroidTv()}
-		<svelte:element
-			this={audioOnly ? 'article' : 'div'}
-			id="player-controls"
-			class="hide"
-			class:show={showControls || audioOnly}
-			class:surface-container-low={audioOnly}
-		>
-			{#if audioOnly}
+	{:else}
+		<ClosedCaptions video={data.video} {playerElement} {showControls} />
+		{#if !playerIsPip && !audioOnly && !isAndroidPictureInPicture && !isAndroidTv()}
+			<div id="player-top-controls" class="hide" class:show={showControls} inert={!showControls}>
+				<button
+					type="button"
+					class="circle surface-container-highest"
+					aria-label={$_('player.controls.hideUI')}
+					title={$_('player.controls.hideUI')}
+					onclick={hidePlayerUI}
+					onkeydown={onHideControlsKey}
+					onkeyup={onHideControlsKey}
+					bind:this={hideControlsButton}
+				>
+					<i aria-hidden="true">visibility_off</i>
+				</button>
+				{#if isEmbed}
+					<div class="chip surface-container-highest player-title">{data.video.title}</div>
+				{/if}
 				<div id="mobile-time">
 					<p class="chip surface-container-highest s">
 						{#if data.video.liveNow}
@@ -1634,142 +1710,180 @@
 						<p class="chip surface-container-highest">{playerVideoEndTimePretty}</p>
 					{/if}
 				</div>
-			{/if}
-			<Timeline
+			</div>
+		{/if}
+		{#if !playerIsPip && !isAndroidPictureInPicture && !audioOnly}
+			<TouchControls
 				{playerElement}
-				{currentTime}
 				{showPlayerUI}
-				{segments}
-				{playerIsPip}
-				video={data.video}
-				content={data.content}
-				bind:userManualSeeking
+				{toggleVideoPlaybackStatus}
+				{toggleFullscreen}
+				bind:playerInitalInteract
 				bind:playerMaxKnownTime
+				bind:playerIsBuffering
 			/>
-			<nav>
-				{#if !isAndroidTv()}
-					<nav class="no-wrap">
-						<button class="surface-container-highest" onclick={toggleVideoPlaybackStatus}>
-							<i>
-								{#if playerCurrentPlaybackState}
-									pause
-								{:else}
-									play_arrow
-								{/if}
-							</i>
-						</button>
-						{#if !isMobile() && !playerIsPip}
-							<div class="volume-control m l">
-								<i aria-hidden="true">{playerVolume === 0 ? 'volume_off' : 'volume_up'}</i>
-								<div class="player-slider volume" {...playerVolumeSlider.root}>
-									<div class="track">
-										<div class="range"></div>
-										<div {...playerVolumeSlider.thumb} aria-label="Volume"></div>
+		{/if}
+		{#if !playerIsPip && !isAndroidPictureInPicture && !isAndroidTv()}
+			<svelte:element
+				this={audioOnly ? 'article' : 'div'}
+				id="player-controls"
+				class="hide"
+				class:show={showControls || audioOnly}
+				class:surface-container-low={audioOnly}
+			>
+				{#if audioOnly}
+					<div id="mobile-time">
+						<p class="chip surface-container-highest s">
+							{#if data.video.liveNow}
+								{$_('thumbnail.live')}
+							{:else}
+								{videoLength(currentTime)} / {videoLength(playerMaxKnownTime)}
+							{/if}
+						</p>
+						{#if playerVideoEndTimePretty}
+							<p class="chip surface-container-highest">{playerVideoEndTimePretty}</p>
+						{/if}
+					</div>
+				{/if}
+				<Timeline
+					{playerElement}
+					{currentTime}
+					{showPlayerUI}
+					{segments}
+					{playerIsPip}
+					video={data.video}
+					content={data.content}
+					bind:userManualSeeking
+					bind:playerMaxKnownTime
+				/>
+				<nav>
+					{#if !isAndroidTv()}
+						<nav class="no-wrap">
+							<button class="surface-container-highest" onclick={toggleVideoPlaybackStatus}>
+								<i>
+									{#if playerCurrentPlaybackState}
+										pause
+									{:else}
+										play_arrow
+									{/if}
+								</i>
+							</button>
+							{#if !isMobile() && !playerIsPip}
+								<div class="volume-control m l">
+									<i aria-hidden="true">{playerVolume === 0 ? 'volume_off' : 'volume_up'}</i>
+									<div class="player-slider volume" {...playerVolumeSlider.root}>
+										<div class="track">
+											<div class="range"></div>
+											<div {...playerVolumeSlider.thumb} aria-label="Volume"></div>
+										</div>
 									</div>
 								</div>
-							</div>
-						{/if}
-					</nav>
-				{/if}
-
-				<div class="max"></div>
-
-				<nav class="no-wrap">
-					{#if data.video.liveNow}
-						<button class="chip m l" style="height: 100%;" onclick={seekToLiveEdge}>
-							{$_('thumbnail.live')}
-						</button>
-					{:else}
-						<p class="chip m l" style="height: 100%;">
-							{videoLength(currentTime)} / {videoLength(data.video.lengthSeconds)}
-						</p>
+							{/if}
+						</nav>
 					{/if}
-					{#if !isAndroidTv() && !playerIsPip}
-						{#if !audioOnly}
-							<CaptionSettings video={data.video} />
+
+					<div class="max"></div>
+
+					<nav class="no-wrap">
+						{#if data.video.liveNow}
+							<button class="chip m l" style="height: 100%;" onclick={seekToLiveEdge}>
+								{$_('thumbnail.live')}
+							</button>
+						{:else}
+							<p class="chip m l" style="height: 100%;">
+								{videoLength(currentTime)} / {videoLength(data.video.lengthSeconds)}
+							</p>
 						{/if}
-						{#if playerElement}
-							<Settings
-								{player}
-								{playerElement}
-								{audioOnly}
-								onAudioOnlyChange={(value) => {
-									audioOnlyOverride = { videoId: data.video.videoId, value };
-								}}
-							/>
-							<Airplay {playerElement} />
+						{#if !isAndroidTv() && !playerIsPip}
 							{#if !audioOnly}
-								<Pip {playerElement} />
+								<CaptionSettings video={data.video} />
+							{/if}
+							{#if playerElement}
+								<Settings
+									{player}
+									{playerElement}
+									{audioOnly}
+									onAudioOnlyChange={(value) => {
+										audioOnlyOverride = { videoId: data.video.videoId, value };
+									}}
+								/>
+								<Airplay {playerElement} />
+								{#if !audioOnly}
+									<Pip {playerElement} />
+								{/if}
+							{/if}
+							{#if !audioOnly && Capacitor.getPlatform() !== 'android'}
+								<button
+									class="surface-container-highest"
+									class:primary={$playerIsInWindowFullscreen}
+									onclick={toggleInWindowFullscreen}
+								>
+									<i>fit_screen</i>
+								</button>
+							{/if}
+							{#if !audioOnly}
+								<FullscreenToggle
+									{toggleFullscreen}
+									playerIsFullscreen={playerIsFullscreen ||
+										(Capacitor.getPlatform() === 'android' && $playerIsInWindowFullscreen)}
+								/>
 							{/if}
 						{/if}
-						{#if !audioOnly && Capacitor.getPlatform() !== 'android'}
-							<button
-								class="surface-container-highest"
-								class:primary={$playerIsInWindowFullscreen}
-								onclick={toggleInWindowFullscreen}
-							>
-								<i>fit_screen</i>
-							</button>
-						{/if}
-						{#if !audioOnly}
-							<FullscreenToggle
-								{toggleFullscreen}
-								playerIsFullscreen={playerIsFullscreen ||
-									(Capacitor.getPlatform() === 'android' && $playerIsInWindowFullscreen)}
-							/>
-						{/if}
-					{/if}
+					</nav>
 				</nav>
-			</nav>
-		</svelte:element>
-	{/if}
-	{#if playbackError}
-		<div class="player-error" role="alert">
-			<div class="player-error-content surface-container-highest">
-				<nav class="player-error-actions">
-					<button onclick={() => retryPlayback()} disabled={isRetryingPlayback}>
-						<i>{isRetryingPlayback ? 'hourglass_top' : 'refresh'}</i>
-						{isRetryingPlayback ? $_('player.retrying') : $_('player.retry')}
-					</button>
-					<a
-						class="button border"
-						href={`https://www.youtube.com/watch?v=${data.video.videoId}`}
-						target="_blank"
-						rel="noopener noreferrer"
-					>
-						<i>open_in_new</i>
-						{$_('player.watchOnYouTube')}
-					</a>
-				</nav>
-				<h5>{$_('player.playbackErrorTitle')}</h5>
-				<p>{playbackErrorMessage(playbackError.source)}</p>
-				{#if playbackError.detail}
-					<p class="player-error-detail">{playbackError.detail}</p>
-				{/if}
-				{#if isUnrestrictedPlatform() && !isYTBackend() && data.video.fallbackPatch !== 'youtubejs'}
-					<p>{$_('player.retryText')}</p>
+			</svelte:element>
+		{/if}
+		{#if playbackError}
+			<div class="player-error" role="alert">
+				<div class="player-error-content surface-container-highest">
 					<nav class="player-error-actions">
 						<button
-							class="border"
-							onclick={() => retryPlayback(true)}
-							disabled={isRetryingPlayback}
+							onclick={() => retryPlayback()}
+							disabled={isRetryingPlayback || localFallbackInProgress}
 						>
-							{$_('player.enableYoutubejsTemp')}
+							<i>{isRetryingPlayback ? 'hourglass_top' : 'refresh'}</i>
+							{isRetryingPlayback ? $_('player.retrying') : $_('player.retry')}
 						</button>
-						<button
-							class="border"
-							onclick={() => {
-								playerYouTubeJsFallback.set(true);
-								retryPlayback(true);
-							}}
-							disabled={isRetryingPlayback}
+						<a
+							class="button border"
+							href={`https://www.youtube.com/watch?v=${data.video.videoId}`}
+							target="_blank"
+							rel="noopener noreferrer"
 						>
-							{$_('player.enableYoutubejsPerm')}
-						</button>
+							<i>open_in_new</i>
+							{$_('player.watchOnYouTube')}
+						</a>
 					</nav>
-				{/if}
+					<h5>{$_('player.playbackErrorTitle')}</h5>
+					<p>{playbackErrorMessage(playbackError.source)}</p>
+					{#if playbackError.detail}
+						<p class="player-error-detail">{playbackError.detail}</p>
+					{/if}
+					{#if isUnrestrictedPlatform() && !isYTBackend() && data.video.fallbackPatch !== 'youtubejs'}
+						<p>{$_('player.retryText')}</p>
+						<nav class="player-error-actions">
+							<button
+								class="border"
+								onclick={() => retryPlayback(true)}
+								disabled={isRetryingPlayback || localFallbackInProgress}
+							>
+								{$_('player.enableYoutubejsTemp')}
+							</button>
+							<button
+								class="border"
+								onclick={() => {
+									playerYouTubeJsFallback.set(true);
+									retryPlayback(true);
+								}}
+								disabled={isRetryingPlayback || localFallbackInProgress}
+							>
+								{$_('player.enableYoutubejsPerm')}
+							</button>
+						</nav>
+					{/if}
+				</div>
 			</div>
-		</div>
+		{/if}
 	{/if}
 </div>
 
@@ -1781,6 +1895,10 @@
 {/if}
 
 <style>
+	.embedded-video-hidden {
+		display: none;
+	}
+
 	#player-container {
 		position: relative;
 		width: 100%;

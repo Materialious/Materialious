@@ -54,6 +54,7 @@ import {
 	playerAndroidLockOrientation,
 	playerAndroidAutoPip,
 	playerYouTubeJsFallback,
+	playerYouTubeEmbedFallback,
 	playerYouTubeJsAlways,
 	interfaceSearchHistoryEnabled,
 	playerPreferredVolumeStore,
@@ -446,6 +447,12 @@ function registerBackendStores() {
 		name: 'youTubeJsAlways',
 		store: playerYouTubeJsAlways,
 		schema: zBoolean
+	});
+	persistedStores.push({
+		name: 'youTubeEmbedFallback',
+		store: playerYouTubeEmbedFallback,
+		schema: zBoolean,
+		excludeFromBookmarklet: true
 	});
 }
 

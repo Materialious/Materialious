@@ -3,6 +3,7 @@
 	import { mergeAttrs } from 'melt';
 	import { Combobox } from 'melt/builders';
 	import { isAndroidTv } from '#lib/utils';
+	import { untrack } from 'svelte';
 
 	type ComboOption = { label: string; value: any };
 
@@ -18,15 +19,10 @@
 		onChange?: (value: string) => void;
 	} = $props();
 
-	let initialValueChange = true;
+	let syncingDefault = false;
 	const combobox = new Combobox<string>({
 		onValueChange: (value) => {
-			if (initialValueChange && defaultValue) {
-				initialValueChange = false;
-				return;
-			}
-
-			if (value) onChange?.(value);
+			if (!syncingDefault && value) onChange?.(value);
 		}
 	});
 
@@ -37,8 +33,14 @@
 		if (!currentDefaultValue || currentDefaultValue === lastDefaultValue) return;
 
 		lastDefaultValue = currentDefaultValue;
-		initialValueChange = true;
-		combobox.select(currentDefaultValue);
+		untrack(() => {
+			syncingDefault = true;
+			try {
+				combobox.select(currentDefaultValue);
+			} finally {
+				syncingDefault = false;
+			}
+		});
 	});
 
 	let valueToLabel: Record<string, string> = {};

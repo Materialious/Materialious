@@ -24,6 +24,7 @@
 		playerSavePlaybackPositionStore,
 		playerTheatreModeByDefaultStore,
 		playerFitScreenByDefaultStore,
+		playerYouTubeEmbedFallback,
 		playerYouTubeJsAlways,
 		playerYouTubeJsFallback
 	} from '../../store';
@@ -31,12 +32,15 @@
 	import { isUnrestrictedPlatform } from '#lib/backend';
 	import ComboBox from '../ComboBox.svelte';
 
-	let localVideoFallback: 'enabled' | 'disabled' | 'always' = $state('enabled');
-	if (!$playerYouTubeJsFallback) {
-		localVideoFallback = 'disabled';
-	} else if ($playerYouTubeJsAlways) {
-		localVideoFallback = 'always';
-	}
+	const canChooseLocal = $derived($backendInUseStore === 'ivg' && isUnrestrictedPlatform());
+	const playbackFallback = $derived.by(() => {
+		if (!canChooseLocal) return $playerYouTubeEmbedFallback ? 'embed' : 'disabled';
+		if ($playerYouTubeJsAlways) {
+			return $playerYouTubeEmbedFallback ? 'alwaysEmbed' : 'always';
+		}
+		if ($playerYouTubeEmbedFallback) return 'localEmbed';
+		return $playerYouTubeJsFallback ? 'local' : 'disabled';
+	});
 
 	const languageNames = ISO6391.getAllCodes().map((code) =>
 		ISO6391.getName(code).toLocaleLowerCase()
@@ -44,21 +48,14 @@
 
 	languageNames.unshift('original');
 
-	function onLocalVideoFallbackChange(value: string) {
-		switch (value) {
-			case 'enabled':
-				playerYouTubeJsFallback.set(true);
-				playerYouTubeJsAlways.set(false);
-				break;
-			case 'disabled':
-				playerYouTubeJsFallback.set(false);
-				playerYouTubeJsAlways.set(false);
-				break;
-			case 'always':
-				playerYouTubeJsAlways.set(true);
-				playerYouTubeJsFallback.set(true);
-				break;
+	function setPlaybackFallback(value: string) {
+		if (canChooseLocal) {
+			playerYouTubeJsFallback.set(value !== 'disabled');
+			playerYouTubeJsAlways.set(value === 'always' || value === 'alwaysEmbed');
 		}
+		playerYouTubeEmbedFallback.set(
+			value === 'embed' || value === 'localEmbed' || value === 'alwaysEmbed'
+		);
 	}
 </script>
 
@@ -116,18 +113,22 @@
 	onChange={(value) => playerDefaultPlaybackSpeed.set(Number(value))}
 />
 
-{#if isUnrestrictedPlatform() && $backendInUseStore === 'ivg'}
-	<ComboBox
-		label={$_('layout.player.localVideoFallback')}
-		defaultValue={localVideoFallback}
-		options={[
-			{ label: $_('enabled'), value: 'enabled' },
-			{ label: $_('layout.player.youtubeJsAlways'), value: 'always' },
-			{ label: $_('disabled'), value: 'disabled' }
-		]}
-		onChange={(value) => onLocalVideoFallbackChange(value)}
-	/>
-{/if}
+<ComboBox
+	label={$_('layout.player.playbackFallback')}
+	defaultValue={playbackFallback}
+	options={[
+		{ label: $_('disabled'), value: 'disabled' },
+		...(canChooseLocal
+			? [
+					{ label: $_('layout.player.localPlayback'), value: 'local' },
+					{ label: $_('layout.player.localPlaybackThenEmbed'), value: 'localEmbed' },
+					{ label: $_('layout.player.alwaysUseLocalPlayback'), value: 'always' },
+					{ label: $_('layout.player.alwaysUseLocalPlaybackThenEmbed'), value: 'alwaysEmbed' }
+				]
+			: [{ label: $_('layout.player.youtubeEmbedFallback'), value: 'embed' }])
+	]}
+	onChange={setPlaybackFallback}
+/>
 
 <div class="space"></div>
 

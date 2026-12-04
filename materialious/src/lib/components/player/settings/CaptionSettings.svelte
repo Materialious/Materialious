@@ -220,14 +220,12 @@
 
 <dialog bind:this={dialog} class="cc-dialog" onclick={(e) => e.target === dialog && dialog.close()}>
 	<div class="cc-dialog-inner">
-		<header>
-			<nav class="no-wrap">
-				<h6 class="max no-margin">{$_('layout.customize')}</h6>
-				<button class="circle transparent" aria-label="Close" onclick={() => dialog.close()}
-					><i>close</i></button
-				>
-			</nav>
-		</header>
+		<nav class="no-wrap dialog-header">
+			<h6 class="max no-margin">{$_('layout.customize')}</h6>
+			<button class="circle transparent" aria-label="Close" onclick={() => dialog.close()}
+				><i>close</i></button
+			>
+		</nav>
 
 		<div
 			class="cc-preview"
@@ -444,9 +442,8 @@
 		padding: 20px;
 	}
 
-	header {
+	.dialog-header {
 		margin-bottom: 16px;
-		padding: 0;
 	}
 
 	.cc-preview {

@@ -807,6 +807,15 @@
 		-webkit-app-region: no-drag;
 	}
 
+	/*
+	 * Drag regions are hit-tested by the OS, ignoring z-index, so they swallow
+	 * clicks on overlays rendered above the nav. Disable dragging while a
+	 * dialog/overlay/menu is open so clicking the backdrop can close it.
+	 */
+	:global(body:has(dialog[open], .overlay.active, menu.active)) .electron-drag {
+		-webkit-app-region: no-drag;
+	}
+
 	/* Slim window bar across the full width; the side nav starts below it. */
 	.custom-title-bar:has(> main) {
 		grid-template-rows: auto auto auto minmax(0, 1fr) auto auto;

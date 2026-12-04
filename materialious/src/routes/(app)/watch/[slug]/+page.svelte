@@ -280,7 +280,7 @@
 				playerLoadingStore.set(false);
 			}
 
-			if (data.video) {
+			if (data.video && !data.video.playbackUnavailable) {
 				if ($playerState?.playerElement) {
 					load($playerState);
 				} else {
@@ -463,7 +463,7 @@
 
 {#if !loaded}
 	<PageLoading />
-{:else}
+{:else if !data.video.playbackUnavailable}
 	<div class="grid no-padding">
 		<div
 			class={`s12 m12 l${$playerTheatreModeIsActive || $playerIsInWindowFullscreen ? '12' : '9'}`}

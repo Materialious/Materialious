@@ -9,14 +9,21 @@ import { associateAvatar } from '#lib/thumbnail';
 export async function getVideoInvidious(
 	videoId: string,
 	local: boolean = false,
-	fetchOptions?: RequestInit
+	fetchOptions?: RequestInit,
+	tryLocalPlayback = false
 ): Promise<VideoPlay> {
 	const path = buildPath(`videos/${videoId}`);
 	path.searchParams.set('local', local.toString());
 
-	const resp = await fetch(path, fetchOptions);
+	let resp: Response;
+	try {
+		resp = await fetch(path, fetchOptions);
+	} catch (error) {
+		if (tryLocalPlayback && isUnrestrictedPlatform()) return getVideoYTjs(videoId);
+		throw error;
+	}
 
-	if (!resp.ok && get(playerYouTubeJsFallback) && isUnrestrictedPlatform()) {
+	if (!resp.ok && (tryLocalPlayback || get(playerYouTubeJsFallback)) && isUnrestrictedPlatform()) {
 		return await getVideoYTjs(videoId);
 	} else {
 		await fetchErrorHandle(resp);

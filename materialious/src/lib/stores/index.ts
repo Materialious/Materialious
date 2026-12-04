@@ -15,6 +15,7 @@ export {
 	playerDefaultQualityStore,
 	playerAutoplayNextByDefaultStore,
 	playerYouTubeJsFallback,
+	playerYouTubeEmbedFallback,
 	playerYouTubeJsAlways,
 	playerAndroidAutoFullscreen,
 	playerAndroidRotateOnTilt,
@@ -90,7 +91,7 @@ export {
 	disableSettingsSyncStore,
 	configBackendCache
 } from './backend';
-export { watchHistoryEnabledStore, poTokenCacheStore } from './misc';
+export { watchHistoryEnabledStore } from './misc';
 export {
 	sponsorBlockStore,
 	sponsorBlockUrlStore,

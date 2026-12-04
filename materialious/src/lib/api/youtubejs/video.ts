@@ -8,7 +8,6 @@ import type {
 	VideoBase,
 	VideoPlay
 } from '#lib/api/model';
-import { poTokenCacheStore } from '#lib/store';
 import { convertToSeconds } from '#lib/time';
 import { Capacitor } from '@capacitor/core';
 import type { Types } from 'youtubei.js';
@@ -201,30 +200,24 @@ export async function getVideoPageYTjs(videoId: string): Promise<VideoPlay> {
 const PO_TOKEN_REQUEST_KEY = 'O43z0dpjhgX20SCx4KAo';
 const ATTESTATION_RETRIES = 3;
 
-// Primes BotGuard attestation state for the Innertube session. Without it
-// SABR servers may silently stop sending media mid-playback.
-// https://github.com/LuanRT/YouTube.js/issues/1121
-export async function primeAttestation(innertube: Innertube): Promise<void> {
+async function primeAttestation(innertube: Innertube): Promise<void> {
 	for (let attempt = 0; attempt < ATTESTATION_RETRIES; attempt++) {
 		try {
-			await innertube.getAttestationChallenge('ENGAGEMENT_TYPE_UNBOUND');
-			return;
-		} catch (error) {
-			if (attempt === ATTESTATION_RETRIES - 1) {
-				console.warn('[PoToken] Failed to prime attestation', error);
-				return;
-			}
+			const response = await innertube.getAttestationChallenge('ENGAGEMENT_TYPE_UNBOUND');
+			if (response.challenge || response.bg_challenge) return;
+		} catch {
+			// An invalid response and a failed request both count as a failed attempt.
+		}
+		if (attempt < ATTESTATION_RETRIES - 1) {
 			await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
 		}
 	}
+	console.warn('[PoToken] Attestation challenge unavailable after retries');
 }
 
 /**
- * Mints a fresh playback PoToken for the given video and stores it for reuse.
- * When an Innertube session is given, attestation is primed first so the
- * token is minted against an attested session (the order SABR expects).
- * Also used by the SABR player to refresh tokens when YouTube asks for
- * attestation mid-playback.
+ * Prepares the challenge and mints a local playback token. Stream protection
+ * responses report the server outcome independently.
  */
 export async function mintPoTokenForVideo(
 	videoId: string,
@@ -251,9 +244,11 @@ export async function mintPoTokenForVideo(
 			break;
 	}
 
-	const poToken = await platformMinter(PO_TOKEN_REQUEST_KEY, videoId, forceRefresh);
-	poTokenCacheStore.set({ videoId, poToken });
-	return poToken;
+	try {
+		return await platformMinter(PO_TOKEN_REQUEST_KEY, videoId, forceRefresh);
+	} catch {
+		throw new Error('Unable to mint a playback token');
+	}
 }
 
 export async function continueVideoPlayerYTjs(
@@ -401,7 +396,8 @@ export async function continueVideoPlayerYTjs(
 			innertube: innertube,
 			video: video,
 			clientPlaybackNonce: clientPlaybackNonce,
-			rawApiResponse: rawPlayerResponse
+			rawApiResponse: rawPlayerResponse,
+			playbackPoToken: poToken
 		}
 	};
 }

@@ -42,6 +42,11 @@ export const playerYouTubeJsFallback = persist(
 	createStorage(),
 	'youTubeJsFallback'
 );
+export const playerYouTubeEmbedFallback = persist(
+	writable(false),
+	createStorage(),
+	'youTubeEmbedFallback'
+);
 export const playerYouTubeJsAlways = persist(writable(false), createStorage(), 'youTubeJsAlways');
 export const playerAndroidAutoFullscreen = persist(
 	writable(false),

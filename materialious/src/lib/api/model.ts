@@ -97,6 +97,7 @@ export interface Ytjs {
 	video: YT.VideoInfo;
 	clientPlaybackNonce: string;
 	rawApiResponse: ApiResponse;
+	playbackPoToken?: string;
 }
 
 export type FallbackPatches = 'youtubejs' | 'piped';
@@ -124,6 +125,7 @@ export interface VideoPlay extends Video {
 	storyboards?: StoryBoard[];
 	ytjs?: Ytjs;
 	fallbackPatch?: FallbackPatches;
+	playbackUnavailable?: true;
 }
 
 export interface StoryBoard {

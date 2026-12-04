@@ -16,6 +16,7 @@ import { getInnertube } from '.';
 import { isUnrestrictedPlatform } from '#lib/backend';
 import { webPoTokenMinter } from '#lib/web/youtube/minter';
 import { associateAvatar } from '#lib/thumbnail';
+import { removeUnsupportedSabrFormats } from '#lib/player/sabr/formats';
 
 Platform.shim.eval = async (data: Types.BuildScriptResult) => new Function(data.output)();
 
@@ -324,11 +325,9 @@ export async function continueVideoPlayerYTjs(
 
 	let dashUri: string | undefined;
 
-	// Unsupported format fix
-	// https://github.com/LuanRT/googlevideo/issues/42
 	if (video.streaming_data) {
-		video.streaming_data.adaptive_formats = video.streaming_data.adaptive_formats.filter(
-			(format) => format.xtags !== 'CgcKAnZiEgEx'
+		video.streaming_data.adaptive_formats = removeUnsupportedSabrFormats(
+			video.streaming_data.adaptive_formats
 		);
 	}
 

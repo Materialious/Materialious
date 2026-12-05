@@ -61,8 +61,12 @@ export async function injectSabr(
 		mint: (forceRefresh) => mintPoTokenForVideo(video.videoId, forceRefresh),
 		signal,
 		refreshCooldownMs: PO_TOKEN_REFRESH_COOLDOWN_MS,
-		log: (message, details) =>
-			console.debug(`[SABR] ${message}`, { videoId: video.videoId, ...details })
+		log: (message, details) => {
+			// Pending/rejected attestation must be visible at the default log level.
+			const status = details?.status;
+			const level = status === 2 || status === 3 ? 'warn' : status === 1 ? 'info' : 'debug';
+			console[level](`[SABR] ${message}`, { videoId: video.videoId, ...details });
+		}
 	});
 
 	async function refresh(): Promise<void> {

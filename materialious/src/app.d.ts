@@ -18,9 +18,6 @@ declare global {
 		// interface Platform {}
 	}
 	interface Window {
-		yt?: {
-			config_: { [key: string]: unknown };
-		};
 		electronAPI: {
 			platform: string;
 			customTitleBarSupported: boolean;

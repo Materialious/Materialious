@@ -129,32 +129,6 @@ test('each mint uses a new VM instance that is shut down afterwards', async () =
 	assert.equal(evaluations, 2);
 });
 
-test('an interpreter loaded once can mint again after a VM was shut down (Android path)', async () => {
-	const dom = new JSDOM('<!DOCTYPE html><html><head></head><body></body></html>', {
-		url: 'https://www.youtube.com/',
-		resources: { userAgent: USER_AGENT }
-	});
-	dom.window.yt = { config_: {} };
-	const restore = installBrowserGlobals(dom);
-	try {
-		new Function(FAKE_INTERPRETER)();
-		const { transport } = createTransport({ interpreterPath: uniquePath() });
-		const c1 = await fetchInnerTubeChallenge(false, transport);
-		const c2 = await fetchInnerTubeChallenge(false, transport);
-
-		const t1 = await mintPoToken(REQUEST_KEY, 'videoA', c1.challengeResponse, transport);
-		const t2 = await mintPoToken(REQUEST_KEY, 'videoB', c2.challengeResponse, transport);
-
-		assert.equal(decodeToken(t1), 'program-1|videoA');
-		assert.equal(decodeToken(t2), 'program-2|videoB');
-		assert.equal(fakeState().evaluations, 1);
-		assert.ok(fakeState().instances.every((i) => i.shutdown));
-	} finally {
-		dom.window.close();
-		restore();
-	}
-});
-
 test('simultaneous mints are serialised and each keeps its own content binding', async () => {
 	const { transport, calls } = createTransport({ interpreterPath: uniquePath() });
 	const videos = ['videoA', 'videoB', 'videoC'];
@@ -215,10 +189,10 @@ test('assertBrowserRuntime rejects a leftover Node.js navigator', () => {
 });
 
 /**
- * The Android minter's pattern: one shared window, interpreter loaded once,
- * and each mint writes the global `yt.config_` from its own challenge page.
+ * Several mints in one JS realm: they share the global window and each writes
+ * the global `yt.config_` from its own challenge page.
  */
-async function androidStyleMints(videos, lock) {
+async function sharedRealmMints(videos, lock) {
 	const dom = new JSDOM('<!DOCTYPE html><html><head></head><body></body></html>', {
 		url: 'https://www.youtube.com/',
 		resources: { userAgent: USER_AGENT }
@@ -239,17 +213,17 @@ async function androidStyleMints(videos, lock) {
 	}
 }
 
-test('without the lock, concurrent Android-style mints snapshot the wrong ytcfg', async () => {
+test('without the lock, concurrent mints in one realm snapshot the wrong ytcfg', async () => {
 	// Documents the failure the lock prevents: another mint overwrites the
 	// global yt.config_ while this one's VM is still running. Those tokens mint
 	// without error but YouTube rejects them about a minute into playback.
-	await androidStyleMints(['videoA', 'videoB', 'videoC'], (run) => run());
+	await sharedRealmMints(['videoA', 'videoB', 'videoC'], (run) => run());
 	assert.ok(fakeState().instances.some((i) => !i.configMatches));
 });
 
-test('withBotGuardLock keeps each mint on its own challenge page ytcfg (Android path)', async () => {
+test('withBotGuardLock keeps each mint on its own challenge page ytcfg', async () => {
 	const videos = ['videoA', 'videoB', 'videoC'];
-	const tokens = await androidStyleMints(videos, withBotGuardLock);
+	const tokens = await sharedRealmMints(videos, withBotGuardLock);
 	const { instances, maxActive } = fakeState();
 	assert.ok(instances.every((i) => i.configMatches));
 	assert.equal(maxActive, 1);
@@ -267,11 +241,7 @@ test('JSDOM mints run BotGuard with the ytcfg of their own challenge page', asyn
 	assert.ok(fakeState().instances.every((i) => i.configMatches));
 });
 
-test('JSDOM mints and Android-style mints share the same lock', async () => {
-	const dom = new JSDOM('', {
-		url: 'https://www.youtube.com/',
-		resources: { userAgent: USER_AGENT }
-	});
+test('a mint waits while another holds the BotGuard lock', async () => {
 	let releaseHeld;
 	const held = withBotGuardLock(() => new Promise((resolve) => (releaseHeld = resolve)));
 	const { transport, calls } = createTransport({ interpreterPath: uniquePath() });
@@ -281,5 +251,4 @@ test('JSDOM mints and Android-style mints share the same lock', async () => {
 	releaseHeld();
 	await held;
 	assert.match(decodeToken(await jsdomMint), /\|videoA$/);
-	dom.window.close();
 });

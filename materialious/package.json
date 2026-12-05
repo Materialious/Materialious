@@ -5,7 +5,7 @@
 	"scripts": {
 		"dev": "npm run build:shared && vite dev",
 		"build": "npm run build:shared && vite build",
-		"build:shared": "npm run --prefix shared build",
+		"build:shared": "npm run --prefix shared build && node scripts/syncAndroidPoToken.mjs",
 		"preview": "vite preview",
 		"check": "npm run build:shared && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "npm run build:shared && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",

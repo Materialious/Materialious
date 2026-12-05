@@ -197,7 +197,14 @@ export async function createUser(user: CreateUser): Promise<User> {
 	return new User(createdUser as UserTableModel);
 }
 
-export async function getUser(identifier: string): Promise<User> {
+export async function getUser(identifier: string | null | undefined): Promise<User> {
+	// Routes pass locals.userId, which is undefined without a valid session.
+	// Querying with it makes sequelize reject the where clause and the route
+	// answers 500; a missing identifier is an unauthenticated caller.
+	if (!identifier) {
+		throw error(401);
+	}
+
 	const user = await getSequelize().UserTable.findOne({
 		where: {
 			[Op.or]: [{ id: identifier }, { username: identifier }]

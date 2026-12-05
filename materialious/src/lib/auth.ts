@@ -155,6 +155,9 @@ export async function materialiousLogout() {
 		});
 		authTokenStore.set(undefined);
 		rawMasterKeyStore.set(undefined);
+		// `invidiousAuthStore` is persisted in this browser, so a shared device
+		// would otherwise hand the linked Invidious session to the next user.
+		invidiousAuthStore.set(null);
 		clearCaches();
 	}
 

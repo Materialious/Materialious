@@ -98,6 +98,8 @@ export interface Ytjs {
 	clientPlaybackNonce: string;
 	rawApiResponse: ApiResponse;
 	playbackPoToken?: string;
+	/** When `playbackPoToken` was minted (epoch ms). */
+	playbackPoTokenMintedAt?: number;
 }
 
 export type FallbackPatches = 'youtubejs' | 'piped';

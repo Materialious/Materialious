@@ -6,8 +6,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
 	customTitleBarSupported: process.platform === 'win32' || process.platform === 'linux',
 	loginInvidious: (credentials: { instance: string; username: string; password: string }) =>
 		ipcRenderer.invoke('loginInvidious', credentials),
-	generatePoToken: (requestKey: string, visitorData: string, forceRefresh = false) =>
-		ipcRenderer.invoke('generatePoToken', requestKey, visitorData, forceRefresh),
+	generatePoToken: (requestKey: string, contentBinding: string, forceRefresh = false) =>
+		ipcRenderer.invoke('generatePoToken', requestKey, contentBinding, forceRefresh),
 	setAllowInsecureSSL: async (allow: boolean) => {
 		return await ipcRenderer.invoke('setAllowInsecureSSL', allow);
 	},

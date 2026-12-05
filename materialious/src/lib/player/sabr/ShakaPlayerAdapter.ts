@@ -72,6 +72,7 @@ export class ShakaPlayerAdapter implements SabrPlayerAdapter {
 	private policyOnlyRequests = new WeakSet<shaka.extern.Request>();
 	private backoffUntil = 0;
 	private streamProtectionHandler?: (status: number) => Promise<void> | void;
+	private mediaDeliveredHandler?: (bytes: number) => void;
 	private isDisposed = false;
 
 	public isBackingOff(): boolean {
@@ -120,6 +121,23 @@ export class ShakaPlayerAdapter implements SabrPlayerAdapter {
 	 */
 	public setStreamProtectionHandler(handler: (status: number) => Promise<void> | void): void {
 		this.streamProtectionHandler = handler;
+	}
+
+	/** Registers a callback invoked for each SABR response that delivers media. */
+	public setMediaDeliveredHandler(handler: (bytes: number) => void): void {
+		this.mediaDeliveredHandler = handler;
+	}
+
+	private reportMediaDelivered(
+		requestMetadata: SabrRequestMetadata,
+		data?: ArrayBuffer | ArrayBufferView
+	): void {
+		if (!requestMetadata.isSABR || !data?.byteLength) return;
+		try {
+			this.mediaDeliveredHandler?.(data.byteLength);
+		} catch {
+			// Diagnostics must never break segment delivery.
+		}
 	}
 
 	private parseRequest(
@@ -323,6 +341,7 @@ export class ShakaPlayerAdapter implements SabrPlayerAdapter {
 				await checkResultIntegrity(result);
 
 				if (result) {
+					this.reportMediaDelivered(requestMetadata, result.data);
 					return this.createShakaResponse({
 						uri,
 						request,
@@ -415,6 +434,7 @@ export class ShakaPlayerAdapter implements SabrPlayerAdapter {
 
 					if (result) {
 						abortController.abort();
+						this.reportMediaDelivered(requestMetadata, result.data);
 						return this.createShakaResponse({
 							uri,
 							request,
@@ -771,6 +791,7 @@ export class ShakaPlayerAdapter implements SabrPlayerAdapter {
 		this.followupOperations.clear();
 
 		this.streamProtectionHandler = undefined;
+		this.mediaDeliveredHandler = undefined;
 
 		if (this.player) {
 			const networkingEngine = this.player.getNetworkingEngine();

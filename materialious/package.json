@@ -1,16 +1,17 @@
 {
 	"name": "materialious",
-	"version": "1.19.6",
+	"version": "1.19.7",
 	"private": true,
 	"scripts": {
 		"dev": "npm run build:shared && vite dev",
 		"build": "npm run build:shared && vite build",
-		"build:shared": "npm run --prefix shared build",
+		"build:shared": "npm run --prefix shared build && node scripts/syncAndroidPoToken.mjs",
 		"preview": "vite preview",
 		"check": "npm run build:shared && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "npm run build:shared && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"lint": "prettier --check . && eslint .",
 		"eslint": "eslint .",
+		"test": "npm run --prefix shared test && node --test test/",
 		"format": "prettier --write .",
 		"patch:shaka": "node ./scripts/patchShaka.mjs",
 		"postinstall": "patch-package --error-on-fail && npm run patch:shaka"

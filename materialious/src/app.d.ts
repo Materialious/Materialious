@@ -18,16 +18,13 @@ declare global {
 		// interface Platform {}
 	}
 	interface Window {
-		yt?: {
-			config_: { [key: string]: unknown };
-		};
 		electronAPI: {
 			platform: string;
 			customTitleBarSupported: boolean;
 			loginInvidious: (credentials: InvidiousCredentials) => Promise<InvidiousLoginResult>;
 			generatePoToken: (
 				requestKey: string,
-				visitorData: string,
+				contentBinding: string,
 				forceRefresh?: boolean
 			) => Promise<string>;
 			setAllowInsecureSSL: (allowInsecureSSL: boolean) => Promise<boolean>;

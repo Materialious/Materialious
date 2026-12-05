@@ -9,12 +9,10 @@ import { Constants, YT } from 'youtubei.js';
 import { buildSabrFormat } from 'googlevideo/utils';
 import { isUnrestrictedPlatform } from '#lib/backend';
 import { mintPoTokenForVideo } from '#lib/api/youtubejs/video';
+import { PlaybackPoTokenSession } from './poTokenSession';
 
 const PLAYER_RELOAD_RETRIES = 3;
 const PO_TOKEN_REFRESH_COOLDOWN_MS = 15_000;
-// Status 2 is reported on every response while attestation is pending, so
-// throttle the proactive refreshes it triggers (even failed ones).
-const PENDING_REFRESH_INTERVAL_MS = 15_000;
 
 function usesManifestPlayback(video: VideoPlay): boolean {
 	const info = video.ytjs?.video;
@@ -48,10 +46,7 @@ export async function injectSabr(
 	if (signal.aborted || !video.ytjs || !isUnrestrictedPlatform() || usesManifestPlayback(video))
 		return null;
 
-	const { innertube, playbackPoToken, video: videoInfo } = video.ytjs;
-	let poToken = playbackPoToken;
-	let pendingMint: Promise<string> | undefined;
-	let lastRefreshAt = 0;
+	const { innertube, playbackPoToken, playbackPoTokenMintedAt, video: videoInfo } = video.ytjs;
 	let disposed = false;
 
 	function checkActive() {
@@ -59,36 +54,26 @@ export async function injectSabr(
 		if (disposed) throw new DOMException('Playback ended', 'AbortError');
 	}
 
-	async function mint(forceRefresh: boolean): Promise<string> {
-		checkActive();
-		if (pendingMint) return pendingMint;
-		poToken = undefined;
-		pendingMint = mintPoTokenForVideo(video.videoId, forceRefresh, innertube).then((token) => {
-			checkActive();
-			poToken = token;
-			return token;
-		});
-		try {
-			return await pendingMint;
-		} finally {
-			pendingMint = undefined;
+	const tokenSession = new PlaybackPoTokenSession({
+		videoId: video.videoId,
+		initialToken: playbackPoToken,
+		initialTokenMintedAt: playbackPoTokenMintedAt,
+		mint: (forceRefresh) => mintPoTokenForVideo(video.videoId, forceRefresh),
+		signal,
+		refreshCooldownMs: PO_TOKEN_REFRESH_COOLDOWN_MS,
+		log: (message, details) => {
+			// Pending/rejected attestation must be visible at the default log level.
+			const status = details?.status;
+			const level = status === 2 || status === 3 ? 'warn' : status === 1 ? 'info' : 'debug';
+			console[level](`[SABR] ${message}`, { videoId: video.videoId, ...details });
 		}
-	}
+	});
 
 	async function refresh(): Promise<void> {
-		if (disposed || signal.aborted) return;
-		if (pendingMint) {
-			await pendingMint;
-			return;
-		}
-		if (Date.now() - lastRefreshAt < PO_TOKEN_REFRESH_COOLDOWN_MS) return;
-
 		try {
-			await mint(true);
-			lastRefreshAt = Date.now();
-			console.debug('[SABR] Playback token refreshed locally');
+			await tokenSession.refresh();
 		} catch (error) {
-			if (!disposed && !signal.aborted) console.warn('[SABR] Playback token refresh failed');
+			if (tokenSession.isActive) console.warn('[SABR] Playback token refresh failed');
 			throw error;
 		}
 	}
@@ -110,27 +95,18 @@ export async function injectSabr(
 		}
 	});
 
-	let lastProtectionStatus: number | undefined;
-	let lastPendingRefreshAt = 0;
-	shakaPlayerAdapter.setStreamProtectionHandler(async (status) => {
-		if (status !== lastProtectionStatus) {
-			console.debug('[SABR] Server stream protection status:', status);
-			lastProtectionStatus = status;
-		}
-		if (status === 2) {
-			const now = Date.now();
-			if (now - lastPendingRefreshAt < PENDING_REFRESH_INTERVAL_MS) return;
-			lastPendingRefreshAt = now;
-			void refresh().catch(() => {});
-		} else if (status === 3) {
-			await refresh();
-		}
-	});
+	shakaPlayerAdapter.setStreamProtectionHandler((status) =>
+		tokenSession.onStreamProtectionStatus(status).catch((error) => {
+			if (tokenSession.isActive) console.warn('[SABR] Playback token refresh failed');
+			throw error;
+		})
+	);
+	shakaPlayerAdapter.setMediaDeliveredHandler((bytes) => tokenSession.onMediaDelivered(bytes));
 
-	sabrAdapter.onMintPoToken(async () => {
-		checkActive();
-		return pendingMint ?? poToken ?? mint(false);
-	});
+	// Every SABR request carries the session's current token. While a
+	// replacement is being minted, requests wait for it instead of reusing the
+	// token that was just rejected.
+	sabrAdapter.onMintPoToken(() => tokenSession.getTokenForRequest());
 
 	const reloadPlayerResponse = async (
 		reloadContext: Parameters<OnReloadPlayerResponseCb>[0]
@@ -220,7 +196,8 @@ export async function injectSabr(
 		isBackingOff: () => shakaPlayerAdapter.isBackingOff(),
 		dispose() {
 			disposed = true;
-			poToken = undefined;
+			console.debug('[SABR] Session ended', tokenSession.diagnostics);
+			tokenSession.dispose();
 			sabrAdapter.dispose();
 		}
 	};

@@ -1,13 +1,13 @@
 export async function webPoTokenMinter(
 	requestKey: string,
-	visitorData: string,
+	contentBinding: string,
 	forceRefresh = false
 ): Promise<string> {
 	const resp = await fetch('/api/poToken/', {
 		signal: AbortSignal.timeout(60_000),
 		body: JSON.stringify({
 			requestKey,
-			visitorData,
+			contextData: contentBinding,
 			forceRefresh
 		}),
 		method: 'POST'
@@ -24,5 +24,7 @@ export async function webPoTokenMinter(
 		throw new Error(errorMsg);
 	}
 
-	return await resp.text();
+	const token = await resp.text();
+	if (!token) throw new Error('Server returned an empty playback token');
+	return token;
 }

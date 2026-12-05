@@ -1,2 +1,3 @@
 # Playwright CLI session artifacts
 .playwright-cli/
+.probe

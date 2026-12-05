@@ -1,6 +1,7 @@
 const http = require('http');
 const https = require('https');
 const crypto = require('crypto');
+const { createHttpsFetch, createPoTokenHandler } = require('./poTokenServer');
 
 const PORT = 3000;
 const MAX_REDIRECTS = 10;
@@ -249,6 +250,16 @@ function proxyRequest(clientReq, clientRes, parsedUrl, body = null, redirectCoun
 	}
 }
 
+// Android mints PoTokens here, not in the WebView (see poTokenServer.js).
+const handlePoTokenRequest = createPoTokenHandler({
+	fetchFn: createHttpsFetch({
+		agent: httpsAgent,
+		maxHeaderSize: MAX_RESPONSE_HEADER_BYTES,
+		getRejectUnauthorized: () => rejectUnauthorized,
+		userAgent: USER_AGENT
+	})
+});
+
 const server = http.createServer((req, res) => {
 	setCorsHeaders(res);
 
@@ -272,6 +283,10 @@ const server = http.createServer((req, res) => {
 	) {
 		res.writeHead(401, { 'Content-Type': 'text/plain' });
 		return res.end('Unauthorized Materialious session');
+	}
+
+	if (req.method === 'POST' && req.url === '/po-token') {
+		return void handlePoTokenRequest(req, res);
 	}
 
 	if (!req.url || req.url === '/') {

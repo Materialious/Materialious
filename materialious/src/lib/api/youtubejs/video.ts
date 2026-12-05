@@ -16,6 +16,7 @@ import { getInnertube } from '.';
 import { isUnrestrictedPlatform } from '#lib/backend';
 import { webPoTokenMinter } from '#lib/web/youtube/minter';
 import { associateAvatar } from '#lib/thumbnail';
+import { removeUnsupportedSabrFormats } from '#lib/player/sabr/formats';
 
 Platform.shim.eval = async (data: Types.BuildScriptResult) => new Function(data.output)();
 
@@ -198,41 +199,24 @@ export async function getVideoPageYTjs(videoId: string): Promise<VideoPlay> {
 }
 
 const PO_TOKEN_REQUEST_KEY = 'O43z0dpjhgX20SCx4KAo';
-const ATTESTATION_RETRIES = 3;
-
-async function primeAttestation(innertube: Innertube): Promise<void> {
-	for (let attempt = 0; attempt < ATTESTATION_RETRIES; attempt++) {
-		try {
-			const response = await innertube.getAttestationChallenge('ENGAGEMENT_TYPE_UNBOUND');
-			if (response.challenge || response.bg_challenge) return;
-		} catch {
-			// An invalid response and a failed request both count as a failed attempt.
-		}
-		if (attempt < ATTESTATION_RETRIES - 1) {
-			await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
-		}
-	}
-	console.warn('[PoToken] Attestation challenge unavailable after retries');
-}
 
 /**
- * Prepares the challenge and mints a local playback token. Stream protection
- * responses report the server outcome independently.
+ * Mints a WebPO playback token bound to `videoId` (the content binding WEB
+ * uses for SABR and caption requests). Every call runs a fresh BotGuard
+ * challenge.
+ *
+ * Whether YouTube accepts the token is only known from the stream protection
+ * status of SABR responses, not from this call succeeding.
  */
-export async function mintPoTokenForVideo(
-	videoId: string,
-	forceRefresh = false,
-	innertube?: Innertube
-): Promise<string> {
-	if (innertube) await primeAttestation(innertube);
-
+export async function mintPoTokenForVideo(videoId: string, forceRefresh = false): Promise<string> {
 	let platformMinter: (
 		requestKey: string,
-		visitorData: string,
+		contentBinding: string,
 		forceRefresh: boolean
 	) => Promise<string>;
 
-	switch (Capacitor.getPlatform()) {
+	const platform = Capacitor.getPlatform();
+	switch (platform) {
 		case 'electron':
 			platformMinter = window.electronAPI.generatePoToken;
 			break;
@@ -244,10 +228,26 @@ export async function mintPoTokenForVideo(
 			break;
 	}
 
+	const startedAt = Date.now();
 	try {
-		return await platformMinter(PO_TOKEN_REQUEST_KEY, videoId, forceRefresh);
-	} catch {
-		throw new Error('Unable to mint a playback token');
+		const token = await platformMinter(PO_TOKEN_REQUEST_KEY, videoId, forceRefresh);
+		if (!token) throw new Error('Minted an empty playback token');
+		console.debug('[PoToken] Minted playback token', {
+			platform,
+			videoId,
+			forceRefresh,
+			durationMs: Date.now() - startedAt
+		});
+		return token;
+	} catch (error) {
+		console.warn('[PoToken] Unable to mint playback token', {
+			platform,
+			videoId,
+			forceRefresh,
+			durationMs: Date.now() - startedAt,
+			error: error instanceof Error ? error.message : String(error)
+		});
+		throw new Error('Unable to mint a playback token', { cause: error });
 	}
 }
 
@@ -315,15 +315,19 @@ export async function continueVideoPlayerYTjs(
 		rawPlayerResponse = livePlayerResponse;
 	}
 
-	const poToken = await mintPoTokenForVideo(videoId, refreshPoToken, innertube);
+	const { clientName, clientVersion } = innertube.session.context.client;
+	console.debug('[PoToken] Preparing SABR playback', { videoId, clientName, clientVersion });
+
+	// SABR starts only after this token exists, so the first media request
+	// already carries an attestation for this video.
+	const poToken = await mintPoTokenForVideo(videoId, refreshPoToken);
+	const poTokenMintedAt = Date.now();
 
 	let dashUri: string | undefined;
 
-	// Unsupported format fix
-	// https://github.com/LuanRT/googlevideo/issues/42
 	if (video.streaming_data) {
-		video.streaming_data.adaptive_formats = video.streaming_data.adaptive_formats.filter(
-			(format) => format.xtags !== 'CgcKAnZiEgEx'
+		video.streaming_data.adaptive_formats = removeUnsupportedSabrFormats(
+			video.streaming_data.adaptive_formats
 		);
 	}
 
@@ -397,7 +401,8 @@ export async function continueVideoPlayerYTjs(
 			video: video,
 			clientPlaybackNonce: clientPlaybackNonce,
 			rawApiResponse: rawPlayerResponse,
-			playbackPoToken: poToken
+			playbackPoToken: poToken,
+			playbackPoTokenMintedAt: poTokenMintedAt
 		}
 	};
 }

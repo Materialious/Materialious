@@ -114,12 +114,15 @@ ipcMain.handle('loginInvidious', async (event, credentials: InvidiousCredentials
 
 ipcMain.handle(
 	'generatePoToken',
-	async (_, requestKey: string, visitorData: string, forceRefresh = false) => {
+	async (_, requestKey: string, contentBinding: string, forceRefresh = false) => {
+		// Minting runs in a JSDOM inside this (Node.js) main process. The shared
+		// minter replaces Node's own `navigator` with the JSDOM one for the
+		// duration of the mint; BotGuard rejects a "Node.js" navigator.
 		// Electron's global fetch uses Undici, whose default response-header limit
 		// can reject YouTube's headers. Use Chromium's network stack instead.
 		return await mintPoTokenInJSDOM(
 			requestKey,
-			visitorData,
+			contentBinding,
 			forceRefresh,
 			(input, init) => net.fetch(input instanceof URL ? input.href : input, init)
 		);

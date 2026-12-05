@@ -1,68 +1,45 @@
 import { JSDOM } from 'jsdom';
+import { USER_AGENT } from 'bgutils-js/utils';
 
-import { fetchInnerTubeChallenge, mintPoToken } from './poToken.js';
+import { mintPoTokenInDom } from './browserRuntime.js';
 
-// The interpreter runs against process-wide browser globals. Keep that
-// environment stable until the entire asynchronous mint has finished.
-let mintQueue: Promise<void> = Promise.resolve();
+export { assertBrowserRuntime, installBrowserGlobals } from './browserRuntime.js';
 
+/**
+ * User agent presented to BotGuard. It matches the user agent used to fetch
+ * the YouTube page/challenge and the one Materialious gives InnerTube.
+ */
+export const JSDOM_USER_AGENT = USER_AGENT;
+
+const YOUTUBE_URL = 'https://www.youtube.com/';
+
+function createDom(): JSDOM {
+	return new JSDOM(
+		'<!DOCTYPE html><html lang="en"><head><title>YouTube</title></head><body></body></html>',
+		{
+			url: YOUTUBE_URL,
+			referrer: YOUTUBE_URL,
+			// jsdom 30 reads the user agent from `resources`. The document has
+			// no subresources, so this does not cause any extra requests.
+			resources: { userAgent: JSDOM_USER_AGENT }
+		}
+	);
+}
+
+/** Mints a WebPO token in JSDOM (web server and Electron main process). */
 export function mintPoTokenInJSDOM(
 	requestKey: string,
-	visitorData: string,
+	contentBinding: string,
 	forceRefresh = false,
 	fetchFn: typeof fetch = fetch
 ): Promise<string> {
-	const result = mintQueue.then(() =>
-		runMintPoTokenInJSDOM(requestKey, visitorData, forceRefresh, fetchFn)
-	);
-	// A rejected mint must not prevent subsequent requests from running.
-	mintQueue = result.then(
-		() => undefined,
-		() => undefined
-	);
-	return result;
-}
-
-async function runMintPoTokenInJSDOM(
-	requestKey: string,
-	visitorData: string,
-	forceRefresh: boolean,
-	fetchFn: typeof fetch
-): Promise<string> {
-	const youtubeUrl = 'https://www.youtube.com/';
-
-	const dom = new JSDOM(
-		'<!DOCTYPE html><html lang="en"><head><title>YouTube</title></head><body></body></html>',
-		{
-			url: youtubeUrl,
-			referrer: youtubeUrl
-		}
-	);
-
-	try {
-		Object.assign(globalThis, {
-			window: dom.window,
-			document: dom.window.document,
-			location: dom.window.location,
-			origin: dom.window.origin
-		});
-
-		if (!Reflect.has(globalThis, 'navigator')) {
-			Object.defineProperty(globalThis, 'navigator', { value: dom.window.navigator });
-		}
-
-		const { ytConfig, challengeResponse, interpreterJavascript } = await fetchInnerTubeChallenge(
-			forceRefresh,
-			fetchFn
-		);
-
-		dom.window.yt = { config_: JSON.parse(ytConfig) };
-		Object.assign(globalThis, { yt: dom.window.yt });
-
-		new Function(interpreterJavascript)();
-
-		return await mintPoToken(requestKey, visitorData, challengeResponse, fetchFn);
-	} finally {
-		dom.window.close();
-	}
+	return mintPoTokenInDom({
+		createDom,
+		userAgent: JSDOM_USER_AGENT,
+		runtime: 'jsdom',
+		requestKey,
+		contentBinding,
+		forceRefresh,
+		fetchFn
+	});
 }

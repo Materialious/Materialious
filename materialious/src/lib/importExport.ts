@@ -3,6 +3,7 @@ import type { Subscription } from './api/model';
 import { getChannel, getSubscriptions, postSubscribe } from './api';
 import Papa from 'papaparse';
 import { downloadStringAsFile } from './download';
+import { normalizeYouTubeCsvRows } from './youtubeCsv';
 
 const zInvidiousSubs = z.object({
 	subscriptions: z.array(z.string())
@@ -34,13 +35,6 @@ const zYouTubeSubs = z.array(
 			channelId: z.string(),
 			title: z.string()
 		})
-	})
-);
-
-const zYouTubeCsvSubs = z.array(
-	z.object({
-		'Channel ID': z.string(),
-		'Channel title': z.string()
 	})
 );
 
@@ -149,34 +143,18 @@ export async function importSubscriptionsFromFile(file: File) {
 	};
 
 	const tryCsv = () => {
-		const csv = Papa.parse(fileContents, { header: true, skipEmptyLines: true });
+		const csv = Papa.parse<Record<string, string | undefined>>(fileContents, {
+			header: true,
+			skipEmptyLines: true
+		});
 
-		if (csv.data.length > 0) {
-			// YouTube's export uses "Channel Id" and "Channel Title". Normalize
-			// header casing and spacing so it also accepts the older header names.
-			const normalizedRows = csv.data.map((row) => {
-				const fields = Object.fromEntries(
-					Object.entries(row as Record<string, string>).map(([key, value]) => [
-						key.toLowerCase().replace(/[^a-z]/g, ''),
-						value
-					])
-				);
+		const normalizedRows = normalizeYouTubeCsvRows(csv.data);
 
-				return {
-					'Channel ID': fields.channelid,
-					'Channel title': fields.channeltitle
-				};
+		for (const sub of normalizedRows) {
+			subsToImport.push({
+				author: sub['Channel title'].trim(),
+				authorId: sub['Channel ID'].trim()
 			});
-			const youtubeSubs = zYouTubeCsvSubs.safeParse(normalizedRows);
-
-			if (youtubeSubs.success) {
-				for (const sub of youtubeSubs.data) {
-					subsToImport.push({
-						author: sub['Channel title'],
-						authorId: sub['Channel ID']
-					});
-				}
-			}
 		}
 	};
 

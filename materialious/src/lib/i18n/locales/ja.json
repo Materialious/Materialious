@@ -167,7 +167,8 @@
         "pauseTimerClose": "スリープタイマーを閉じる",
         "pauseTimerAddTime": "+{{time}}",
         "pauseTimerShakeToReset": "シェイクでリセット",
-        "pauseTimerVibrateBeforeEnd": "タイマー終了10秒前に振動する"
+        "pauseTimerVibrateBeforeEnd": "タイマー終了10秒前に振動する",
+        "watchOnYouTube": "YouTubeで見る"
     },
     "layout": {
         "interface": "外観",
@@ -371,7 +372,14 @@
         "settingsExportedToAccount": "アカウントにエクスポートされた設定",
         "settingsImportedFromAccount": "アカウントからインポートされた設定",
         "deleteAccountConfirm": "現在のアカウントを完全に削除するには、現在のパスワードを入力してください。この操作は取り消せません。",
-        "deleteAccountFailed": "アカウントを削除できませんでした。現在のパスワードと接続状況を確認してから、再度試してください。"
+        "deleteAccountFailed": "アカウントを削除できませんでした。現在のパスワードと接続状況を確認してから、再度試してください。",
+        "clearNotifications": "クリア",
+        "watchOnYouTubeButton": "視聴ページに「YouTubeで見る」ボタンを表示する",
+        "customTitleBar": "カスタムタイトルバーを使用する",
+        "minimizeWindow": "最小化",
+        "maximizeWindow": "最大化",
+        "restoreWindow": "復元",
+        "closeWindow": "閉じる"
     },
     "subscribe": "チャンネル登録",
     "invidiousBlockWarning": "Invidious は、現在Googleにブロックされています。このインスタンスで動画が読み込めない場合、{android} 版または {desktop} 版の Materialious でこのインスタンスを使用し、動画取得を直接行う代替接続を使ってください。",

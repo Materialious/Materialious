@@ -13,7 +13,7 @@
 	import ui from 'beercss';
 	import { App } from '@capacitor/app';
 	import { goto } from '$app/navigation';
-	import { resolve } from '$app/paths';
+	import { asset, resolve } from '$app/paths';
 	import '#lib/css/global.css';
 	import 'beercss';
 	import 'material-dynamic-colors';
@@ -178,7 +178,13 @@
 		syncSettingsToBackend();
 	});
 
-	let webManifestLink = $derived(pwaInfo ? pwaInfo.webManifest.linkTag : '');
+	// pwaInfo.webManifest.linkTag is built with the plugin's base, which
+	// resolves to "./" here, so from a nested route it points at a missing
+	// file and the browser refuses to install the app. Build a root-absolute
+	// href from SvelteKit's base instead.
+	let webManifestHref = $derived(
+		asset(pwaInfo ? pwaInfo.webManifest.href.replace(/^\.?\//, '') : 'manifest.webmanifest')
+	);
 	let browserCompanionRequired = $derived(
 		isOwnBackend()?.requireCompanion === true &&
 			Capacitor.getPlatform() === 'web' &&
@@ -188,8 +194,9 @@
 </script>
 
 <svelte:head>
-	<!-- eslint-disable-next-line svelte/no-at-html-tags -->
-	{@html webManifestLink}
+	{#if pwaInfo}
+		<link rel="manifest" href={webManifestHref} />
+	{/if}
 
 	{#if isAndroidTv()}
 		<style>

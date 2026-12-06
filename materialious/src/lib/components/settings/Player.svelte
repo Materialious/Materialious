@@ -5,6 +5,7 @@
 	import { _ } from '#lib/i18n/index';
 	import {
 		backendInUseStore,
+		interfaceWatchOnYouTubeButton,
 		playerAlwaysLoopStore,
 		playerAudioOnlyByDefault,
 		playerAndroidAutoFullscreen,
@@ -207,6 +208,23 @@
 				type="checkbox"
 				bind:checked={$playerAlwaysLoopStore}
 				onclick={() => playerAlwaysLoopStore.set(!$playerAlwaysLoopStore)}
+				role="switch"
+			/>
+			<span></span>
+		</label>
+	</nav>
+</div>
+
+<div class="field no-margin">
+	<nav class="no-padding">
+		<div class="max">
+			<div>{$_('layout.watchOnYouTubeButton')}</div>
+		</div>
+		<label class="switch" tabindex="0">
+			<input
+				type="checkbox"
+				bind:checked={$interfaceWatchOnYouTubeButton}
+				onclick={() => interfaceWatchOnYouTubeButton.set(!$interfaceWatchOnYouTubeButton)}
 				role="switch"
 			/>
 			<span></span>

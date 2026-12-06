@@ -80,9 +80,9 @@
 	});
 </script>
 
-<nav>
-	<a href={resolve('/(app)/channel/[slug]', { slug: channel.authorId })}>
-		<nav style="gap: 0.5em;">
+<nav class="author">
+	<a class="author-link" href={resolve('/(app)/channel/[slug]', { slug: channel.authorId })}>
+		<nav class="author-link-inner" style="gap: 0.5em;">
 			<img class="circle" {...avatar.image} alt="Channel profile" />
 			<button
 				class="circle small secondary-container"
@@ -90,7 +90,7 @@
 					style: 'text-transform: uppercase;border-radius: 2.5rem !important;'
 				})}>{channel.author[0]}</button
 			>
-			<div>
+			<div class="author-text">
 				<p style="margin: 0;" class="bold">
 					{isAndroidTv() ? channel.author : truncate(channel.author, 14)}
 				</p>
@@ -136,3 +136,26 @@
 		{/if}
 	{/if}
 </nav>
+
+<style>
+	/* BeerCSS gives nav children `flex: none`, so on narrow screens the row
+	   overflows and pushes the subscribe/favourite buttons off-screen. Let the
+	   channel name and subscriber count shrink (with an ellipsis) instead. */
+	.author {
+		min-width: 0;
+		max-width: 100%;
+	}
+
+	.author-link,
+	.author-link-inner,
+	.author-text {
+		flex: 0 1 auto;
+		min-width: 0;
+	}
+
+	.author-text > p {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+</style>

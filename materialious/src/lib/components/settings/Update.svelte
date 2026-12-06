@@ -139,10 +139,9 @@
 		</div>
 	</div>
 	{#if $updateState.status === 'checking'}
-		<progress class="max" aria-label="Checking for updates"></progress>
+		<progress aria-label="Checking for updates"></progress>
 	{:else if $updateState.status === 'downloading'}
 		<progress
-			class="max"
 			value={$updateState.progress ?? 0}
 			max="100"
 			aria-label="Downloading update"

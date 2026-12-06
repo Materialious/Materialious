@@ -29,7 +29,7 @@
 	import { Capacitor } from '@capacitor/core';
 	import { Haptics } from '@capacitor/haptics';
 	import { Motion } from '@capacitor/motion';
-	import { _ } from '#lib/i18n/index';
+	import { _, locale } from '#lib/i18n/index';
 	import { get } from 'svelte/store';
 	import Author from '#lib/components/Author.svelte';
 	import Description from '#lib/components/watch/Description.svelte';
@@ -493,99 +493,104 @@
 				</div>
 				<div class="video-actions">
 					<div class="video-actions-row">
-						{#if $interfaceWatchOnYouTubeButton}
-							<button
-								class="surface-container-highest"
-								onclick={() =>
-									window.open(
-										`https://www.youtube.com/watch?v=${data.video.videoId}`,
-										'_blank',
-										'noopener,noreferrer'
-									)}
-							>
-								<i>open_in_new</i>
-								<div class="tooltip">{$_('player.watchOnYouTube')}</div>
-							</button>
-						{/if}
-						<LikesDislikes video={data.video} {returnYTDislikes} />
+						<div class="video-likes">
+							<LikesDislikes video={data.video} {returnYTDislikes} />
+						</div>
 
-						<button
-							onclick={toggleTheatreMode}
-							class="m l"
-							class:surface-container-highest={!$playerTheatreModeIsActive}
-						>
-							<i>width_wide</i>
-							<div class="tooltip">{$_('player.theatreMode')}</div>
-						</button>
-						{#if canSetPauseTimer || pauseTimerRemaining > 0}
+						<div class="video-buttons">
 							<button
-								onclick={() => pauseTimerDialog?.showModal()}
-								aria-label={$_('player.pauseTimer')}
-								aria-haspopup="dialog"
-								class:primary={pauseTimerRemaining > 0}
-								class:surface-container-highest={pauseTimerRemaining === 0}
+								onclick={toggleTheatreMode}
+								class="m l"
+								class:surface-container-highest={!$playerTheatreModeIsActive}
 							>
-								<i aria-hidden="true">snooze</i>
-								{#if pauseTimerRemaining > 0}
-									<span class="small-text">{humanizeSeconds(pauseTimerRemaining)}</span>
-								{/if}
-								<div class="tooltip">{$_('player.pauseTimer')}</div>
+								<i>width_wide</i>
+								<div class="tooltip">{$_('player.theatreMode')}</div>
 							</button>
-						{/if}
-						<button
-							onclick={() => (
-								(showTranscript = !showTranscript),
-								playerTheatreModeIsActive.set(false)
-							)}
-							class:surface-container-highest={!showTranscript}
-						>
-							<i>description</i>
-							<div class="tooltip">
-								{$_('transcript')}
-							</div>
-						</button>
-						<Share
-							includePromptText={$_('player.share.includeTimestamp')}
-							shares={[
-								{
-									type: 'materialious',
-									path: resolve('/(app)/watch/[slug]', { slug: data.video.videoId }),
-									param: {
-										key: 'time',
-										value: () => Math.round(playerCurrentTime)
+							{#if canSetPauseTimer || pauseTimerRemaining > 0}
+								<button
+									onclick={() => pauseTimerDialog?.showModal()}
+									aria-label={$_('player.pauseTimer')}
+									aria-haspopup="dialog"
+									class:primary={pauseTimerRemaining > 0}
+									class:surface-container-highest={pauseTimerRemaining === 0}
+								>
+									<i aria-hidden="true">snooze</i>
+									{#if pauseTimerRemaining > 0}
+										<span class="small-text">{humanizeSeconds(pauseTimerRemaining, $locale)}</span>
+									{/if}
+									<div class="tooltip">{$_('player.pauseTimer')}</div>
+								</button>
+							{/if}
+							<button
+								onclick={() => (
+									(showTranscript = !showTranscript),
+									playerTheatreModeIsActive.set(false)
+								)}
+								class:surface-container-highest={!showTranscript}
+							>
+								<i>description</i>
+								<div class="tooltip">
+									{$_('transcript')}
+								</div>
+							</button>
+							<Share
+								includePromptText={$_('player.share.includeTimestamp')}
+								shares={[
+									{
+										type: 'materialious',
+										path: resolve('/(app)/watch/[slug]', { slug: data.video.videoId }),
+										param: {
+											key: 'time',
+											value: () => Math.round(playerCurrentTime)
+										}
+									},
+									{
+										type: 'invidious',
+										path: `/watch?v=${data.video.videoId}`,
+										param: {
+											key: 't',
+											value: () => Math.round(playerCurrentTime)
+										}
+									},
+									{
+										type: 'invidious redirect',
+										path: `/watch?v=${data.video.videoId}`,
+										param: {
+											key: 't',
+											value: () => Math.round(playerCurrentTime)
+										}
+									},
+									{
+										type: 'youtube',
+										path: `/watch?v=${data.video.videoId}`,
+										param: {
+											key: 't',
+											value: () => Math.round(playerCurrentTime)
+										}
 									}
-								},
-								{
-									type: 'invidious',
-									path: `/watch?v=${data.video.videoId}`,
-									param: {
-										key: 't',
-										value: () => Math.round(playerCurrentTime)
-									}
-								},
-								{
-									type: 'invidious redirect',
-									path: `/watch?v=${data.video.videoId}`,
-									param: {
-										key: 't',
-										value: () => Math.round(playerCurrentTime)
-									}
-								},
-								{
-									type: 'youtube',
-									path: `/watch?v=${data.video.videoId}`,
-									param: {
-										key: 't',
-										value: () => Math.round(playerCurrentTime)
-									}
-								}
-							]}
-							iconOnly={true}
-							style="margin: 0;"
-						/>
-						<Download video={data.video} />
+								]}
+								iconOnly={true}
+								style="margin: 0;"
+							/>
+							<Download video={data.video} />
 
-						<PlaylistManager mode="toggle" videoId={data.video.videoId} />
+							<PlaylistManager mode="toggle" videoId={data.video.videoId} />
+
+							{#if $interfaceWatchOnYouTubeButton}
+								<button
+									class="surface-container-highest"
+									onclick={() =>
+										window.open(
+											`https://www.youtube.com/watch?v=${data.video.videoId}`,
+											'_blank',
+											'noopener,noreferrer'
+										)}
+								>
+									<i>open_in_new</i>
+									<div class="tooltip">{$_('player.watchOnYouTube')}</div>
+								</button>
+							{/if}
+						</div>
 					</div>
 				</div>
 			</div>
@@ -813,37 +818,44 @@
 		height: 50vh;
 	}
 
-	.video-actions-row {
+	.video-actions-row,
+	.video-buttons {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.5rem;
-		padding-block: 0.3em;
 		max-width: 100%;
 		min-width: 0;
 	}
 
-	/* Spacing comes from `gap`; buttons from child components (Share, Download,
-	   PlaylistManager) carry their own margins, so reset them all here. */
-	.video-actions-row > :global(button) {
+	.video-actions-row {
+		padding-block: 0.3em;
+	}
+
+	/* Spacing comes from `gap`; buttons from child components (LikesDislikes,
+	   Share, Download, PlaylistManager) carry their own margins, so reset them all here. */
+	.video-likes > :global(button),
+	.video-buttons > :global(button) {
 		margin: 0;
 		flex-shrink: 0;
 	}
 
-	/* Small screens: fill the row and let buttons shrink (smaller padding,
-	   tighter gap) so every action stays visible on one line. */
+	/* Small screens: likes/dislikes get their own line, and the other actions
+	   fill the row below it, shrinking (smaller padding, tighter gap) so every
+	   action stays visible on one line. */
 	@media screen and (max-width: 600px) {
-		.video-actions {
+		.video-actions,
+		.video-actions-row,
+		.video-buttons {
 			width: 100%;
 		}
 
-		.video-actions-row {
+		.video-buttons {
 			flex-wrap: nowrap;
-			width: 100%;
 			gap: 0.25rem;
 		}
 
-		.video-actions-row > :global(button) {
+		.video-buttons > :global(button) {
 			flex: 1 1 auto;
 			min-inline-size: 0;
 			padding-inline: 0.5rem;
@@ -851,11 +863,11 @@
 	}
 
 	@media screen and (max-width: 400px) {
-		.video-actions-row {
+		.video-buttons {
 			gap: 0.125rem;
 		}
 
-		.video-actions-row > :global(button) {
+		.video-buttons > :global(button) {
 			padding-inline: 0.25rem;
 		}
 	}

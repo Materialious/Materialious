@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { createUserBackend, loginUserBackend, type DerivePassword } from '#lib/api/backend/index';
 	import { backendFetch } from '#lib/api/backend/request';
+	import { syncAuthTokenFromCloud } from '#lib/auth';
 	import { materialiousBackendStore } from '#lib/store';
 	import PageLoading from '#lib/components/PageLoading.svelte';
 	import { _ } from '#lib/i18n/index';
@@ -141,6 +142,9 @@
 					);
 			if (result === 'success') {
 				cancelTwoFactor();
+				// The Invidious link lives in the account profile, not in this
+				// browser, so a fresh device has to read it back after signing in.
+				await syncAuthTokenFromCloud();
 				await goto(resolve('/(app)'), { replace: true });
 				return;
 			}

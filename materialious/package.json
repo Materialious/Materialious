@@ -68,7 +68,7 @@
 		"@capacitor/share": "^8.0.3",
 		"@capawesome/capacitor-nodejs": "^0.2.0",
 		"@capgo/capacitor-file-sharer": "^8.1.16",
-		"@capgo/capacitor-keep-awake": "^8.1.20",
+		"@capgo/capacitor-keep-awake": "^9.0.0",
 		"@capgo/capacitor-media-session": "^8.1.7",
 		"@macfja/serializer": "^1.1.4",
 		"@macfja/svelte-persistent-store": "^2.4.2",

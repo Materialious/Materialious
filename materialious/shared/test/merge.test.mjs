@@ -24,6 +24,7 @@ async function readAll(stream) {
 
 async function countPackets(track) {
 	let count = 0;
+	// eslint-disable-next-line @typescript-eslint/no-unused-vars
 	for await (const _ of new EncodedPacketSink(track).packets()) count++;
 	return count;
 }

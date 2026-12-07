@@ -2,14 +2,14 @@
 // WebView. Tokens minted inside the app's WebView are rejected by YouTube
 // (stream protection status 2, then 3 about a minute into playback), while a
 // clean JSDOM environment is accepted. Uses the same compiled runtime as the
-// web server and Electron (copied into ./potoken by scripts/syncAndroidPoToken.mjs).
+// web server and Electron (copied into ./shared by scripts/syncAndroidShared.mjs).
 //
 // jsdom is pinned to 29.x: jsdom 30 needs Node >=24.15, but
 // @capawesome/capacitor-nodejs 0.3.x embeds Node 24.5.
 
 const { fetch, Headers } = require('undici');
+const { readJsonBody } = require('./httpUtils');
 
-const MAX_REQUEST_BYTES = 16 * 1024;
 const REQUEST_TIMEOUT_MS = 15000;
 const YOUTUBE_URL = 'https://www.youtube.com/';
 const BLANK_PAGE =
@@ -33,30 +33,6 @@ function createUndiciFetch({ getDispatcher, userAgent }) {
 	};
 }
 
-function readJsonBody(req) {
-	return new Promise((resolve, reject) => {
-		const chunks = [];
-		let size = 0;
-		req.on('data', (chunk) => {
-			size += chunk.length;
-			if (size > MAX_REQUEST_BYTES) {
-				reject(Object.assign(new Error('Request too large'), { statusCode: 413 }));
-				req.destroy();
-				return;
-			}
-			chunks.push(chunk);
-		});
-		req.on('error', reject);
-		req.on('end', () => {
-			try {
-				resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
-			} catch {
-				reject(Object.assign(new Error('Invalid JSON'), { statusCode: 400 }));
-			}
-		});
-	});
-}
-
 /** Validates a mint request; mirrors the web backend's /api/poToken/ schema. */
 function parseMintRequest(body) {
 	if (!body || typeof body !== 'object') return null;
@@ -71,7 +47,7 @@ let runtimePromise;
 function loadRuntime() {
 	// Loaded on first use so the proxy starts without paying for jsdom.
 	runtimePromise ??= Promise.all([
-		import('./potoken/browserRuntime.js'),
+		import('./shared/browserRuntime.js'),
 		import('bgutils-js/utils')
 	]).then(([runtime, utils]) => {
 		const { JSDOM } = require('jsdom');

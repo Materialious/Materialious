@@ -202,6 +202,7 @@
 		"downloadCanceled": "Download canceled",
 		"downloadComplete": "Download complete",
 		"downloadFailed": "Download failed",
+		"downloadStoragePermissionDenied": "Storage permission is needed to save downloads",
 		"downloadSteps": {
 			"merging": "Merging video & audio together",
 			"video": "Downloading video",

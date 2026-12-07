@@ -1,8 +1,11 @@
 const http = require('http');
 const crypto = require('crypto');
+const os = require('os');
+const path = require('path');
 const { pipeline } = require('stream/promises');
 const { Agent, request } = require('undici');
 const { createUndiciFetch, createPoTokenHandler } = require('./poTokenServer');
+const { createDownloadHandler } = require('./downloadServer');
 
 const PORT = 3000;
 const MAX_REDIRECTS = 10;
@@ -14,6 +17,8 @@ const MAX_RESPONSE_HEADER_BYTES = 128 * 1024;
 const envAllowsInsecureTls = process.env.MATERIALIOUS_ALLOW_INSECURE_TLS === 'true';
 let rejectUnauthorized = !envAllowsInsecureTls;
 let proxySessionToken = null;
+// Writable app storage for downloads; the temp fallback is only used outside the app.
+let dataDir = path.join(os.tmpdir(), 'materialious-android');
 
 const createAgent = (verifyTls) =>
 	new Agent({
@@ -32,7 +37,8 @@ function getDispatcher() {
 
 // TLS exceptions arrive through the Capacitor native bridge, never over HTTP.
 try {
-	const { channel } = require('bridge');
+	const { app, channel } = require('bridge');
+	dataDir = app.datadir();
 	channel.on('set-insecure-tls', (isAllowed) => {
 		rejectUnauthorized = !(isAllowed === true || envAllowsInsecureTls);
 	});
@@ -259,6 +265,9 @@ const handlePoTokenRequest = createPoTokenHandler({
 	fetchFn: createUndiciFetch({ getDispatcher, userAgent: USER_AGENT })
 });
 
+// Videos are downloaded and merged here, never through a Materialious backend.
+const handleDownloadRequest = createDownloadHandler({ dataDir });
+
 const server = http.createServer((req, res) => {
 	setCorsHeaders(res);
 
@@ -286,6 +295,9 @@ const server = http.createServer((req, res) => {
 
 	if (req.method === 'POST' && req.url === '/po-token') {
 		return void handlePoTokenRequest(req, res);
+	}
+	if (req.url === '/download' || req.url.startsWith('/download/')) {
+		return void handleDownloadRequest(req, res);
 	}
 
 	if (!req.url || req.url === '/') {

@@ -5,7 +5,7 @@
 	"scripts": {
 		"dev": "npm run build:shared && vite dev",
 		"build": "npm run build:shared && vite build",
-		"build:shared": "npm run --prefix shared build && node scripts/syncAndroidPoToken.mjs",
+		"build:shared": "npm run --prefix shared build && node scripts/syncAndroidShared.mjs",
 		"preview": "vite preview",
 		"check": "npm run build:shared && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "npm run build:shared && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
@@ -61,6 +61,7 @@
 		"@capacitor/browser": "^8.0.4",
 		"@capacitor/clipboard": "^8.0.1",
 		"@capacitor/core": "^8.2.0",
+		"@capacitor/filesystem": "^8.1.6",
 		"@capacitor/haptics": "^8.0.2",
 		"@capacitor/motion": "^8.0.1",
 		"@capacitor/network": "^8.0.1",
@@ -86,7 +87,6 @@
 		"cookie-signature": "^1.2.2",
 		"dayjs": "^1.11.23",
 		"dexie": "^4.4.4",
-		"ffmpeg-static": "^5.3.0",
 		"fuse.js": "^7.5.0",
 		"googlevideo": "^5.1.0",
 		"he": "^2.0.0",
@@ -100,6 +100,7 @@
 		"mariadb": "^3.5.4",
 		"material-dynamic-colors": "^1.1.1",
 		"media-captions": "^0.0.18",
+		"mediabunny": "^1.66.5",
 		"melt": "^0.44.0",
 		"mousetrap": "^1.6.5",
 		"mysql2": "^3.24.6",
@@ -145,7 +146,6 @@
 	},
 	"allowScripts": {
 		"sqlite3": true,
-		"ffmpeg-static": true,
 		"@capawesome/capacitor-nodejs": true
 	}
 }

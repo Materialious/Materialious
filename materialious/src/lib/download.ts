@@ -26,14 +26,6 @@ export async function shareURL(url: string) {
 	});
 }
 
-export function blobToBase64(blob: Blob): Promise<string | ArrayBuffer | null> {
-	return new Promise((resolve) => {
-		const reader = new FileReader();
-		reader.onloadend = () => resolve(reader.result);
-		reader.readAsDataURL(blob);
-	});
-}
-
 export async function downloadStringAsFile(content: string, filename: string) {
 	const prefixedName = `${new Date().toDateString().replaceAll(' ', '')}-${filename}`;
 	const blob = new Blob([content]);

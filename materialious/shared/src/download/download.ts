@@ -1,5 +1,5 @@
 import { sanitizeFilename } from '../filename.js';
-import { inferMergeContainer, mergeStreams } from './ffmpeg.js';
+import { inferMergeContainer, mergeStreams } from './merge.js';
 import { SabrStream } from './SabrStream.js';
 import type { MergeContainer } from './types.js';
 
@@ -18,6 +18,8 @@ export type CreateDownloadOptions = {
 	selection: import('./types.js').DownloadFormatSelection;
 	onProgress?: (progress: number) => void;
 	abortSignal?: AbortSignal;
+	/** Writable directory for merge working files; defaults to the OS temp dir. */
+	tempDir?: string;
 };
 
 function mimeTypeForContainer(container: string): string {
@@ -76,7 +78,7 @@ function withProgress(
 }
 
 export async function createDownload(options: CreateDownloadOptions): Promise<ResolvedDownload> {
-	const { media, selection, onProgress, abortSignal } = options;
+	const { media, selection, onProgress, abortSignal, tempDir } = options;
 
 	const sabr = new SabrStream(media);
 	const title = sabr.getTitle();
@@ -128,7 +130,8 @@ export async function createDownload(options: CreateDownloadOptions): Promise<Re
 		durationMs,
 		totalBytes,
 		onProgress,
-		abortSignal
+		abortSignal,
+		tempDir
 	});
 
 	return {

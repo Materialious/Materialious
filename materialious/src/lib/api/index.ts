@@ -57,6 +57,8 @@ import {
 	startWebDownload
 } from './youtubejs/download';
 import type { AvailableFormats, DownloadResult, DownloadSelection } from './youtubejs/download';
+import { getDownloadFormatsAndroid, startAndroidDownload } from '#lib/android/download';
+import { Capacitor } from '@capacitor/core';
 import {
 	getCompanionFormats,
 	isCompanionAvailable,
@@ -557,7 +559,15 @@ export async function removePlaylistVideo(
 	invalidatePersonalPlaylists();
 }
 
+function isAndroid(): boolean {
+	return Capacitor.getPlatform() === 'android';
+}
+
 export async function getDownloadFormats(video: VideoPlay): Promise<AvailableFormats> {
+	if (isAndroid()) {
+		return await getDownloadFormatsAndroid(video.videoId);
+	}
+
 	if (isElectron()) {
 		return await getDownloadFormatsElectron(video.videoId);
 	}
@@ -584,7 +594,12 @@ export async function getDownloadFormats(video: VideoPlay): Promise<AvailableFor
 }
 
 export function isDownloadSupported(): boolean {
-	return isElectron() || (isOwnBackend() !== null && !isYTBackend()) || isCompanionAvailable();
+	return (
+		isAndroid() ||
+		isElectron() ||
+		(isOwnBackend() !== null && !isYTBackend()) ||
+		isCompanionAvailable()
+	);
 }
 
 export async function startDownload(
@@ -592,6 +607,10 @@ export async function startDownload(
 	selection: DownloadSelection,
 	onProgress?: (progress: number) => void
 ): Promise<DownloadResult> {
+	if (isAndroid()) {
+		return await startAndroidDownload(video.videoId, selection, onProgress);
+	}
+
 	if (isElectron()) {
 		return await startElectronDownload(video.videoId, selection, onProgress);
 	}

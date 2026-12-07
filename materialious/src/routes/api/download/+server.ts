@@ -70,7 +70,7 @@ export async function GET({ request, url, locals }) {
 		headers.set('Content-Length', String(resolved.size));
 	}
 
-	// Wrap the stream so that ffmpeg is cleaned up when the client disconnects.
+	// Wrap the stream so temp files are cleaned up when the client disconnects.
 	let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
 
 	const stream = new ReadableStream<Uint8Array>({

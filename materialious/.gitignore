@@ -18,4 +18,4 @@ android/release.jks*
 **/.settings/**
 /shared/dist
 .playwright-cli/
-static/nodejsAndroid/potoken/
+static/nodejsAndroid/shared/

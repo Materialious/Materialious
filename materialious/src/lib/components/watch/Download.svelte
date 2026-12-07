@@ -220,13 +220,18 @@
 				progress = value;
 			});
 
-			if (Capacitor.getPlatform() === 'electron' || isOwnBackend()) {
+			const platform = Capacitor.getPlatform();
+			if (platform === 'android' || platform === 'electron' || isOwnBackend()) {
 				if (result.error) {
 					addToast({ data: { text: result.error, icon: 'error' } });
 				} else if (result.canceled) {
 					addToast({ data: { text: $_('player.downloadCanceled'), icon: 'close' } });
 				} else {
-					addToast({ data: { text: $_('player.downloadComplete'), icon: 'download_done' } });
+					const text =
+						platform === 'android'
+							? $_('downloadedCompletedAndroid')
+							: $_('player.downloadComplete');
+					addToast({ data: { text, icon: 'download_done' } });
 				}
 			}
 		} catch (err) {

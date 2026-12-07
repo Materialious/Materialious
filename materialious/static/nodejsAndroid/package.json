@@ -4,6 +4,7 @@
 	"main": "./index.js",
 	"dependencies": {
 		"bgutils-js": "^4.0.3",
-		"jsdom": "^26.1.0"
+		"jsdom": "^29.1.1",
+		"undici": "^7.30.5"
 	}
 }

@@ -1,6 +1,6 @@
 // Tests the Android on-device PoToken endpoint (static/nodejsAndroid) with its
 // real runtime: the shared BotGuard code copied by scripts/syncAndroidPoToken.mjs
-// and jsdom 26. BotGuard and YouTube are replaced by the shared test fake.
+// and jsdom 29. BotGuard and YouTube are replaced by the shared test fake.
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import http from 'node:http';

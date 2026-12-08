@@ -3,8 +3,11 @@
 // into the app by the web build, so neither these sources nor node_modules ship.
 // @materialious/shared is compiled from its TypeScript sources into the bundle,
 // so Android runs exactly the same code as the web server and Electron.
-import { build } from 'esbuild';
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+//
+// `--if-installed` (used by `npm run build` in materialious/) skips the bundle
+// when this project's dependencies are not installed, as in the web, desktop
+// and Docker builds, and removes any stale bundle instead.
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire, isBuiltin } from 'node:module';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,7 +37,8 @@ const sharedDependenciesFromHere = {
 // jsdom loads files beside its own sources at runtime, which do not exist beside
 // the bundle. Inline the default stylesheet; stub the synchronous XHR worker
 // path, as nothing here uses synchronous XHR.
-const jsdomRoot = dirname(createRequire(import.meta.url).resolve('jsdom/package.json'));
+const jsdomFile = (...parts) =>
+	join(dirname(createRequire(import.meta.url).resolve('jsdom/package.json')), ...parts);
 const jsdomPatches = [
 	{
 		file: /jsdom[\\/]lib[\\/]jsdom[\\/]living[\\/]css[\\/]helpers[\\/]computed-style\.js$/,
@@ -42,7 +46,7 @@ const jsdomPatches = [
 			/fs\.readFileSync\(\s*path\.resolve\(__dirname, "\.\.\/\.\.\/\.\.\/browser\/default-stylesheet\.css"\),\s*\{ encoding: "utf-8" \}\s*\)/,
 		replacement: () =>
 			JSON.stringify(
-				readFileSync(join(jsdomRoot, 'lib', 'jsdom', 'browser', 'default-stylesheet.css'), 'utf8')
+				readFileSync(jsdomFile('lib', 'jsdom', 'browser', 'default-stylesheet.css'), 'utf8')
 			)
 	},
 	{
@@ -101,7 +105,8 @@ const rejectCreateRequire = {
  * Bundles entry points with the Android runtime's settings. The tests use this
  * to check the handlers as they ship.
  */
-export function bundle(options) {
+export async function bundle(options) {
+	const { build } = await import('esbuild');
 	return build({
 		bundle: true,
 		platform: 'node',
@@ -119,6 +124,10 @@ export function bundle(options) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
 	const outdir = join(root, '..', 'static', 'nodejsAndroid');
 	rmSync(outdir, { recursive: true, force: true });
+	if (process.argv.includes('--if-installed') && !existsSync(join(root, 'node_modules'))) {
+		console.log('Skipping the Android Node.js bundle: run `npm ci` in nodejsAndroid/ to build it.');
+		process.exit(0);
+	}
 	await bundle({
 		entryPoints: [join(root, 'index.js')],
 		outfile: join(outdir, 'index.js'),

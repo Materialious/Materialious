@@ -12,7 +12,7 @@ README.md
 .svelte-kit
 .vscode
 node_modules
-nodejsAndroid
+nodejsAndroid/node_modules
 static/nodejsAndroid
 build
 package

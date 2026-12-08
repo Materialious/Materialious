@@ -1,4 +1,4 @@
-// Tests the Android on-device PoToken endpoint (static/nodejsAndroid) with its
+// Tests the Android on-device PoToken endpoint (nodejsAndroid/) with its
 // real runtime: the shared BotGuard code copied by scripts/syncAndroidShared.mjs
 // and jsdom 29. BotGuard and YouTube are replaced by the shared test fake.
 import assert from 'node:assert/strict';
@@ -14,16 +14,14 @@ import {
 	resetFake
 } from '../shared/test/fake-botguard.mjs';
 
-const androidDir = new URL('../static/nodejsAndroid/', import.meta.url);
+const androidDir = new URL('../nodejsAndroid/', import.meta.url);
 const ready =
 	existsSync(new URL('node_modules/jsdom', androidDir)) &&
 	existsSync(new URL('shared/browserRuntime.js', androidDir));
-const skip = ready
-	? false
-	: 'run `npm run build:shared` and `npm ci` in static/nodejsAndroid first';
+const skip = ready ? false : 'run `npm run build:shared` and `npm ci` in nodejsAndroid first';
 
 const require = createRequire(androidDir);
-const { createPoTokenHandler, parseMintRequest } = ready ? require('./poTokenServer.js') : {};
+const { createPoTokenHandler, parseMintRequest } = ready ? require('./handlers/poToken.js') : {};
 
 let pathCounter = 0;
 const uniquePath = () => `/js/th/android-${++pathCounter}.js`;

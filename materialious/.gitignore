@@ -18,4 +18,5 @@ android/release.jks*
 **/.settings/**
 /shared/dist
 .playwright-cli/
-static/nodejsAndroid/shared/
+nodejsAndroid/shared/
+static/nodejsAndroid/

@@ -41,7 +41,10 @@ export default defineConfig({
 				maximumFileSizeToCacheInBytes: 4000000,
 				generateSW: {
 					// No pages are prerendered, so the default `prerendered/**` glob never matches.
-					globStrict: false
+					globStrict: false,
+					// Keeps the plugin's defaults; adds the Android on-device Node.js bundle,
+					// which runs in the native Node.js runtime and never in the browser.
+					globIgnores: ['**/node_modules/**/*', 'server/**', 'client/nodejsAndroid/**']
 				},
 				manifest: {
 					description: 'Modern material design for YouTube and Invidious.',

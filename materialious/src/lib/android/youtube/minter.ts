@@ -3,7 +3,7 @@ import { getNativeProxyToken, TOKEN_HEADER } from '#lib/nativeProxyAuth';
 
 /**
  * Mints a WebPO token in the app's on-device Node.js runtime
- * (static/nodejsAndroid/poTokenServer.js).
+ * (nodejsAndroid/handlers/poToken.js).
  *
  * BotGuard must not run in this WebView: tokens minted here are rejected by
  * YouTube (stream protection status 2, then 3 about a minute into playback),

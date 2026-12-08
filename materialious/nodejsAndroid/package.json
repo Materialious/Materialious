@@ -1,7 +1,10 @@
 {
-	"name": "cors-patch",
+	"name": "materialious-android-node",
 	"version": "0.0.2",
-	"main": "./index.js",
+	"private": true,
+	"scripts": {
+		"build": "node build.mjs"
+	},
 	"dependencies": {
 		"bgutils-js": "^4.0.3",
 		"googlevideo": "^5.1.0",
@@ -9,5 +12,8 @@
 		"mediabunny": "^1.66.5",
 		"undici": "^7.30.5",
 		"youtubei.js": "^18.3.0"
+	},
+	"devDependencies": {
+		"esbuild": "^0.28.2"
 	}
 }

@@ -1,4 +1,4 @@
-// Tests the Android on-device download endpoints (static/nodejsAndroid/downloadServer.js).
+// Tests the Android on-device download endpoints (nodejsAndroid/handlers/download.js).
 // The SABR download itself is replaced by a fake; the shared merge has its own tests.
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
@@ -9,8 +9,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 
-const require = createRequire(new URL('../static/nodejsAndroid/', import.meta.url));
-const { createDownloadHandler, parseDownloadRequest } = require('./downloadServer.js');
+const require = createRequire(new URL('../nodejsAndroid/', import.meta.url));
+const { createDownloadHandler, parseDownloadRequest } = require('./handlers/download.js');
 
 let dataDir;
 beforeEach(async () => {

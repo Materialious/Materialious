@@ -8,7 +8,7 @@ declare global {
 	namespace App {
 		// interface Error {}
 		interface Locals {
-			userId: string;
+			userId?: string;
 			sessionId?: string;
 			captchaKey: string;
 			captchaSignature: string;

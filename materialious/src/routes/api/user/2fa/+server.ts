@@ -8,7 +8,7 @@ const passwordSchema = z.object({ currentPasswordHash: z.string().min(1).max(255
 const disableSchema = passwordSchema.extend({ twoFactorToken: z.string().regex(/^[0-9]{6}$/) });
 const headers = { 'Cache-Control': 'no-store' };
 
-async function requireUser(userId: string) {
+async function requireUser(userId: string | undefined) {
 	if (!isOwnBackend()?.internalAuth || !userId) throw error(401);
 	return getUser(userId);
 }
@@ -18,7 +18,7 @@ export async function GET({ locals }) {
 	return json(twoFactorStatus(user.data), { headers });
 }
 
-async function requirePassword(userId: string, request: Request) {
+async function requirePassword(userId: string | undefined, request: Request) {
 	const user = await requireUser(userId);
 	const body = passwordSchema.safeParse(await request.json().catch(() => null));
 	if (!body.success) throw error(400, 'Current password is required');

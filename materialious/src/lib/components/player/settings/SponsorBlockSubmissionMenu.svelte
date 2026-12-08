@@ -1,14 +1,12 @@
 <script lang="ts">
-	import { addToast } from '$lib/components/Toast.svelte';
-	import { _ } from '$lib/i18n';
-	import { createSponsorBlockClient, getOrCreateSponsorBlockUserID } from '$lib/sponsorblock';
+	import { addToast } from '#lib/components/Toast.svelte';
+	import { _ } from '#lib/i18n/index';
+	import {
+		createSponsorBlockClient,
+		getOrCreateSponsorBlockUserID,
+		type DraftSegment
+	} from '#lib/sponsorblock';
 	import { type Category, type LocalSegment } from 'sponsorblock-api';
-
-	type DraftSegment = {
-		startTime: number;
-		endTime: number;
-		category?: Category;
-	};
 
 	const sponsorCategories: { name: string; category: Category }[] = [
 		{ name: $_('layout.sponsors.sponsor'), category: 'sponsor' },
@@ -21,35 +19,24 @@
 	];
 
 	let menuState: 'root' | 'submission' | 'segment' | 'category' | 'confirm' = $state('root');
-	let selectedSegmentIndex: number | undefined = $state(undefined);
 
 	let {
 		playerElement,
 		videoID,
-		onSegmentStart,
-		onSegmentStop,
-		onSegmentsClear,
-		onSegmentDelete,
-		onSegmentSelect,
-		onSegmentDeselect,
-		onSegmentUpdate
+		segments = $bindable(),
+		segmentStart = $bindable(),
+		selectedSegmentIndex = $bindable(),
+		isSubmitting = $bindable()
 	}: {
 		playerElement: HTMLMediaElement;
 		videoID: string;
-		onSegmentStart: (time: number | undefined) => void;
-		onSegmentStop: (segment: DraftSegment) => void;
-		onSegmentsClear: () => void;
-		onSegmentDelete: (index: number) => void;
-		onSegmentSelect: (index: number) => void;
-		onSegmentDeselect: () => void;
-		onSegmentUpdate: (index: number, segment: DraftSegment) => void;
+		segments: DraftSegment[];
+		segmentStart: number | undefined;
+		selectedSegmentIndex: number | undefined;
+		isSubmitting: boolean;
 	} = $props();
 
-	let segmentStart: number | undefined = $state(undefined);
-	let segments: DraftSegment[] = $state([]);
 	let submitError: string | undefined = $state(undefined);
-
-	let isSubmitting = $state(false);
 	const isCreatingSegment = $derived(segmentStart !== undefined);
 	const allSegmentsDefined = $derived(
 		segments.length > 0 && segments.every((segment) => segment.category !== undefined)
@@ -78,8 +65,6 @@
 		segments = segments.map((segment, index) =>
 			index === selectedSegmentIndex ? updatedSegment : segment
 		);
-
-		onSegmentUpdate(selectedSegmentIndex, updatedSegment);
 	}
 
 	function updateSelectedSegmentStart() {
@@ -104,7 +89,6 @@
 
 	function openSegmentMenu(index: number) {
 		selectedSegmentIndex = index;
-		onSegmentSelect(index);
 		menuState = 'segment';
 	}
 
@@ -112,8 +96,6 @@
 		if (selectedSegmentIndex === undefined) return;
 
 		segments = segments.filter((_, index) => index !== selectedSegmentIndex);
-		onSegmentDelete(selectedSegmentIndex);
-		onSegmentDeselect();
 
 		selectedSegmentIndex = undefined;
 		menuState = 'submission';
@@ -150,11 +132,7 @@
 
 			await sponsorBlock.postSegments(videoID, ...localSegments);
 
-			segments = [];
-			segmentStart = undefined;
-			selectedSegmentIndex = undefined;
-			onSegmentsClear();
-			onSegmentDeselect();
+			clearSegments();
 
 			menuState = 'root';
 
@@ -179,14 +157,12 @@
 
 	function startSegment() {
 		segmentStart = playerElement.currentTime;
-		onSegmentStart(segmentStart);
 	}
 
 	function cancelSegmentCreation() {
 		const start = segmentStart;
 
 		segmentStart = undefined;
-		onSegmentStart(undefined);
 
 		if (start !== undefined) {
 			addToast({
@@ -208,7 +184,6 @@
 		};
 
 		segments = [...segments, segment];
-		onSegmentStop(segment);
 
 		segmentStart = undefined;
 	}
@@ -217,9 +192,6 @@
 		segments = [];
 		segmentStart = undefined;
 		selectedSegmentIndex = undefined;
-
-		onSegmentsClear();
-		onSegmentDeselect();
 	}
 
 	function previewSegment(index: number) {
@@ -228,7 +200,6 @@
 		if (!segment) return;
 
 		selectedSegmentIndex = index;
-		onSegmentSelect(index);
 		playerElement.currentTime = segment.startTime;
 	}
 </script>
@@ -236,7 +207,7 @@
 <button class="surface-container-highest">
 	<i>block</i>
 
-	<menu class="no-wrap mobile player-settings sponsorblock-menu">
+	<menu class="no-wrap mobile player-settings sponsorblock-menu" inert={isSubmitting}>
 		{#if menuState === 'submission'}
 			<li role="presentation" onclick={() => (menuState = 'root')}>
 				<i>arrow_back</i>
@@ -292,7 +263,6 @@
 			<li
 				role="presentation"
 				onclick={() => {
-					onSegmentDeselect();
 					selectedSegmentIndex = undefined;
 					menuState = 'submission';
 				}}
@@ -343,7 +313,6 @@
 			<li
 				role="presentation"
 				onclick={() => {
-					onSegmentDeselect();
 					selectedSegmentIndex = undefined;
 					menuState = 'submission';
 				}}

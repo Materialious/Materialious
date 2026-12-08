@@ -1,7 +1,12 @@
-import { SponsorBlock } from 'sponsorblock-api';
+import { SponsorBlock, type Category } from 'sponsorblock-api';
 import { get } from 'svelte/store';
 import { sponsorBlockUrlStore, sponsorBlockUserIDStore } from './store';
 
+export type DraftSegment = {
+	startTime: number;
+	endTime: number;
+	category?: Category;
+};
 
 /**
  * Generates an identifier compatible with SponsorBlock's user-ID format.
@@ -14,8 +19,7 @@ export function generateSponsorBlockUserID(length = 36): string {
 		throw new Error('Cryptographically secure randomness is unavailable');
 	}
 
-	const charset =
-		'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+	const charset = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 	const values = new Uint32Array(length);
 	globalThis.crypto.getRandomValues(values);
 
@@ -33,9 +37,7 @@ export function getOrCreateSponsorBlockUserID(forceNew = false) {
 	return userID;
 }
 
-export function createSponsorBlockClient(
-	userID = getOrCreateSponsorBlockUserID()
-): SponsorBlock {
+export function createSponsorBlockClient(userID = getOrCreateSponsorBlockUserID()): SponsorBlock {
 	const baseURL = get(sponsorBlockUrlStore)?.trim();
 
 	if (!baseURL) {
@@ -48,9 +50,7 @@ export function createSponsorBlockClient(
 	});
 }
 
-export async function getSponsorBlockUsername(
-	client?: SponsorBlock
-): Promise<string> {
+export async function getSponsorBlockUsername(client?: SponsorBlock): Promise<string> {
 	const sponsorBlock = client ?? createSponsorBlockClient();
 
 	return (await sponsorBlock.getUsername()).trim();
@@ -79,9 +79,7 @@ export async function setSponsorBlockUsername(
 		throw new Error('SponsorBlock URL is not configured');
 	}
 
-	const baseURL = configuredBaseURL.endsWith('/')
-		? configuredBaseURL
-		: `${configuredBaseURL}/`;
+	const baseURL = configuredBaseURL.endsWith('/') ? configuredBaseURL : `${configuredBaseURL}/`;
 
 	const url = new URL('api/setUsername', baseURL);
 
@@ -101,8 +99,7 @@ export async function setSponsorBlockUsername(
 		const message = (await response.text()).trim();
 
 		throw new Error(
-			message ||
-				`SponsorBlock username update failed with status ${response.status}`
+			message || `SponsorBlock username update failed with status ${response.status}`
 		);
 	}
 

@@ -8,14 +8,11 @@
 		sponsorBlockSegmentSubmissionsEnabledStore,
 		sponsorBlockStore,
 		sponsorBlockTimelineStore,
-		sponsorBlockUrlStore,
+		sponsorBlockUrlStore
 	} from '../../store';
 	import ComboBox from '../ComboBox.svelte';
-	import {
-		getSponsorBlockUsername,
-		setSponsorBlockUsername
-	} from '$lib/sponsorblock';
-	
+	import { getSponsorBlockUsername, setSponsorBlockUsername } from '#lib/sponsorblock';
+
 	let sponsorBlockInstance = $state(get(sponsorBlockUrlStore));
 	let sponsorBlockUsername = $state('');
 	let usernameLoading = $state(false);
@@ -55,14 +52,9 @@
 			sponsorBlockUsername = await getSponsorBlockUsername();
 		} catch (error) {
 			usernameError =
-				error instanceof Error
-					? error.message
-					: $_('layout.sponsors.failedToRetrieveUsername');
+				error instanceof Error ? error.message : $_('layout.sponsors.failedToRetrieveUsername');
 
-			console.error(
-				$_('layout.sponsors.failedToRetrieveUsername'),
-				error
-			);
+			console.error($_('layout.sponsors.failedToRetrieveUsername'), error);
 		} finally {
 			usernameLoading = false;
 		}
@@ -79,18 +71,12 @@
 		usernameError = undefined;
 
 		try {
-			sponsorBlockUsername =
-				await setSponsorBlockUsername(username);
+			sponsorBlockUsername = await setSponsorBlockUsername(username);
 		} catch (error) {
 			usernameError =
-				error instanceof Error
-					? error.message
-					: $_('layout.sponsors.failedToSetUsername');
+				error instanceof Error ? error.message : $_('layout.sponsors.failedToSetUsername');
 
-			console.error(
-				$_('layout.sponsors.failedToSetUsername'),
-				error
-			);
+			console.error($_('layout.sponsors.failedToSetUsername'), error);
 		} finally {
 			usernameSubmitting = false;
 		}
@@ -200,6 +186,7 @@
 			<div class="field label surface-container-highest max">
 				<input
 					bind:value={sponsorBlockUsername}
+					id="sponsorblock-username"
 					name="sponsorblock-username"
 					type="text"
 					placeholder={$_('layout.sponsors.sponsorBlockUsername')}
@@ -217,11 +204,7 @@
 			<button
 				class="circle"
 				type="submit"
-				disabled={
-					usernameLoading ||
-					usernameSubmitting ||
-					!sponsorBlockUsername.trim()
-				}
+				disabled={usernameLoading || usernameSubmitting || !sponsorBlockUsername.trim()}
 				aria-label={$_('layout.sponsors.setSponsorBlockUsername')}
 			>
 				{#if usernameLoading || usernameSubmitting}

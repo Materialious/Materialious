@@ -7,6 +7,5 @@ electron/
 node_modules/
 .svelte-kit/
 shared/dist/
-nodejsAndroid/shared/
 static/nodejsAndroid/
 static/localApi/ghContributors.json

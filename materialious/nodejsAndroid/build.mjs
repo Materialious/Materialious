@@ -1,20 +1,35 @@
 // Bundles the Android on-device Node.js project into a single file for
 // Capawesome Capacitor Node.js. The output in static/nodejsAndroid/ is copied
 // into the app by the web build, so neither these sources nor node_modules ship.
-// Needs the shared code synced first (`npm run build:shared` in materialious/).
+// @materialious/shared is compiled from its TypeScript sources into the bundle,
+// so Android runs exactly the same code as the web server and Electron.
 import { build } from 'esbuild';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire, isBuiltin } from 'node:module';
+import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = dirname(fileURLToPath(import.meta.url));
-const outdir = join(root, '..', 'static', 'nodejsAndroid');
+const sharedSrc = join(root, '..', 'shared', 'src');
 
-if (!existsSync(join(root, 'shared', 'index.js'))) {
-	console.error('Shared code missing; run `npm run build:shared` in materialious/ first.');
-	process.exit(1);
-}
+// The shared package's own npm imports must resolve from this project, so the
+// bundle uses the versions pinned for the Android runtime (e.g. jsdom 29).
+const sharedDependenciesFromHere = {
+	name: 'shared-dependencies-from-here',
+	setup(pluginBuild) {
+		pluginBuild.onResolve({ filter: /^[^./]/ }, (args) => {
+			if (args.pluginData?.fromHere || isBuiltin(args.path)) return undefined;
+			const fromShared = relative(sharedSrc, args.importer);
+			if (fromShared.startsWith('..') || fromShared.startsWith(sep)) return undefined;
+			return pluginBuild.resolve(args.path, {
+				kind: args.kind,
+				importer: args.importer,
+				resolveDir: root,
+				pluginData: { fromHere: true }
+			});
+		});
+	}
+};
 
 // jsdom loads files beside its own sources at runtime, which do not exist beside
 // the bundle. Inline the default stylesheet; stub the synchronous XHR worker
@@ -82,29 +97,41 @@ const rejectCreateRequire = {
 	}
 };
 
-rmSync(outdir, { recursive: true, force: true });
+/**
+ * Bundles entry points with the Android runtime's settings. The tests use this
+ * to check the handlers as they ship.
+ */
+export function bundle(options) {
+	return build({
+		bundle: true,
+		platform: 'node',
+		format: 'cjs',
+		// Capawesome's nodejs-mobile runtime is Node.js 24.
+		target: 'node24',
+		// Provided by the Capawesome runtime.
+		external: ['bridge'],
+		alias: { '@materialious/shared': sharedSrc },
+		plugins: [sharedDependenciesFromHere, jsdomRuntimeFiles, cssTreeCommonJs, rejectCreateRequire],
+		...options
+	});
+}
 
-await build({
-	entryPoints: [join(root, 'index.js')],
-	outfile: join(outdir, 'index.js'),
-	bundle: true,
-	platform: 'node',
-	format: 'cjs',
-	// Capawesome's nodejs-mobile runtime is Node.js 24.
-	target: 'node24',
-	// Provided by the Capawesome runtime.
-	external: ['bridge'],
-	minify: true,
-	legalComments: 'external',
-	plugins: [jsdomRuntimeFiles, cssTreeCommonJs, rejectCreateRequire],
-	logLevel: 'info'
-});
-
-writeFileSync(
-	join(outdir, 'package.json'),
-	JSON.stringify(
-		{ name: 'materialious-android-node', private: true, main: 'index.js' },
-		null,
-		'\t'
-	) + '\n'
-);
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+	const outdir = join(root, '..', 'static', 'nodejsAndroid');
+	rmSync(outdir, { recursive: true, force: true });
+	await bundle({
+		entryPoints: [join(root, 'index.js')],
+		outfile: join(outdir, 'index.js'),
+		minify: true,
+		legalComments: 'external',
+		logLevel: 'info'
+	});
+	writeFileSync(
+		join(outdir, 'package.json'),
+		JSON.stringify(
+			{ name: 'materialious-android-node', private: true, main: 'index.js' },
+			null,
+			'\t'
+		) + '\n'
+	);
+}

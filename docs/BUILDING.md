@@ -88,7 +88,7 @@ Built by [prod-android.yml](../.github/workflows/prod-android.yml) after a succe
 **Build process:**
 
 1. `npm ci` — install dependencies.
-2. `npm ci` in `materialious/nodejsAndroid/`, then `npm run build:android-node` — install and bundle the on-device Node.js code run by [Capawesome Capacitor Node.js](https://github.com/capawesome-team/capacitor-plugins/tree/main/packages/nodejs) on Android. It mints PoTokens (with `jsdom` and `bgutils-js`) and downloads videos on the device; the embedded runtime is Node.js 24. `build:android-node` copies the compiled shared code from `shared/dist` into `nodejsAndroid/shared/`, then esbuild bundles everything into `static/nodejsAndroid/index.js` (generated, git-ignored), so neither the sources nor `node_modules` ship in the app.
+2. `npm ci` in `materialious/nodejsAndroid/`, then `npm run build:android-node` — install and bundle the on-device Node.js code run by [Capawesome Capacitor Node.js](https://github.com/capawesome-team/capacitor-plugins/tree/main/packages/nodejs) on Android. It mints PoTokens (with `jsdom` and `bgutils-js`) and downloads videos on the device; the embedded runtime is Node.js 24. esbuild compiles `@materialious/shared` from its TypeScript sources and bundles everything into `static/nodejsAndroid/index.js` (generated, git-ignored), so neither the sources nor `node_modules` ship in the app.
 3. `npm run build` — build the web app, which copies `static/nodejsAndroid/` into it.
 4. `npx cap sync` — synchronize Capacitor with the Android platform.
 5. `npm prune --omit=dev` — remove development modules after Capacitor sync.

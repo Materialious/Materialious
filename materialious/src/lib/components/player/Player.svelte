@@ -57,6 +57,7 @@
 	import { isAndroidTv, isMobile } from '#lib/utils';
 	import { isUnrestrictedPlatform, isYTBackend } from '#lib/backend';
 	import { isOwnBackend } from '#lib/shared/index';
+	import type { DraftSegment } from '#lib/sponsorblock';
 	import SponsorBlockSubmissionMenu from './settings/SponsorBlockSubmissionMenu.svelte';
 	import Settings, { setActiveAudioTrack, setActiveVideoTrack } from './settings/Settings.svelte';
 	import CaptionSettings from './settings/CaptionSettings.svelte';
@@ -127,9 +128,10 @@
 	});
 
 	let segmentManualSkip: Segment | undefined = $state();
-	let draftSegments: { startTime: number; endTime: number }[] = $state([]);
+	let draftSegments: DraftSegment[] = $state([]);
 	let draftSegmentStartTime: number | undefined = $state(undefined);
 	let selectedDraftSegmentIndex: number | undefined = $state(undefined);
+	let submittingDraftSegments = $state(false);
 
 	$effect(() => {
 		if (!$sponsorBlockSegmentSubmissionsEnabledStore) {
@@ -1820,33 +1822,10 @@
 									<SponsorBlockSubmissionMenu
 										{playerElement}
 										videoID={data.video.videoId}
-										onSegmentStart={(startTime) => {
-											draftSegmentStartTime = startTime;
-										}}
-										onSegmentStop={(segment) => {
-											draftSegments = [...draftSegments, segment];
-											draftSegmentStartTime = undefined;
-										}}
-										onSegmentsClear={() => {
-											draftSegments = [];
-											draftSegmentStartTime = undefined;
-											selectedDraftSegmentIndex = undefined;
-										}}
-										onSegmentDelete={(index) => {
-											draftSegments = draftSegments.filter((_, segmentIndex) => segmentIndex !== index);
-											selectedDraftSegmentIndex = undefined;
-										}}
-										onSegmentUpdate={(index, segment) => {
-											draftSegments = draftSegments.map((draftSegment, draftSegmentIndex) =>
-												draftSegmentIndex === index ? segment : draftSegment
-											);
-										}}
-										onSegmentSelect={(index: number | undefined) => {
-											selectedDraftSegmentIndex = index;
-										}}
-										onSegmentDeselect={() => {
-											selectedDraftSegmentIndex = undefined;
-										}}
+										bind:segments={draftSegments}
+										bind:segmentStart={draftSegmentStartTime}
+										bind:selectedSegmentIndex={selectedDraftSegmentIndex}
+										bind:isSubmitting={submittingDraftSegments}
 									/>
 								{/if}
 								<Settings

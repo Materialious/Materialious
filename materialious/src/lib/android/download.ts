@@ -13,7 +13,7 @@ import { timeout } from '#lib/utils';
 
 /**
  * Downloads run in the app's on-device Node.js runtime
- * (static/nodejsAndroid/downloadServer.js), never through a Materialious
+ * (nodejsAndroid/handlers/download.js), never through a Materialious
  * backend. The finished file is copied into Downloads natively, so the video
  * never passes through this WebView.
  */

@@ -1,14 +1,14 @@
 // Mints WebPO tokens for the Android app in this Node.js runtime instead of the
 // WebView. Tokens minted inside the app's WebView are rejected by YouTube
 // (stream protection status 2, then 3 about a minute into playback), while a
-// clean JSDOM environment is accepted. Uses the same compiled runtime as the
-// web server and Electron (copied into ./shared by scripts/syncAndroidShared.mjs).
+// clean JSDOM environment is accepted. Uses the same runtime as the web server
+// and Electron (@materialious/shared, bundled in by build.mjs).
 //
 // jsdom is pinned to 29.x: jsdom 30 needs Node >=24.15, but
 // @capawesome/capacitor-nodejs 0.3.x embeds Node 24.5.
 
 const { fetch, Headers } = require('undici');
-const { readJsonBody } = require('./httpUtils');
+const { readJsonBody } = require('../httpUtils');
 
 const REQUEST_TIMEOUT_MS = 15000;
 const YOUTUBE_URL = 'https://www.youtube.com/';
@@ -47,7 +47,7 @@ let runtimePromise;
 function loadRuntime() {
 	// Loaded on first use so the proxy starts without paying for jsdom.
 	runtimePromise ??= Promise.all([
-		import('./shared/browserRuntime.js'),
+		import('@materialious/shared/browserRuntime'),
 		import('bgutils-js/utils')
 	]).then(([runtime, utils]) => {
 		const { JSDOM } = require('jsdom');

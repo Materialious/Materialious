@@ -215,8 +215,8 @@ const adapter = useSsr
   }
   ```
 - Includes `@capawesome/capacitor-nodejs` for running a Node.js runtime directly on the device (useful for YouTube API operations that require a PO token).
-- The Android-specific modules live in [`static/nodejsAndroid/`](../materialious/static/nodejsAndroid/).
-- PoTokens on Android are minted in that Node.js runtime (`POST /po-token` in [`poTokenServer.js`](../materialious/static/nodejsAndroid/poTokenServer.js)), not in the WebView: YouTube rejects tokens minted inside the app's WebView. It runs the same BotGuard code as the web server and Electron, copied from `shared/dist` by `npm run build:shared`, with jsdom 26 because the embedded runtime is Node.js 18.
+- The Android-specific Node.js sources live in [`nodejsAndroid/`](../materialious/nodejsAndroid/). Once `npm ci` has been run in `nodejsAndroid/`, `npm run build` bundles them with esbuild into `static/nodejsAndroid/index.js` and copies it into the app; `npm run build:android-node` rebuilds just the bundle.
+- PoTokens on Android are minted in that Node.js runtime (`POST /po-token` in [`handlers/poToken.js`](../materialious/nodejsAndroid/handlers/poToken.js)), not in the WebView: YouTube rejects tokens minted inside the app's WebView. It runs the same BotGuard code as the web server and Electron (`@materialious/shared`, compiled into the bundle from `shared/src`), with jsdom 29 on the embedded Node.js 24 runtime.
 - Supports custom Capacitor plugins for Android TV, color theme, music controls, screen orientation, and more (see [`src/lib/android/`](../materialious/src/lib/android/)).
 
 #### Runtime Platform Detection

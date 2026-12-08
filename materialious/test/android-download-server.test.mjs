@@ -1,16 +1,32 @@
-// Tests the Android on-device download endpoints (static/nodejsAndroid/downloadServer.js).
+// Tests the Android on-device download endpoints (nodejsAndroid/handlers/download.js)
+// as bundled for the device.
 // The SABR download itself is replaced by a fake; the shared merge has its own tests.
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import http from 'node:http';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, test } from 'node:test';
 
-const require = createRequire(new URL('../static/nodejsAndroid/', import.meta.url));
-const { createDownloadHandler, parseDownloadRequest } = require('./downloadServer.js');
+const androidDir = fileURLToPath(new URL('../nodejsAndroid/', import.meta.url));
+const ready = existsSync(join(androidDir, 'node_modules', 'esbuild'));
+const skip = ready ? false : 'run `npm ci` in nodejsAndroid first';
+
+/** Bundles a handler exactly as it ships (shared code and jsdom included), then loads it. */
+async function loadBundledHandler(name) {
+	const { bundle } = await import(pathToFileURL(join(androidDir, 'build.mjs')).href);
+	const outdir = await mkdtemp(join(tmpdir(), 'android-bundle-test-'));
+	await bundle({ entryPoints: [join(androidDir, 'handlers', `${name}.js`)], outdir });
+	process.once('exit', () => rmSync(outdir, { recursive: true, force: true }));
+	return createRequire(import.meta.url)(join(outdir, `${name}.js`));
+}
+
+const { createDownloadHandler, parseDownloadRequest } = ready
+	? await loadBundledHandler('download')
+	: {};
 
 let dataDir;
 beforeEach(async () => {
@@ -94,7 +110,7 @@ async function waitForJob(call, id) {
 	throw new Error('job never finished');
 }
 
-test('parseDownloadRequest accepts the web schema and rejects bad input', () => {
+test('parseDownloadRequest accepts the web schema and rejects bad input', { skip }, () => {
 	assert.deepEqual(
 		parseDownloadRequest({ videoId: 'dQw4w9WgXcQ', selection: { type: 'audio', itag: 140 } }),
 		{ videoId: 'dQw4w9WgXcQ', selection: { type: 'audio', itag: 140 } }
@@ -110,7 +126,7 @@ test('parseDownloadRequest accepts the web schema and rejects bad input', () => 
 	assert.equal(parseDownloadRequest({ videoId: 'dQw4w9WgXcQ', selection: { codec: 5 } }), null);
 });
 
-test('invalid bodies are rejected with 400', async () => {
+test('invalid bodies are rejected with 400', { skip }, async () => {
 	const { loadDownloadFn } = fakeDownload();
 	await withServer({ loadDownloadFn }, async (call) => {
 		assert.equal((await call('/download', { method: 'POST', body: 'not json' })).status, 400);
@@ -122,7 +138,7 @@ test('invalid bodies are rejected with 400', async () => {
 	});
 });
 
-test('formats lists the title and non-text formats', async () => {
+test('formats lists the title and non-text formats', { skip }, async () => {
 	const { loadDownloadFn, state } = fakeDownload();
 	await withServer({ loadDownloadFn }, async (call) => {
 		const res = await call('/download/formats', {
@@ -138,7 +154,7 @@ test('formats lists the title and non-text formats', async () => {
 	});
 });
 
-test('a download job writes the file into the data dir and reports it', async () => {
+test('a download job writes the file into the data dir and reports it', { skip }, async () => {
 	const { loadDownloadFn, state } = fakeDownload();
 	await withServer({ loadDownloadFn }, async (call) => {
 		const start = await call('/download', {
@@ -163,7 +179,7 @@ test('a download job writes the file into the data dir and reports it', async ()
 	});
 });
 
-test('a failed job reports the error and leaves no file', async () => {
+test('a failed job reports the error and leaves no file', { skip }, async () => {
 	const { loadDownloadFn } = fakeDownload({ fail: true });
 	await withServer({ loadDownloadFn }, async (call) => {
 		const { downloadId } = await (
@@ -178,7 +194,7 @@ test('a failed job reports the error and leaves no file', async () => {
 	});
 });
 
-test('DELETE removes the file and forgets the job; unknown ids are 404', async () => {
+test('DELETE removes the file and forgets the job; unknown ids are 404', { skip }, async () => {
 	const { loadDownloadFn } = fakeDownload();
 	await withServer({ loadDownloadFn }, async (call) => {
 		const { downloadId } = await (
@@ -194,7 +210,7 @@ test('DELETE removes the file and forgets the job; unknown ids are 404', async (
 	});
 });
 
-test('files left over from a previous run are removed on startup', async () => {
+test('files left over from a previous run are removed on startup', { skip }, async () => {
 	await mkdir(join(dataDir, 'downloads'));
 	await writeFile(join(dataDir, 'downloads', 'stale.mp4'), 'old');
 	await mkdir(join(dataDir, 'tmp', 'materialious-abc123'), { recursive: true });

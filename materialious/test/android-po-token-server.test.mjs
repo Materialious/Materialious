@@ -1,10 +1,14 @@
-// Tests the Android on-device PoToken endpoint (static/nodejsAndroid) with its
-// real runtime: the shared BotGuard code copied by scripts/syncAndroidShared.mjs
-// and jsdom 29. BotGuard and YouTube are replaced by the shared test fake.
+// Tests the Android on-device PoToken endpoint (nodejsAndroid/handlers/poToken.js)
+// as bundled for the device: the shared BotGuard code and jsdom 29. BotGuard and
+// YouTube are replaced by the shared test fake.
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
+import { mkdtemp } from 'node:fs/promises';
 import http from 'node:http';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, test } from 'node:test';
 
 import {
@@ -14,16 +18,20 @@ import {
 	resetFake
 } from '../shared/test/fake-botguard.mjs';
 
-const androidDir = new URL('../static/nodejsAndroid/', import.meta.url);
-const ready =
-	existsSync(new URL('node_modules/jsdom', androidDir)) &&
-	existsSync(new URL('shared/browserRuntime.js', androidDir));
-const skip = ready
-	? false
-	: 'run `npm run build:shared` and `npm ci` in static/nodejsAndroid first';
+const androidDir = fileURLToPath(new URL('../nodejsAndroid/', import.meta.url));
+const ready = existsSync(join(androidDir, 'node_modules', 'esbuild'));
+const skip = ready ? false : 'run `npm ci` in nodejsAndroid first';
 
-const require = createRequire(androidDir);
-const { createPoTokenHandler, parseMintRequest } = ready ? require('./poTokenServer.js') : {};
+/** Bundles a handler exactly as it ships (shared code and jsdom included), then loads it. */
+async function loadBundledHandler(name) {
+	const { bundle } = await import(pathToFileURL(join(androidDir, 'build.mjs')).href);
+	const outdir = await mkdtemp(join(tmpdir(), 'android-bundle-test-'));
+	await bundle({ entryPoints: [join(androidDir, 'handlers', `${name}.js`)], outdir });
+	process.once('exit', () => rmSync(outdir, { recursive: true, force: true }));
+	return createRequire(import.meta.url)(join(outdir, `${name}.js`));
+}
+
+const { createPoTokenHandler, parseMintRequest } = ready ? await loadBundledHandler('poToken') : {};
 
 let pathCounter = 0;
 const uniquePath = () => `/js/th/android-${++pathCounter}.js`;

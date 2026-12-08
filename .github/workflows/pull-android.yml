@@ -29,8 +29,8 @@ jobs:
       - name: Install modules
         run: cd ../ && npm ci
 
-      - name: Build android nodejs packages
-        run: cd ../static/nodejsAndroid && npm ci
+      - name: Install android nodejs packages
+        run: cd ../nodejsAndroid && npm ci
 
       - name: Build package
         run: cd ../ && npm run build

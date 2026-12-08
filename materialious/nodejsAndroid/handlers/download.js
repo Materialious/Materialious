@@ -1,5 +1,5 @@
 // Downloads videos on the device with the same shared code as the web server
-// and Electron (copied into ./shared by scripts/syncAndroidShared.mjs), so
+// and Electron (@materialious/shared, bundled in by build.mjs), so
 // Android downloads never go through a Materialious backend.
 //
 // A download is a background job: the WebView starts it, polls its progress,
@@ -11,7 +11,7 @@ const fsp = require('fs/promises');
 const path = require('path');
 const { Readable } = require('stream');
 const { pipeline } = require('stream/promises');
-const { readJsonBody } = require('./httpUtils');
+const { readJsonBody } = require('../httpUtils');
 
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 const DOWNLOAD_TYPES = ['video', 'audio', 'video+audio', 'merged'];
@@ -43,7 +43,7 @@ function parseDownloadRequest(body) {
 }
 
 function loadDownload() {
-	return import('./shared/download/index.js');
+	return import('@materialious/shared/download');
 }
 
 /**

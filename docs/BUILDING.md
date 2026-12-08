@@ -88,8 +88,8 @@ Built by [prod-android.yml](../.github/workflows/prod-android.yml) after a succe
 **Build process:**
 
 1. `npm ci` — install dependencies.
-2. `npm ci` in `materialious/static/nodejsAndroid/` — install Node.js runtime modules used by [Capawesome Capacitor Node.js](https://github.com/capawesome-team/capacitor-plugins/tree/main/packages/nodejs) on Android. These include `jsdom` 26 and `bgutils-js`, which mint PoTokens on the device (the embedded runtime is Node.js 18).
-3. `npm run build` — build the web app. Its `build:shared` step also copies the compiled PoToken runtime from `shared/dist` into `static/nodejsAndroid/potoken/` (generated, git-ignored).
+2. `npm ci` in `materialious/nodejsAndroid/` — install the on-device Node.js code's dependencies for [Capawesome Capacitor Node.js](https://github.com/capawesome-team/capacitor-plugins/tree/main/packages/nodejs) on Android. It mints PoTokens (with `jsdom` and `bgutils-js`) and downloads videos on the device; the embedded runtime is Node.js 24.
+3. `npm run build` — build the web app. Because those dependencies are installed, it first bundles the on-device code with esbuild into `static/nodejsAndroid/index.js` (generated, git-ignored), compiling `@materialious/shared` from its TypeScript sources, so neither the sources nor `node_modules` ship in the app. Without them (web, desktop and Docker builds) that step is skipped.
 4. `npx cap sync` — synchronize Capacitor with the Android platform.
 5. `npm prune --omit=dev` — remove development modules after Capacitor sync.
 6. `setup-java@v5` — configure JDK 21 (Zulu) with Gradle caching.

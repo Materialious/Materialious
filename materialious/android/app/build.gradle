@@ -13,8 +13,8 @@ android {
         if (System.getenv('ANDROID_TV_BUILD') == 'true') applicationIdSuffix ".tv"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 314
-        versionName "1.19.9"
+        versionCode 315
+        versionName "1.19.10"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

@@ -169,7 +169,8 @@
         "pauseTimerShakeToReset": "シェイクでリセット",
         "pauseTimerVibrateBeforeEnd": "タイマー終了10秒前に振動する",
         "watchOnYouTube": "YouTubeで見る",
-        "youtubeEmbedUnavailable": "埋め込まれた YouTube プレーヤーでこの動画を再生できませんでした。"
+        "youtubeEmbedUnavailable": "埋め込まれた YouTube プレーヤーでこの動画を再生できませんでした。",
+        "downloadStoragePermissionDenied": "ダウンロードしたものを保存するには、ストレージの権限が必要です"
     },
     "layout": {
         "interface": "外観",

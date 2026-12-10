@@ -218,6 +218,7 @@
 	let playerInitalInteract = $state(true);
 	let isAndroidPictureInPicture = $state(false);
 	let pictureInPictureListener: { remove: () => Promise<void> } | undefined;
+	let networkListener: { remove: () => Promise<void> } | undefined;
 
 	const playerVolumeSlider = new Slider({
 		onValueChange: (volumeToSet) => {
@@ -1305,16 +1306,25 @@
 			pictureInPictureListener = await AndroidPictureInPicture.addListener(
 				'pictureInPictureModeChanged',
 				({ isInPictureInPictureMode }) => {
+					if (isDestroyed) return;
 					isAndroidPictureInPicture = isInPictureInPictureMode;
 					if (!page.url.pathname.includes('/watch'))
 						goto(resolve('/(app)/watch/[slug]', { slug: data.video.videoId }));
 				}
 			);
+			// onMount is async; if the player was destroyed meanwhile, onDestroy has
+			// already run, so remove the listener here instead.
+			if (isDestroyed) {
+				void pictureInPictureListener.remove();
+				pictureInPictureListener = undefined;
+				return;
+			}
 			await androidHandleRotate();
 
 			androidInitialNetworkStatus = await Network.getStatus();
 
-			Network.addListener('networkStatusChange', (networkStatus) => {
+			networkListener = await Network.addListener('networkStatusChange', (networkStatus) => {
+				if (isDestroyed) return;
 				if (
 					androidInitialNetworkStatus?.connectionType !== networkStatus.connectionType &&
 					$playerAndroidPauseOnNetworkChange
@@ -1323,6 +1333,11 @@
 					addToast({ data: { text: $_('player.pauseOnNetworkChange'), icon: 'wifi_off' } });
 				}
 			});
+			if (isDestroyed) {
+				void networkListener.remove();
+				networkListener = undefined;
+				return;
+			}
 
 			await MediaSession.setMetadata({
 				title: data.video.title,
@@ -1610,6 +1625,14 @@
 		// Remove synchronously so later cleanup failures can't leave them attached.
 		document.removeEventListener('fullscreenchange', onAndroidFullscreenChange);
 		document.removeEventListener('visibilitychange', onVisibilityChange);
+		pictureInPictureListener
+			?.remove()
+			.catch((error) => console.warn('[Player] PiP listener cleanup failed', error));
+		pictureInPictureListener = undefined;
+		networkListener
+			?.remove()
+			.catch((error) => console.warn('[Player] Network listener cleanup failed', error));
+		networkListener = undefined;
 		if (embed) onYouTubeEmbedChange?.(false);
 		if (Capacitor.getPlatform() === 'android' && !isAndroidTv()) {
 			playerIsInWindowFullscreen.set(false);
@@ -1659,7 +1682,6 @@
 			await releaseKeepAwake();
 
 			if (Capacitor.getPlatform() === 'android') {
-				await pictureInPictureListener?.remove();
 				await AndroidPictureInPicture.setPlaybackActive({ active: false });
 				await setStatusBarColor();
 				await MediaSession.setPlaybackState({ playbackState: 'none' });

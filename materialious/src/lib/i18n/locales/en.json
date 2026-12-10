@@ -230,6 +230,7 @@
 		"playbackErrorUnknown": "The video could not be played because of an unexpected error.",
 		"retry": "Retry",
 		"watchOnYouTube": "Watch on YouTube",
+		"watchAsEmbed": "Watch as embedded video",
 		"youtubeEmbedUnavailable": "The embedded YouTube player could not play this video.",
 		"retrying": "Retrying…",
 		"controls": {

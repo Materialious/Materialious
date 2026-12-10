@@ -35,6 +35,7 @@
 		playerYouTubeEmbedFallback,
 		sponsorBlockCategoriesStore,
 		sponsorBlockDisplayToastStore,
+		sponsorBlockSegmentSubmissionsEnabledStore,
 		sponsorBlockStore,
 		sponsorBlockUrlStore,
 		keybindStore
@@ -56,6 +57,8 @@
 	import { isAndroidTv, isMobile } from '#lib/utils';
 	import { isUnrestrictedPlatform, isYTBackend } from '#lib/backend';
 	import { isOwnBackend } from '#lib/shared/index';
+	import type { DraftSegment } from '#lib/sponsorblock';
+	import SponsorBlockSubmissionMenu from './settings/SponsorBlockSubmissionMenu.svelte';
 	import Settings, { setActiveAudioTrack, setActiveVideoTrack } from './settings/Settings.svelte';
 	import CaptionSettings from './settings/CaptionSettings.svelte';
 	import Airplay from './settings/Airplay.svelte';
@@ -125,6 +128,19 @@
 	});
 
 	let segmentManualSkip: Segment | undefined = $state();
+	let draftSegments: DraftSegment[] = $state([]);
+	let draftSegmentStartTime: number | undefined = $state(undefined);
+	let selectedDraftSegmentIndex: number | undefined = $state(undefined);
+	let submittingDraftSegments = $state(false);
+
+	$effect(() => {
+		if (!$sponsorBlockSegmentSubmissionsEnabledStore) {
+			draftSegments = [];
+			draftSegmentStartTime = undefined;
+			selectedDraftSegmentIndex = undefined;
+		}
+	});
+
 	let watchProgressInterval: ReturnType<typeof setInterval>;
 	let keepAwakeSupported = $state(false);
 
@@ -1828,6 +1844,9 @@
 					{currentTime}
 					{showPlayerUI}
 					{segments}
+					{draftSegments}
+					{draftSegmentStartTime}
+					{selectedDraftSegmentIndex}
 					{playerIsPip}
 					video={data.video}
 					content={data.content}
@@ -1877,6 +1896,16 @@
 								<CaptionSettings video={data.video} />
 							{/if}
 							{#if playerElement}
+								{#if $sponsorBlockSegmentSubmissionsEnabledStore}
+									<SponsorBlockSubmissionMenu
+										{playerElement}
+										videoID={data.video.videoId}
+										bind:segments={draftSegments}
+										bind:segmentStart={draftSegmentStartTime}
+										bind:selectedSegmentIndex={selectedDraftSegmentIndex}
+										bind:isSubmitting={submittingDraftSegments}
+									/>
+								{/if}
 								<Settings
 									{player}
 									{playerElement}

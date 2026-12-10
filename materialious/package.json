@@ -1,6 +1,6 @@
 {
 	"name": "materialious",
-	"version": "1.19.11",
+	"version": "1.19.12",
 	"private": true,
 	"scripts": {
 		"dev": "npm run build:shared && vite dev",

@@ -137,6 +137,11 @@
 		}
 	}
 
+	async function onVisibilityChange() {
+		if (isDestroyed || document.visibilityState !== 'visible') return;
+		if (playerElement && !playerElement.paused) await requestKeepAwake();
+	}
+
 	async function releaseKeepAwake() {
 		if (!keepAwakeSupported) return;
 		try {
@@ -213,6 +218,9 @@
 	let playerInitalInteract = $state(true);
 	let isAndroidPictureInPicture = $state(false);
 	let pictureInPictureListener: { remove: () => Promise<void> } | undefined;
+	let networkListener: { remove: () => Promise<void> } | undefined;
+	// Set while auto fullscreen is waiting for the video's dimensions.
+	let pendingAutoFullscreen: (() => void) | undefined;
 
 	const playerVolumeSlider = new Slider({
 		onValueChange: (volumeToSet) => {
@@ -1058,19 +1066,16 @@
 		}, 5000);
 	}
 
-	function videoOrientation(): 'landscape' | 'portrait' | undefined {
-		const size = data.video.adaptiveFormats.find(
-			(format) => format.type.startsWith('video/') && format.size
-		)?.size;
-		if (!size) return;
-		const [width, height] = size.split('x').map(Number);
-		if (!width || !height) return;
-		return width > height ? 'landscape' : 'portrait';
+	// Uses the video's intrinsic size, independent of backend and player layout.
+	// Assumes landscape until metadata has loaded.
+	function videoOrientation(): 'landscape' | 'portrait' {
+		const video = playerElement as HTMLVideoElement | undefined;
+		if (!video?.videoWidth || !video?.videoHeight) return 'landscape';
+		return video.videoWidth >= video.videoHeight ? 'landscape' : 'portrait';
 	}
 
 	async function lockToVideoOrientation() {
 		const orientation = videoOrientation();
-		if (!orientation) return;
 		const current = await ScreenOrientation.orientation();
 		if (isDestroyed || (!document.fullscreenElement && !get(playerIsInWindowFullscreen))) return;
 		await ScreenOrientation.lock({
@@ -1089,7 +1094,37 @@
 			!$playerAndroidAutoFullscreen
 		)
 			return;
-		playerIsInWindowFullscreen.set(true);
+
+		const video = playerElement as HTMLVideoElement | undefined;
+		const enterFullscreen = () => {
+			// Metadata can arrive after the user moved to the mini player or
+			// went fullscreen manually; don't override either.
+			if (isDestroyed || playerIsPip || document.fullscreenElement) return;
+			playerIsInWindowFullscreen.set(true);
+		};
+
+		// Locking to the video's aspect ratio needs its dimensions, so wait for metadata.
+		if (!video || !$playerAndroidLockOrientation || (video.videoWidth && video.videoHeight)) {
+			enterFullscreen();
+			return;
+		}
+
+		const onReady = () => {
+			video.removeEventListener('loadedmetadata', onReady);
+			pendingAutoFullscreen = undefined;
+			enterFullscreen();
+		};
+		video.addEventListener('loadedmetadata', onReady);
+		// The YouTube embed fallback never loads metadata into the video element.
+		pendingAutoFullscreen = onReady;
+		return () => {
+			video.removeEventListener('loadedmetadata', onReady);
+			pendingAutoFullscreen = undefined;
+		};
+	});
+
+	$effect(() => {
+		if (embed) pendingAutoFullscreen?.();
 	});
 
 	$effect(() => {
@@ -1191,15 +1226,14 @@
 	}
 
 	async function androidHandleRotate() {
-		if (
-			Capacitor.getPlatform() !== 'android' ||
-			data.video.adaptiveFormats.length === 0 ||
-			isAndroidTv()
-		)
-			return;
+		// Don't gate on adaptiveFormats: they can be empty when this runs (and for
+		// manifest-only playback), which silently disabled rotation entirely.
+		if (Capacitor.getPlatform() !== 'android' || isAndroidTv()) return;
 
 		androidOriginalOrigination = await ScreenOrientation.orientation();
 
+		// onMount is async; don't attach if the player was destroyed meanwhile.
+		if (isDestroyed) return;
 		document.addEventListener('fullscreenchange', onAndroidFullscreenChange);
 	}
 
@@ -1281,26 +1315,32 @@
 		const { isSupported } = await KeepAwake.isSupported();
 		keepAwakeSupported = isSupported;
 
-		document.addEventListener('visibilitychange', async () => {
-			if (document.visibilityState === 'visible' && !playerElement?.paused) {
-				await requestKeepAwake();
-			}
-		});
+		// onMount is async; don't attach if the player was destroyed meanwhile.
+		if (!isDestroyed) document.addEventListener('visibilitychange', onVisibilityChange);
 
 		if (Capacitor.getPlatform() === 'android' && !isAndroidTv()) {
 			pictureInPictureListener = await AndroidPictureInPicture.addListener(
 				'pictureInPictureModeChanged',
 				({ isInPictureInPictureMode }) => {
+					if (isDestroyed) return;
 					isAndroidPictureInPicture = isInPictureInPictureMode;
 					if (!page.url.pathname.includes('/watch'))
 						goto(resolve('/(app)/watch/[slug]', { slug: data.video.videoId }));
 				}
 			);
+			// onMount is async; if the player was destroyed meanwhile, onDestroy has
+			// already run, so remove the listener here instead.
+			if (isDestroyed) {
+				void pictureInPictureListener.remove();
+				pictureInPictureListener = undefined;
+				return;
+			}
 			await androidHandleRotate();
 
 			androidInitialNetworkStatus = await Network.getStatus();
 
-			Network.addListener('networkStatusChange', (networkStatus) => {
+			networkListener = await Network.addListener('networkStatusChange', (networkStatus) => {
+				if (isDestroyed) return;
 				if (
 					androidInitialNetworkStatus?.connectionType !== networkStatus.connectionType &&
 					$playerAndroidPauseOnNetworkChange
@@ -1309,6 +1349,11 @@
 					addToast({ data: { text: $_('player.pauseOnNetworkChange'), icon: 'wifi_off' } });
 				}
 			});
+			if (isDestroyed) {
+				void networkListener.remove();
+				networkListener = undefined;
+				return;
+			}
 
 			await MediaSession.setMetadata({
 				title: data.video.title,
@@ -1593,6 +1638,17 @@
 	onDestroy(async () => {
 		// Invalidate pending recovery before any asynchronous platform cleanup.
 		isDestroyed = true;
+		// Remove synchronously so later cleanup failures can't leave them attached.
+		document.removeEventListener('fullscreenchange', onAndroidFullscreenChange);
+		document.removeEventListener('visibilitychange', onVisibilityChange);
+		pictureInPictureListener
+			?.remove()
+			.catch((error) => console.warn('[Player] PiP listener cleanup failed', error));
+		pictureInPictureListener = undefined;
+		networkListener
+			?.remove()
+			.catch((error) => console.warn('[Player] Network listener cleanup failed', error));
+		networkListener = undefined;
 		if (embed) onYouTubeEmbedChange?.(false);
 		if (Capacitor.getPlatform() === 'android' && !isAndroidTv()) {
 			playerIsInWindowFullscreen.set(false);
@@ -1642,12 +1698,9 @@
 			await releaseKeepAwake();
 
 			if (Capacitor.getPlatform() === 'android') {
-				await pictureInPictureListener?.remove();
 				await AndroidPictureInPicture.setPlaybackActive({ active: false });
 				await setStatusBarColor();
 				await MediaSession.setPlaybackState({ playbackState: 'none' });
-
-				document.removeEventListener('fullscreenchange', onAndroidFullscreenChange);
 
 				if (androidOriginalOrigination) await ScreenOrientation.unlock();
 			}

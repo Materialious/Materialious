@@ -1207,6 +1207,8 @@
 
 		androidOriginalOrigination = await ScreenOrientation.orientation();
 
+		// onMount is async; don't attach if the player was destroyed meanwhile.
+		if (isDestroyed) return;
 		document.addEventListener('fullscreenchange', onAndroidFullscreenChange);
 	}
 
@@ -1600,6 +1602,8 @@
 	onDestroy(async () => {
 		// Invalidate pending recovery before any asynchronous platform cleanup.
 		isDestroyed = true;
+		// Remove synchronously so later cleanup failures can't leave it attached.
+		document.removeEventListener('fullscreenchange', onAndroidFullscreenChange);
 		if (embed) onYouTubeEmbedChange?.(false);
 		if (Capacitor.getPlatform() === 'android' && !isAndroidTv()) {
 			playerIsInWindowFullscreen.set(false);
@@ -1653,8 +1657,6 @@
 				await AndroidPictureInPicture.setPlaybackActive({ active: false });
 				await setStatusBarColor();
 				await MediaSession.setPlaybackState({ playbackState: 'none' });
-
-				document.removeEventListener('fullscreenchange', onAndroidFullscreenChange);
 
 				if (androidOriginalOrigination) await ScreenOrientation.unlock();
 			}

@@ -1058,33 +1058,16 @@
 		}, 5000);
 	}
 
-	function videoDimensions(): { width: number; height: number } | undefined {
-		// Intrinsic size of the decoded video, independent of backend and player layout.
-		// Zero until metadata has loaded.
-		const element = playerElement as HTMLVideoElement | undefined;
-		if (!element?.videoWidth || !element?.videoHeight) return;
-		return { width: element.videoWidth, height: element.videoHeight };
-	}
-
-	function videoOrientation(): 'landscape' | 'portrait' | undefined {
-		const dimensions = videoDimensions();
-		if (!dimensions) return;
-		return dimensions.width > dimensions.height ? 'landscape' : 'portrait';
+	// Uses the video's intrinsic size, independent of backend and player layout.
+	// Assumes landscape until metadata has loaded.
+	function videoOrientation(): 'landscape' | 'portrait' {
+		const video = playerElement as HTMLVideoElement | undefined;
+		if (!video?.videoWidth || !video?.videoHeight) return 'landscape';
+		return video.videoWidth >= video.videoHeight ? 'landscape' : 'portrait';
 	}
 
 	async function lockToVideoOrientation() {
 		const orientation = videoOrientation();
-		if (!orientation) {
-			// Dimensions aren't known until metadata loads; retry once they are.
-			playerElement?.addEventListener(
-				'loadedmetadata',
-				() => {
-					if (!isDestroyed && get(playerAndroidLockOrientation)) void lockToVideoOrientation();
-				},
-				{ once: true }
-			);
-			return;
-		}
 		const current = await ScreenOrientation.orientation();
 		if (isDestroyed || (!document.fullscreenElement && !get(playerIsInWindowFullscreen))) return;
 		await ScreenOrientation.lock({

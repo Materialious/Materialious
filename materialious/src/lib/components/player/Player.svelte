@@ -1086,7 +1086,20 @@
 			!$playerAndroidAutoFullscreen
 		)
 			return;
-		playerIsInWindowFullscreen.set(true);
+
+		const video = playerElement as HTMLVideoElement | undefined;
+		const enterFullscreen = () => {
+			if (!isDestroyed) playerIsInWindowFullscreen.set(true);
+		};
+
+		// Locking to the video's aspect ratio needs its dimensions, so wait for metadata.
+		if (!video || !$playerAndroidLockOrientation || (video.videoWidth && video.videoHeight)) {
+			enterFullscreen();
+			return;
+		}
+
+		video.addEventListener('loadedmetadata', enterFullscreen, { once: true });
+		return () => video.removeEventListener('loadedmetadata', enterFullscreen);
 	});
 
 	$effect(() => {

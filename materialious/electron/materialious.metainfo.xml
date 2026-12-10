@@ -64,7 +64,10 @@
     <content_attribute id="social-contacts">intense</content_attribute>
   </content_rating>
   <releases>
-    <release version="1.19.11" date="2026-12-10">
+    <release version="1.19.12" date="2026-12-11">
+      <url>https://github.com/Materialious/Materialious/releases/tag/1.19.12</url>
+    </release>
+<release version="1.19.11" date="2026-12-10">
       <url>https://github.com/Materialious/Materialious/releases/tag/1.19.11</url>
     </release>
 <release version="1.19.10" date="2026-12-08">

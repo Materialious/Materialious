@@ -1058,19 +1058,33 @@
 		}, 5000);
 	}
 
+	function videoDimensions(): { width: number; height: number } | undefined {
+		// Intrinsic size of the decoded video, independent of backend and player layout.
+		// Zero until metadata has loaded.
+		const element = playerElement as HTMLVideoElement | undefined;
+		if (!element?.videoWidth || !element?.videoHeight) return;
+		return { width: element.videoWidth, height: element.videoHeight };
+	}
+
 	function videoOrientation(): 'landscape' | 'portrait' | undefined {
-		const size = data.video.adaptiveFormats.find(
-			(format) => format.type.startsWith('video/') && format.size
-		)?.size;
-		if (!size) return;
-		const [width, height] = size.split('x').map(Number);
-		if (!width || !height) return;
-		return width > height ? 'landscape' : 'portrait';
+		const dimensions = videoDimensions();
+		if (!dimensions) return;
+		return dimensions.width > dimensions.height ? 'landscape' : 'portrait';
 	}
 
 	async function lockToVideoOrientation() {
 		const orientation = videoOrientation();
-		if (!orientation) return;
+		if (!orientation) {
+			// Dimensions aren't known until metadata loads; retry once they are.
+			playerElement?.addEventListener(
+				'loadedmetadata',
+				() => {
+					if (!isDestroyed && get(playerAndroidLockOrientation)) void lockToVideoOrientation();
+				},
+				{ once: true }
+			);
+			return;
+		}
 		const current = await ScreenOrientation.orientation();
 		if (isDestroyed || (!document.fullscreenElement && !get(playerIsInWindowFullscreen))) return;
 		await ScreenOrientation.lock({
@@ -1191,12 +1205,9 @@
 	}
 
 	async function androidHandleRotate() {
-		if (
-			Capacitor.getPlatform() !== 'android' ||
-			data.video.adaptiveFormats.length === 0 ||
-			isAndroidTv()
-		)
-			return;
+		// Don't gate on adaptiveFormats: they can be empty when this runs (and for
+		// manifest-only playback), which silently disabled rotation entirely.
+		if (Capacitor.getPlatform() !== 'android' || isAndroidTv()) return;
 
 		androidOriginalOrigination = await ScreenOrientation.orientation();
 

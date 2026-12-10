@@ -137,6 +137,11 @@
 		}
 	}
 
+	async function onVisibilityChange() {
+		if (isDestroyed || document.visibilityState !== 'visible') return;
+		if (playerElement && !playerElement.paused) await requestKeepAwake();
+	}
+
 	async function releaseKeepAwake() {
 		if (!keepAwakeSupported) return;
 		try {
@@ -1293,11 +1298,8 @@
 		const { isSupported } = await KeepAwake.isSupported();
 		keepAwakeSupported = isSupported;
 
-		document.addEventListener('visibilitychange', async () => {
-			if (document.visibilityState === 'visible' && !playerElement?.paused) {
-				await requestKeepAwake();
-			}
-		});
+		// onMount is async; don't attach if the player was destroyed meanwhile.
+		if (!isDestroyed) document.addEventListener('visibilitychange', onVisibilityChange);
 
 		if (Capacitor.getPlatform() === 'android' && !isAndroidTv()) {
 			pictureInPictureListener = await AndroidPictureInPicture.addListener(
@@ -1605,8 +1607,9 @@
 	onDestroy(async () => {
 		// Invalidate pending recovery before any asynchronous platform cleanup.
 		isDestroyed = true;
-		// Remove synchronously so later cleanup failures can't leave it attached.
+		// Remove synchronously so later cleanup failures can't leave them attached.
 		document.removeEventListener('fullscreenchange', onAndroidFullscreenChange);
+		document.removeEventListener('visibilitychange', onVisibilityChange);
 		if (embed) onYouTubeEmbedChange?.(false);
 		if (Capacitor.getPlatform() === 'android' && !isAndroidTv()) {
 			playerIsInWindowFullscreen.set(false);

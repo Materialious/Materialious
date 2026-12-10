@@ -1,5 +1,5 @@
 import { get } from 'svelte/store';
-import type { PlaylistPage } from '../model';
+import type { PlaylistPage, PlaylistPageVideo } from '../model';
 import { buildAuthHeaders, buildPath, fetchErrorHandle } from './request';
 import { invidiousAuthStore } from '#lib/store';
 
@@ -23,6 +23,23 @@ export async function getPlaylistInvidious(
 	}
 	await fetchErrorHandle(resp);
 	return await resp.json();
+}
+
+// /auth/playlists only embeds the first 100 videos of each playlist. Passing a
+// videoId as `continuation` makes Invidious look up that video's position and
+// return the page of videos around it, so entries past 100 can be found.
+export async function findPlaylistVideoEntriesInvidious(
+	playlistId: string,
+	videoId: string,
+	fetchOptions: RequestInit = {}
+): Promise<PlaylistPageVideo[]> {
+	const path = buildPath(`auth/playlists/${playlistId}`);
+	path.searchParams.set('continuation', videoId);
+	const resp = await fetchErrorHandle(
+		await fetch(path, { ...buildAuthHeaders(), ...fetchOptions })
+	);
+	const playlist: PlaylistPage = await resp.json();
+	return playlist.videos.filter((video) => video.videoId === videoId);
 }
 
 export async function getPersonalPlaylistsInvidious(

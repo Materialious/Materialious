@@ -158,6 +158,9 @@
 	let isRetryingPlayback = $state(false);
 	let localFallbackInProgress = $state(false);
 	let embedAttempted = false;
+	// Set when the user presses Retry. The error is shown once first; only a
+	// failed user retry falls back to the YouTube embed automatically.
+	let userRetryPending = false;
 	let embed = $state<{ startTime: number; autoplay: boolean }>();
 	let embedUnload: Promise<void> | undefined;
 	let embedSeek: ((seconds: number) => void) | undefined;
@@ -486,14 +489,25 @@
 			return;
 		}
 
-		if ($playerYouTubeEmbedFallback && !embedAttempted && source !== 'youtubeEmbed') {
+		if (
+			$playerYouTubeEmbedFallback &&
+			userRetryPending &&
+			!embedAttempted &&
+			source !== 'youtubeEmbed'
+		) {
 			startEmbed();
 		}
 	}
 
+	function canEmbed(): boolean {
+		return /^[a-zA-Z0-9_-]{11}$/.test(data.video.videoId);
+	}
+
 	function startEmbed() {
-		if (!/^[a-zA-Z0-9_-]{11}$/.test(data.video.videoId)) return;
+		if (!canEmbed()) return;
 		embedAttempted = true;
+		userRetryPending = false;
+		playbackError = null;
 		const startTime = data.video.liveNow ? 0 : (timeFromUrl() ?? playbackPosition());
 		embedCurrentTime = startTime;
 		embedHasProgress = false;
@@ -875,6 +889,7 @@
 		// Playback started successfully; clear any previous error and resume
 		// normal recovery behaviour.
 		playbackError = null;
+		userRetryPending = false;
 		stallRecoveryExhausted = false;
 		streamingFailureExhausted = false;
 		startStallWatchdog();
@@ -904,6 +919,9 @@
 					: await getVideo(videoId);
 			if (isDestroyed || embed || data.video.videoId !== videoId) return;
 			data.video = video;
+			// The previous data may be a placeholder (lengthSeconds 0) from a
+			// failed page load; take the real length from the fresh response.
+			if (!video.liveNow && video.lengthSeconds > 0) playerMaxKnownTime = video.lengthSeconds;
 		} catch (error) {
 			if (isDestroyed || data.video.videoId !== videoId) return;
 			if (refreshPoToken && stallRecoveryInProgress) throw error;
@@ -937,6 +955,7 @@
 		if (isRetryingPlayback || localFallbackInProgress) return;
 
 		embedAttempted = false;
+		userRetryPending = true;
 		youtubeJsFallbackAttemptedFor = forceYoutubeJs ? data.video.videoId : null;
 		isRetryingPlayback = true;
 		streamingFailureExhausted = false;
@@ -1500,6 +1519,12 @@
 			showPlayerUI();
 		});
 
+		playerElement?.addEventListener('durationchange', () => {
+			if (!playerElement || data.video.liveNow || data.video.lengthSeconds > 0) return;
+			const duration = playerElement.duration;
+			if (Number.isFinite(duration) && duration > 0) playerMaxKnownTime = duration;
+		});
+
 		playerElement?.addEventListener('timeupdate', () => {
 			if (!playerElement) return;
 
@@ -1791,7 +1816,7 @@
 							</button>
 						{:else}
 							<p class="chip m l" style="height: 100%;">
-								{videoLength(currentTime)} / {videoLength(data.video.lengthSeconds)}
+								{videoLength(currentTime)} / {videoLength(playerMaxKnownTime)}
 							</p>
 						{/if}
 						{#if !isAndroidTv() && !playerIsPip}
@@ -1844,6 +1869,16 @@
 							<i>{isRetryingPlayback ? 'hourglass_top' : 'refresh'}</i>
 							{isRetryingPlayback ? $_('player.retrying') : $_('player.retry')}
 						</button>
+						{#if playbackError.source !== 'youtubeEmbed' && canEmbed()}
+							<button
+								class="border"
+								onclick={startEmbed}
+								disabled={isRetryingPlayback || localFallbackInProgress}
+							>
+								<i>smart_display</i>
+								{$_('player.watchAsEmbed')}
+							</button>
+						{/if}
 						<a
 							class="button border"
 							href={`https://www.youtube.com/watch?v=${data.video.videoId}`}

@@ -2,6 +2,7 @@
 	import {
 		addPlaylistVideo,
 		ensurePersonalPlaylists,
+		findPersonalPlaylistVideoEntries,
 		getPersonalPlaylists,
 		removePlaylistVideo
 	} from '#lib/api/index';
@@ -66,14 +67,46 @@
 		inline ? ($personalPlaylistsCacheStore ?? []) : filteredPlaylists
 	);
 
+	// Membership for videos the playlist list doesn't embed (Invidious only
+	// returns the first 100 per playlist), keyed by `${playlistId}:${videoId}`.
+	let remoteMembership = $state<Record<string, boolean | 'checking'>>({});
+
+	function membershipKey(playlist: PlaylistPage) {
+		return `${playlist.playlistId}:${videoId}`;
+	}
+
 	function videoInPlaylist(playlist: PlaylistPage): boolean {
 		if (!videoId) return false;
-		return playlist.videos.some((v) => v.videoId === videoId);
+		if (playlist.videos.some((v) => v.videoId === videoId)) return true;
+		return remoteMembership[membershipKey(playlist)] === true;
+	}
+
+	function checkingPlaylist(playlist: PlaylistPage): boolean {
+		return remoteMembership[membershipKey(playlist)] === 'checking';
+	}
+
+	function resolveMembership() {
+		const id = videoId;
+		if (mode !== 'toggle' || !id) return;
+		for (const playlist of $personalPlaylistsCacheStore ?? []) {
+			const key = membershipKey(playlist);
+			if (
+				key in remoteMembership ||
+				playlist.videoCount <= playlist.videos.length ||
+				playlist.videos.some((v) => v.videoId === id)
+			)
+				continue;
+			remoteMembership[key] = 'checking';
+			findPersonalPlaylistVideoEntries(playlist, id, { priority: 'low' })
+				.then((entries) => (remoteMembership[key] = entries.length > 0))
+				.catch(() => delete remoteMembership[key]);
+		}
 	}
 
 	function open() {
 		if (!canManage) return;
 		searchQuery = '';
+		resolveMembership();
 		dialogEl?.showModal();
 	}
 
@@ -91,7 +124,7 @@
 		working = true;
 		workingPlaylistId = playlist.playlistId;
 		try {
-			const existing = playlist.videos.filter((v) => v.videoId === videoId);
+			const existing = await findPersonalPlaylistVideoEntries(playlist, videoId);
 			if (existing.length > 0) {
 				for (const v of existing) {
 					await removePlaylistVideo(playlist.playlistId, v.indexId);
@@ -99,6 +132,7 @@
 			} else {
 				await addPlaylistVideo(playlist.playlistId, videoId);
 			}
+			remoteMembership[membershipKey(playlist)] = existing.length === 0;
 			personalPlaylistsCacheStore.set(await getPersonalPlaylists());
 			onComplete?.();
 		} catch (error) {
@@ -129,7 +163,7 @@
 
 {#if inline}
 	{#if canManage}
-		<button class={buttonClasses}>
+		<button class={buttonClasses} onclick={resolveMembership}>
 			<i>{buttonIcon}</i>
 			{#if buttonText}
 				<span>{buttonText}</span>
@@ -149,7 +183,7 @@
 									? 'Materialious'
 									: 'Invidious'}</small
 							>
-							{#if working && workingPlaylistId === personalPlaylist.playlistId}
+							{#if (working && workingPlaylistId === personalPlaylist.playlistId) || (mode === 'toggle' && checkingPlaylist(personalPlaylist))}
 								<i>hourglass_empty</i>
 							{:else if mode === 'toggle'}
 								{#if videoInPlaylist(personalPlaylist)}
@@ -221,7 +255,7 @@
 									? 'Materialious'
 									: 'Invidious'}</small
 							>
-							{#if working && workingPlaylistId === personalPlaylist.playlistId}
+							{#if (working && workingPlaylistId === personalPlaylist.playlistId) || (mode === 'toggle' && checkingPlaylist(personalPlaylist))}
 								<i>hourglass_empty</i>
 							{:else if mode === 'toggle'}
 								{#if videoInPlaylist(personalPlaylist)}

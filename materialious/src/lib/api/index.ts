@@ -22,6 +22,7 @@ import type {
 	Comments,
 	Feed,
 	PlaylistPage,
+	PlaylistPageVideo,
 	ResolvedUrl,
 	SearchSuggestion,
 	Subscription,
@@ -93,6 +94,7 @@ import { postHistoryInvidious } from './invidious/history';
 import {
 	addPlaylistVideoInvidious,
 	deletePersonalPlaylistInvidious,
+	findPlaylistVideoEntriesInvidious,
 	getPersonalPlaylistsInvidious,
 	getPlaylistInvidious,
 	postPersonalPlaylistInvidious,
@@ -546,6 +548,23 @@ export async function addPlaylistVideo(
 		);
 	} else await addPlaylistVideoInvidious(playlistId, videoId, fetchOptions);
 	invalidatePersonalPlaylists();
+}
+
+// Personal playlists from Invidious only embed their first 100 videos, so a
+// video further in is looked up directly before deciding add vs remove.
+export async function findPersonalPlaylistVideoEntries(
+	playlist: PlaylistPage,
+	videoId: string,
+	fetchOptions: RequestInit = {}
+): Promise<PlaylistPageVideo[]> {
+	const entries = playlist.videos.filter((video) => video.videoId === videoId);
+	if (
+		entries.length > 0 ||
+		isMaterialiousPlaylist(playlist.playlistId) ||
+		playlist.videoCount <= playlist.videos.length
+	)
+		return entries;
+	return findPlaylistVideoEntriesInvidious(playlist.playlistId, videoId, fetchOptions);
 }
 
 export async function removePlaylistVideo(

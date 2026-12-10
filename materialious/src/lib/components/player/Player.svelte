@@ -1089,7 +1089,10 @@
 
 		const video = playerElement as HTMLVideoElement | undefined;
 		const enterFullscreen = () => {
-			if (!isDestroyed) playerIsInWindowFullscreen.set(true);
+			// Metadata can arrive after the user moved to the mini player or
+			// went fullscreen manually; don't override either.
+			if (isDestroyed || playerIsPip || document.fullscreenElement) return;
+			playerIsInWindowFullscreen.set(true);
 		};
 
 		// Locking to the video's aspect ratio needs its dimensions, so wait for metadata.

@@ -219,6 +219,8 @@
 	let isAndroidPictureInPicture = $state(false);
 	let pictureInPictureListener: { remove: () => Promise<void> } | undefined;
 	let networkListener: { remove: () => Promise<void> } | undefined;
+	// Set while auto fullscreen is waiting for the video's dimensions.
+	let pendingAutoFullscreen: (() => void) | undefined;
 
 	const playerVolumeSlider = new Slider({
 		onValueChange: (volumeToSet) => {
@@ -1107,8 +1109,22 @@
 			return;
 		}
 
-		video.addEventListener('loadedmetadata', enterFullscreen, { once: true });
-		return () => video.removeEventListener('loadedmetadata', enterFullscreen);
+		const onReady = () => {
+			video.removeEventListener('loadedmetadata', onReady);
+			pendingAutoFullscreen = undefined;
+			enterFullscreen();
+		};
+		video.addEventListener('loadedmetadata', onReady);
+		// The YouTube embed fallback never loads metadata into the video element.
+		pendingAutoFullscreen = onReady;
+		return () => {
+			video.removeEventListener('loadedmetadata', onReady);
+			pendingAutoFullscreen = undefined;
+		};
+	});
+
+	$effect(() => {
+		if (embed) pendingAutoFullscreen?.();
 	});
 
 	$effect(() => {

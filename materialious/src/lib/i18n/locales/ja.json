@@ -168,7 +168,9 @@
         "pauseTimerAddTime": "+{{time}}",
         "pauseTimerShakeToReset": "シェイクでリセット",
         "pauseTimerVibrateBeforeEnd": "タイマー終了10秒前に振動する",
-        "watchOnYouTube": "YouTubeで見る"
+        "watchOnYouTube": "YouTubeで見る",
+        "youtubeEmbedUnavailable": "埋め込まれた YouTube プレーヤーでこの動画を再生できませんでした。",
+        "downloadStoragePermissionDenied": "ダウンロードしたものを保存するには、ストレージの権限が必要です"
     },
     "layout": {
         "interface": "外観",
@@ -244,7 +246,13 @@
             "fitScreenByDefault": "デフォルトで画面に合わせる",
             "androidAutoPip": "アプリの終了時に自動的に PiP モードに入る",
             "autoFullscreen": "動画を自動的に全画面表示",
-            "rotateOnTilt": "デバイスを傾けたときに、全画面表示の動画を回転"
+            "rotateOnTilt": "デバイスを傾けたときに、全画面表示の動画を回転",
+            "playbackFallback": "再生フォールバック",
+            "localPlayback": "ローカル再生",
+            "localPlaybackThenEmbed": "ローカル再生、続いて YouTube 埋め込み",
+            "alwaysUseLocalPlayback": "常にローカル再生を使用する",
+            "alwaysUseLocalPlaybackThenEmbed": "常にローカル再生を使用し、その次に YouTube 埋め込みを使用する",
+            "youtubeEmbedFallback": "YouTube 埋め込みフォールバック"
         },
         "bookmarklet": "ブックマーク",
         "instanceUrl": "インスタンスのURL",

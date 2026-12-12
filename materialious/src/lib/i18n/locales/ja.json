@@ -170,7 +170,8 @@
         "pauseTimerVibrateBeforeEnd": "タイマー終了10秒前に振動する",
         "watchOnYouTube": "YouTubeで見る",
         "youtubeEmbedUnavailable": "埋め込まれた YouTube プレーヤーでこの動画を再生できませんでした。",
-        "downloadStoragePermissionDenied": "ダウンロードしたものを保存するには、ストレージの権限が必要です"
+        "downloadStoragePermissionDenied": "ダウンロードしたものを保存するには、ストレージの権限が必要です",
+        "watchAsEmbed": "埋め込み動画として視聴する"
     },
     "layout": {
         "interface": "外観",

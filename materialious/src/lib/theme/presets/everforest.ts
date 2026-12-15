@@ -9,22 +9,22 @@ export const everforestPresets: Preset[] = [
 		colors: buildTheme(
 			{
 				primary: '#a7c080',
-				primaryContainer: '#2f383e',
+				primaryContainer: '#374145',
 				secondary: '#7fbbb3',
-				secondaryContainer: '#2f383e',
+				secondaryContainer: '#374145',
 				tertiary: '#d699b6',
-				tertiaryContainer: '#2f383e',
+				tertiaryContainer: '#374145',
 				error: '#e67e80',
-				errorContainer: '#b85450',
-				background: '#1e2326',
+				errorContainer: '#4c3743',
+				background: '#272e33',
 				backgroundAlt: '#272e33',
-				backgroundDarker: '#16191c',
-				surfaceLow: '#2f383e',
-				surfaceHigh: '#333c43',
+				backgroundDarker: '#1e2326',
+				surfaceLow: '#2e383c',
+				surfaceHigh: '#374145',
 				onSurface: '#d3c6aa',
-				onSurfaceVariant: '#859289',
+				onSurfaceVariant: '#9da9a0',
 				outline: '#859289',
-				outlineVariant: '#3a434a'
+				outlineVariant: '#414b50'
 			},
 			true
 		)
@@ -36,23 +36,23 @@ export const everforestPresets: Preset[] = [
 		dark: false,
 		colors: buildTheme(
 			{
-				primary: '#83a400',
-				primaryContainer: '#f8f5e8',
+				primary: '#8da101',
+				primaryContainer: '#f0f1d2',
 				secondary: '#35a77c',
-				secondaryContainer: '#f8f5e8',
+				secondaryContainer: '#e9f0e9',
 				tertiary: '#df69ba',
-				tertiaryContainer: '#f8f5e8',
+				tertiaryContainer: '#fbe3da',
 				error: '#f85552',
 				errorContainer: '#ffe5e3',
 				background: '#fffbef',
-				backgroundAlt: '#f8f5e8',
-				backgroundDarker: '#efe9da',
-				surfaceLow: '#e8e3d3',
-				surfaceHigh: '#ffffff',
+				backgroundAlt: '#f8f5e4',
+				backgroundDarker: '#f2efdf',
+				surfaceLow: '#f0eddc',
+				surfaceHigh: '#edeada',
 				onSurface: '#5c6a72',
-				onSurfaceVariant: '#9da9a0',
-				outline: '#9da9a0',
-				outlineVariant: '#e8e3d3'
+				onSurfaceVariant: '#708089',
+				outline: '#829181',
+				outlineVariant: '#e8e5d5'
 			},
 			false
 		)

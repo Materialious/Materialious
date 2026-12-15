@@ -65,22 +65,22 @@ export const rosepinePresets: Preset[] = [
 		colors: buildTheme(
 			{
 				primary: '#907aa9',
-				primaryContainer: '#f2e9de',
+				primaryContainer: '#f2e9e1',
 				secondary: '#286983',
-				secondaryContainer: '#f2e9de',
-				tertiary: '#b4637a',
-				tertiaryContainer: '#f2e9de',
-				error: '#e04e6d',
-				errorContainer: '#f2e9de',
+				secondaryContainer: '#f2e9e1',
+				tertiary: '#d7827e',
+				tertiaryContainer: '#f2e9e1',
+				error: '#b4637a',
+				errorContainer: '#f2e9e1',
 				background: '#faf4ed',
-				backgroundAlt: '#fffaf3',
-				backgroundDarker: '#f2e9de',
-				surfaceLow: '#f2e9de',
-				surfaceHigh: '#fffaf3',
+				backgroundAlt: '#f4ede8',
+				backgroundDarker: '#f2e9e1',
+				surfaceLow: '#e9e2dd',
+				surfaceHigh: '#dfdad9',
 				onSurface: '#575279',
 				onSurfaceVariant: '#797593',
-				outline: '#9893a5',
-				outlineVariant: '#f2e9de'
+				outline: '#797593',
+				outlineVariant: '#dfdad9'
 			},
 			false
 		)

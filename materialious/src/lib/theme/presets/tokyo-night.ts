@@ -22,8 +22,8 @@ export const tokyoNightPresets: Preset[] = [
 				surfaceLow: '#292e42',
 				surfaceHigh: '#323649',
 				onSurface: '#c0caf5',
-				onSurfaceVariant: '#565f89',
-				outline: '#565f89',
+				onSurfaceVariant: '#a9b1d6',
+				outline: '#737aa2',
 				outlineVariant: '#3b4261'
 			},
 			true
@@ -50,8 +50,8 @@ export const tokyoNightPresets: Preset[] = [
 				surfaceLow: '#292e42',
 				surfaceHigh: '#3a4057',
 				onSurface: '#c0caf5',
-				onSurfaceVariant: '#565f89',
-				outline: '#565f89',
+				onSurfaceVariant: '#a9b1d6',
+				outline: '#737aa2',
 				outlineVariant: '#3d445e'
 			},
 			true
@@ -68,19 +68,20 @@ export const tokyoNightPresets: Preset[] = [
 				primaryContainer: '#e9e9ec',
 				secondary: '#9854f1',
 				secondaryContainer: '#e9e9ec',
-				tertiary: '#0f4b6e',
+				tertiary: '#007197',
 				tertiaryContainer: '#e9e9ec',
-				error: '#8c4351',
+				error: '#f52a65',
 				errorContainer: '#f5c8cc',
 				background: '#e1e2e7',
-				backgroundAlt: '#d5d6db',
-				backgroundDarker: '#c8cad1',
-				surfaceLow: '#e9e9ec',
-				surfaceHigh: '#ffffff',
-				onSurface: '#3760bf',
-				onSurfaceVariant: '#6f7aad',
-				outline: '#565f89',
-				outlineVariant: '#c8cad1'
+				backgroundAlt: '#dcdde3',
+				backgroundDarker: '#d8d9e0',
+				surfaceLow: '#d4d7e2',
+				surfaceHigh: '#d0d5e3',
+				// Day's fg (#3760bf) only reaches 4.5:1 on the page itself; darkened to stay readable on containers.
+				onSurface: '#2e4c9c',
+				onSurfaceVariant: '#6172b0',
+				outline: '#6172b0',
+				outlineVariant: '#c4c8da'
 			},
 			false
 		)

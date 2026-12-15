@@ -20,6 +20,7 @@ import { error } from '@sveltejs/kit';
 import { get } from 'svelte/store';
 import { getDislikesRYD } from './api/ytd';
 import { getDeArrow } from './api/dearrow';
+import { takePendingVideoNextYTjs } from './api/youtubejs/video';
 import type { VideoPlay } from './api/model';
 
 type SearchParamsSource = { searchParams: Pick<URLSearchParams, 'get'> };
@@ -69,12 +70,14 @@ export async function getWatchPage(videoId: string, url: SearchParamsSource) {
 	const playerStateRetrieved = get(playerState);
 
 	let video: VideoPlay;
+	let pendingVideoNext: ReturnType<typeof takePendingVideoNextYTjs> = null;
 
 	if (playerStateRetrieved && playerStateRetrieved.data.video.videoId === videoId) {
 		video = playerStateRetrieved.data.video;
 	} else {
 		try {
 			video = await getVideoPage(videoId, get(playerProxyVideosStore), { priority: 'high' });
+			pendingVideoNext = takePendingVideoNextYTjs(videoId);
 		} catch (errorMessage: any) {
 			const unavailable = unavailablePlaybackVideo(videoId);
 			if (!unavailable) error(500, errorMessage);
@@ -118,7 +121,19 @@ export async function getWatchPage(videoId: string, url: SearchParamsSource) {
 		content: parseDescription(video.videoId, video.descriptionHtml, video.fallbackPatch),
 		playlistId: url.searchParams.get('playlist'),
 		streamed: {
-			comments: comments
+			comments: comments,
+			videoNext: pendingVideoNext?.then((nextFields) =>
+				nextFields
+					? {
+							fields: nextFields,
+							content: parseDescription(
+								video.videoId,
+								nextFields.descriptionHtml,
+								video.fallbackPatch
+							)
+						}
+					: null
+			)
 		}
 	};
 }

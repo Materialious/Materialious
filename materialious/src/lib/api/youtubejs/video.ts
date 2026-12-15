@@ -8,7 +8,7 @@ import type {
 	VideoBase,
 	VideoPlay
 } from '#lib/api/model';
-import { convertToSeconds } from '#lib/time';
+import { convertToSeconds, timeAgo } from '#lib/time';
 import { Capacitor } from '@capacitor/core';
 import type { Types } from 'youtubei.js';
 import { Innertube, Utils, YT, YTNodes, Platform } from 'youtubei.js';
@@ -82,6 +82,11 @@ export async function getVideoPageYTjs(videoId: string): Promise<VideoPlay> {
 
 	const descString =
 		video.secondary_info?.description?.toString() || video.basic_info.short_description || '';
+
+	const microformatPublishedAt = Date.parse(video.basic_info.publish_date ?? '');
+	const microformatPublishedText = Number.isFinite(microformatPublishedAt)
+		? timeAgo(microformatPublishedAt)
+		: '';
 
 	let authorThumbnails: Image[];
 	if (video.basic_info.channel_id) {
@@ -193,7 +198,7 @@ export async function getVideoPageYTjs(videoId: string): Promise<VideoPlay> {
 		description: descString,
 		descriptionHtml: video.secondary_info?.description?.toHTML() || descString,
 		published: 0,
-		publishedText: video.primary_info?.published?.toString() || video.basic_info.publish_date || '',
+		publishedText: video.primary_info?.published?.toString() || microformatPublishedText,
 		premiereTimestamp: video.basic_info.is_upcoming
 			? Math.floor(video.basic_info.start_timestamp?.getTime() || 0 / 1000)
 			: undefined,

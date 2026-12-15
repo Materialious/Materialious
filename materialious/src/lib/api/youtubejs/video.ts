@@ -43,29 +43,45 @@ export async function getVideoPageYTjs(videoId: string): Promise<VideoPlay> {
 	const clientPlaybackNonce = Utils.generateRandomString(16);
 
 	const watchEndpoint = new YTNodes.NavigationEndpoint({ watchEndpoint: { videoId } });
-	const rawPlayerResponse = await watchEndpoint.call(innertube.actions, {
-		contentCheckOk: true,
-		racyCheckOk: true,
-		playbackContext: {
-			contentPlaybackContext: {
-				signatureTimestamp: innertube.session.player?.signature_timestamp
+	const [rawPlayerResponse, rawNextResponse] = await Promise.all([
+		watchEndpoint.call(innertube.actions, {
+			contentCheckOk: true,
+			racyCheckOk: true,
+			playbackContext: {
+				contentPlaybackContext: {
+					signatureTimestamp: innertube.session.player?.signature_timestamp
+				}
 			}
-		}
-	});
-	const rawNextResponse = await watchEndpoint.call(innertube.actions, {
-		override_endpoint: '/next'
-	});
+		}),
+		watchEndpoint
+			.call(innertube.actions, {
+				override_endpoint: '/next',
+				contentCheckOk: true,
+				racyCheckOk: true
+			})
+			.catch((error) => {
+				console.warn('[YTjs] /next failed, continuing with /player only', error);
+				return undefined;
+			})
+	]);
 	const video = new YT.VideoInfo(
-		[rawPlayerResponse, rawNextResponse],
+		rawNextResponse ? [rawPlayerResponse, rawNextResponse] : [rawPlayerResponse],
 		innertube.actions,
 		clientPlaybackNonce
 	);
 
-	if (!video.primary_info || !video.secondary_info) {
-		throw new Error('Unable to pull video info from youtube.js');
+	if (
+		video.playability_status?.status === 'ERROR' ||
+		!video.basic_info.id ||
+		!video.basic_info.title
+	) {
+		throw new Error(
+			video.playability_status?.reason || 'Unable to pull video info from youtube.js'
+		);
 	}
 
-	const descString = video.secondary_info.description?.toString() || '';
+	const descString =
+		video.secondary_info?.description?.toString() || video.basic_info.short_description || '';
 
 	let authorThumbnails: Image[];
 	if (video.basic_info.channel_id) {
@@ -154,7 +170,7 @@ export async function getVideoPageYTjs(videoId: string): Promise<VideoPlay> {
 
 	return {
 		type: 'video',
-		title: video.primary_info?.title?.toString() || '',
+		title: video.primary_info?.title?.toString() || video.basic_info.title || '',
 		viewCount: Number(video.basic_info.view_count || 0),
 		viewCountText: video.basic_info.view_count?.toString() || '0',
 		likeCount: video.basic_info.like_count || 0,
@@ -175,9 +191,9 @@ export async function getVideoPageYTjs(videoId: string): Promise<VideoPlay> {
 		authorUrl: `/channel/${video.basic_info.channel_id}`,
 		authorVerified: false,
 		description: descString,
-		descriptionHtml: video.secondary_info.description?.toHTML() || descString,
+		descriptionHtml: video.secondary_info?.description?.toHTML() || descString,
 		published: 0,
-		publishedText: video.primary_info.published?.toString() || '',
+		publishedText: video.primary_info?.published?.toString() || video.basic_info.publish_date || '',
 		premiereTimestamp: video.basic_info.is_upcoming
 			? Math.floor(video.basic_info.start_timestamp?.getTime() || 0 / 1000)
 			: undefined,
@@ -190,7 +206,7 @@ export async function getVideoPageYTjs(videoId: string): Promise<VideoPlay> {
 		videoThumbnails: video.basic_info.thumbnail as Thumbnail[],
 		author: video.basic_info.author || 'Unknown',
 		lengthSeconds: video.basic_info.duration || 0,
-		subCountText: video.secondary_info.owner?.subscriber_count.text || '',
+		subCountText: video.secondary_info?.owner?.subscriber_count?.text || '',
 		keywords: video.basic_info.keywords || [],
 		allowedRegions: [],
 		ytjs: undefined,

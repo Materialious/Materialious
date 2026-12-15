@@ -22,7 +22,7 @@ export const draculaPresets: Preset[] = [
 				surfaceLow: '#44475a',
 				surfaceHigh: '#4b4e63',
 				onSurface: '#f8f8f2',
-				onSurfaceVariant: '#6272a4',
+				onSurfaceVariant: '#a4acc9',
 				outline: '#6272a4',
 				outlineVariant: '#44475a'
 			},
@@ -45,13 +45,13 @@ export const draculaPresets: Preset[] = [
 				error: '#e23838',
 				errorContainer: '#ffe0e0',
 				background: '#f8f8f2',
-				backgroundAlt: '#ffffff',
+				backgroundAlt: '#f0f0ec',
 				backgroundDarker: '#e9e9f0',
-				surfaceLow: '#ececf5',
-				surfaceHigh: '#ffffff',
+				surfaceLow: '#e2e2eb',
+				surfaceHigh: '#d8d9e3',
 				onSurface: '#282a36',
-				onSurfaceVariant: '#6272a4',
-				outline: '#8a90a8',
+				onSurfaceVariant: '#55618f',
+				outline: '#7d849e',
 				outlineVariant: '#d3d6e0'
 			},
 			false

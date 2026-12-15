@@ -1,4 +1,4 @@
-import { buildTheme, type MaterialSeed, type Preset } from './shared';
+import { buildTheme, mix, type MaterialSeed, type Preset } from './shared';
 
 type CatppuccinColors = {
 	base: string;
@@ -8,6 +8,7 @@ type CatppuccinColors = {
 	surface1: string;
 	overlay0: string;
 	overlay1: string;
+	overlay2: string;
 	subtext0: string;
 	subtext1: string;
 	text: string;
@@ -32,6 +33,7 @@ const palettes: Record<CatppuccinFlavor, CatppuccinColors> = {
 		surface1: '#bcc0cc',
 		overlay0: '#9ca0b0',
 		overlay1: '#8c8fa1',
+		overlay2: '#7c7f93',
 		subtext0: '#6c6f85',
 		subtext1: '#5c5f77',
 		text: '#4c4f69',
@@ -52,10 +54,11 @@ const palettes: Record<CatppuccinFlavor, CatppuccinColors> = {
 		surface1: '#51576d',
 		overlay0: '#737994',
 		overlay1: '#838ba7',
+		overlay2: '#949cbb',
 		subtext0: '#a5adce',
 		subtext1: '#b5bfe2',
 		text: '#c6d0f5',
-		lavender: '#b4befe',
+		lavender: '#babbf1',
 		blue: '#8caaee',
 		sky: '#99d1db',
 		flamingo: '#eebebe',
@@ -72,10 +75,11 @@ const palettes: Record<CatppuccinFlavor, CatppuccinColors> = {
 		surface1: '#494d64',
 		overlay0: '#6e738d',
 		overlay1: '#8087a2',
+		overlay2: '#939ab7',
 		subtext0: '#a5adcb',
 		subtext1: '#b8c0e0',
 		text: '#cad3f5',
-		lavender: '#b4befe',
+		lavender: '#b7bdf8',
 		blue: '#8aadf4',
 		sky: '#91d7e3',
 		flamingo: '#f0c6c6',
@@ -92,6 +96,7 @@ const palettes: Record<CatppuccinFlavor, CatppuccinColors> = {
 		surface1: '#45475a',
 		overlay0: '#6c7086',
 		overlay1: '#7f849c',
+		overlay2: '#9399b2',
 		subtext0: '#a6adc8',
 		subtext1: '#bac2de',
 		text: '#cdd6f4',
@@ -119,14 +124,22 @@ function toSeed(p: CatppuccinColors, dark: boolean): MaterialSeed {
 		background: p.base,
 		backgroundAlt: p.mantle,
 		backgroundDarker: p.crust,
-		surfaceLow: p.surface0,
-		surfaceHigh: p.surface1,
+		// Latte's surface1 is too dark for text, so its ladder tops out at surface0.
+		surfaceLow: dark ? p.surface0 : mix(p.crust, p.surface0),
+		surfaceHigh: dark ? p.surface1 : p.surface0,
 		onSurface: p.text,
 		onSurfaceVariant: dark ? p.subtext1 : p.subtext0,
-		outline: p.overlay1,
+		outline: dark ? p.overlay1 : p.overlay2,
 		outlineVariant: p.overlay0
 	};
 }
+
+const flavorNames: Record<CatppuccinFlavor, string> = {
+	latte: 'Latte',
+	frappe: 'Frappé',
+	macchiato: 'Macchiato',
+	mocha: 'Mocha'
+};
 
 export const catppuccinFlavors: CatppuccinFlavor[] = ['latte', 'frappe', 'macchiato', 'mocha'];
 
@@ -135,7 +148,7 @@ export const catppuccinPresets: Preset[] = catppuccinFlavors.map((id) => {
 	return {
 		id,
 		family: 'Catppuccin',
-		label: `Catppuccin ${id.charAt(0).toUpperCase()}${id.slice(1)}`,
+		label: `Catppuccin ${flavorNames[id]}`,
 		dark,
 		colors: buildTheme(toSeed(palettes[id], dark), dark)
 	};

@@ -13,6 +13,10 @@ export function humanizeTimestamp(epochTime: number): string {
 	return dayjs.utc(epochTime).local().format('hh:mm A DD/MM/YYYY');
 }
 
+export function timeAgo(epochTime: number): string {
+	return dayjs(epochTime).fromNow();
+}
+
 export function relativeTimestamp(epochTime: number, includeTime: boolean = true): string {
 	const now = dayjs();
 	const timestamp = dayjs.utc(epochTime).local();

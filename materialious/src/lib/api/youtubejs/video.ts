@@ -8,7 +8,7 @@ import type {
 	VideoBase,
 	VideoPlay
 } from '#lib/api/model';
-import { convertToSeconds } from '#lib/time';
+import { convertToSeconds, timeAgo } from '#lib/time';
 import { Capacitor } from '@capacitor/core';
 import type { Types } from 'youtubei.js';
 import { Innertube, Utils, YT, YTNodes, Platform } from 'youtubei.js';
@@ -33,49 +33,21 @@ export interface VideoIntermediate {
 
 const videoIntermediateCache = new Map<string, VideoIntermediate>();
 
-export async function getVideoPageYTjs(videoId: string): Promise<VideoPlay> {
-	if (!isUnrestrictedPlatform()) {
-		throw new Error('Platform not supported');
-	}
+type VideoNextFields = Pick<
+	VideoPlay,
+	| 'description'
+	| 'descriptionHtml'
+	| 'publishedText'
+	| 'likeCount'
+	| 'subCountText'
+	| 'recommendedVideos'
+>;
 
-	const innertube = await getInnertube();
+const NEXT_RETRY_DELAYS_MS = [2000, 4000, 8000];
 
-	const clientPlaybackNonce = Utils.generateRandomString(16);
+const pendingVideoNext = new Map<string, Promise<VideoNextFields | null>>();
 
-	const watchEndpoint = new YTNodes.NavigationEndpoint({ watchEndpoint: { videoId } });
-	const rawPlayerResponse = await watchEndpoint.call(innertube.actions, {
-		contentCheckOk: true,
-		racyCheckOk: true,
-		playbackContext: {
-			contentPlaybackContext: {
-				signatureTimestamp: innertube.session.player?.signature_timestamp
-			}
-		}
-	});
-	const rawNextResponse = await watchEndpoint.call(innertube.actions, {
-		override_endpoint: '/next'
-	});
-	const video = new YT.VideoInfo(
-		[rawPlayerResponse, rawNextResponse],
-		innertube.actions,
-		clientPlaybackNonce
-	);
-
-	if (!video.primary_info || !video.secondary_info) {
-		throw new Error('Unable to pull video info from youtube.js');
-	}
-
-	const descString = video.secondary_info.description?.toString() || '';
-
-	let authorThumbnails: Image[];
-	if (video.basic_info.channel_id) {
-		const channel = await innertube.getChannel(video.basic_info.channel_id);
-		authorThumbnails = channel.metadata.avatar as Image[];
-		await associateAvatar(video.basic_info.channel_id, authorThumbnails);
-	} else {
-		authorThumbnails = [];
-	}
-
+function getRecommendedVideosYTjs(video: YT.VideoInfo): VideoBase[] {
 	const recommendedVideos: VideoBase[] = [];
 	video.watch_next_feed?.forEach((recommended) => {
 		if (
@@ -120,6 +92,149 @@ export async function getVideoPageYTjs(videoId: string): Promise<VideoPlay> {
 		});
 	});
 
+	return recommendedVideos;
+}
+
+function getVideoNextFieldsYTjs(video: YT.VideoInfo): VideoNextFields {
+	const description =
+		video.secondary_info?.description?.toString() || video.basic_info.short_description || '';
+
+	const microformatPublishedAt = Date.parse(video.basic_info.publish_date ?? '');
+	const microformatPublishedText = Number.isFinite(microformatPublishedAt)
+		? timeAgo(microformatPublishedAt)
+		: '';
+
+	return {
+		description,
+		descriptionHtml: video.secondary_info?.description?.toHTML() || description,
+		publishedText: video.primary_info?.published?.toString() || microformatPublishedText,
+		likeCount: video.basic_info.like_count || 0,
+		subCountText: video.secondary_info?.owner?.subscriber_count?.text || '',
+		recommendedVideos: getRecommendedVideosYTjs(video)
+	};
+}
+
+function hasVideoNextInfo(video: YT.VideoInfo): boolean {
+	return !!video.primary_info || !!video.secondary_info;
+}
+
+/**
+ * Retries `/next` in the background after the page has already been built
+ * from `/player`, so playback is never blocked on it. Resolves to `null` once
+ * every retry has failed.
+ */
+async function retryVideoNextYTjs(
+	innertube: Innertube,
+	watchEndpoint: YTNodes.NavigationEndpoint,
+	rawPlayerResponse: import('youtubei.js').ApiResponse,
+	clientPlaybackNonce: string
+): Promise<VideoNextFields | null> {
+	for (const [attempt, delayMs] of NEXT_RETRY_DELAYS_MS.entries()) {
+		await new Promise((resolve) => setTimeout(resolve, delayMs));
+
+		try {
+			const rawNextResponse = await callVideoNextYTjs(innertube, watchEndpoint);
+			const video = new YT.VideoInfo(
+				[rawPlayerResponse, rawNextResponse],
+				innertube.actions,
+				clientPlaybackNonce
+			);
+
+			if (!hasVideoNextInfo(video)) {
+				throw new Error('/next response is missing video info');
+			}
+
+			console.debug(`[YTjs] /next succeeded on retry ${attempt + 1}`);
+			return getVideoNextFieldsYTjs(video);
+		} catch (error) {
+			console.debug(`[YTjs] /next retry ${attempt + 1} failed`, error);
+		}
+	}
+
+	console.warn('[YTjs] /next retries exhausted, continuing with /player only');
+	return null;
+}
+
+function callVideoNextYTjs(innertube: Innertube, watchEndpoint: YTNodes.NavigationEndpoint) {
+	return watchEndpoint.call(innertube.actions, {
+		override_endpoint: '/next',
+		contentCheckOk: true,
+		racyCheckOk: true
+	});
+}
+
+/**
+ * Hands over the background `/next` retry started by `getVideoPageYTjs`, if
+ * the first `/next` attempt failed for this video. Can only be taken once.
+ */
+export function takePendingVideoNextYTjs(videoId: string): Promise<VideoNextFields | null> | null {
+	const pending = pendingVideoNext.get(videoId) ?? null;
+	pendingVideoNext.delete(videoId);
+	return pending;
+}
+
+export async function getVideoPageYTjs(videoId: string, retryNext = true): Promise<VideoPlay> {
+	if (!isUnrestrictedPlatform()) {
+		throw new Error('Platform not supported');
+	}
+
+	const innertube = await getInnertube();
+
+	const clientPlaybackNonce = Utils.generateRandomString(16);
+
+	const watchEndpoint = new YTNodes.NavigationEndpoint({ watchEndpoint: { videoId } });
+	const [rawPlayerResponse, rawNextResponse] = await Promise.all([
+		watchEndpoint.call(innertube.actions, {
+			contentCheckOk: true,
+			racyCheckOk: true,
+			playbackContext: {
+				contentPlaybackContext: {
+					signatureTimestamp: innertube.session.player?.signature_timestamp
+				}
+			}
+		}),
+		callVideoNextYTjs(innertube, watchEndpoint).catch((error) => {
+			console.warn('[YTjs] /next failed, continuing with /player only', error);
+			return undefined;
+		})
+	]);
+	const video = new YT.VideoInfo(
+		rawNextResponse ? [rawPlayerResponse, rawNextResponse] : [rawPlayerResponse],
+		innertube.actions,
+		clientPlaybackNonce
+	);
+
+	if (
+		video.playability_status?.status === 'ERROR' ||
+		!video.basic_info.id ||
+		!video.basic_info.title
+	) {
+		throw new Error(
+			video.playability_status?.reason || 'Unable to pull video info from youtube.js'
+		);
+	}
+
+	pendingVideoNext.delete(videoId);
+	if (retryNext && !hasVideoNextInfo(video)) {
+		pendingVideoNext.set(
+			videoId,
+			retryVideoNextYTjs(innertube, watchEndpoint, rawPlayerResponse, clientPlaybackNonce)
+		);
+	}
+
+	const nextFields = getVideoNextFieldsYTjs(video);
+	const descString = nextFields.description;
+	const recommendedVideos = nextFields.recommendedVideos;
+
+	let authorThumbnails: Image[];
+	if (video.basic_info.channel_id) {
+		const channel = await innertube.getChannel(video.basic_info.channel_id);
+		authorThumbnails = channel.metadata.avatar as Image[];
+		await associateAvatar(video.basic_info.channel_id, authorThumbnails);
+	} else {
+		authorThumbnails = [];
+	}
+
 	const storyboard: StoryBoard[] = [];
 	if (video.storyboards && 'boards' in video.storyboards) {
 		video.storyboards.boards.forEach((board) => {
@@ -154,10 +269,10 @@ export async function getVideoPageYTjs(videoId: string): Promise<VideoPlay> {
 
 	return {
 		type: 'video',
-		title: video.primary_info?.title?.toString() || '',
+		title: video.primary_info?.title?.toString() || video.basic_info.title || '',
 		viewCount: Number(video.basic_info.view_count || 0),
 		viewCountText: video.basic_info.view_count?.toString() || '0',
-		likeCount: video.basic_info.like_count || 0,
+		likeCount: nextFields.likeCount,
 		dislikeCount: 0,
 		allowRatings: false,
 		rating: 0,
@@ -175,9 +290,9 @@ export async function getVideoPageYTjs(videoId: string): Promise<VideoPlay> {
 		authorUrl: `/channel/${video.basic_info.channel_id}`,
 		authorVerified: false,
 		description: descString,
-		descriptionHtml: video.secondary_info.description?.toHTML() || descString,
+		descriptionHtml: nextFields.descriptionHtml,
 		published: 0,
-		publishedText: video.primary_info.published?.toString() || '',
+		publishedText: nextFields.publishedText,
 		premiereTimestamp: video.basic_info.is_upcoming
 			? Math.floor(video.basic_info.start_timestamp?.getTime() || 0 / 1000)
 			: undefined,
@@ -190,7 +305,7 @@ export async function getVideoPageYTjs(videoId: string): Promise<VideoPlay> {
 		videoThumbnails: video.basic_info.thumbnail as Thumbnail[],
 		author: video.basic_info.author || 'Unknown',
 		lengthSeconds: video.basic_info.duration || 0,
-		subCountText: video.secondary_info.owner?.subscriber_count.text || '',
+		subCountText: nextFields.subCountText,
 		keywords: video.basic_info.keywords || [],
 		allowedRegions: [],
 		ytjs: undefined,
@@ -408,7 +523,7 @@ export async function continueVideoPlayerYTjs(
 }
 
 export async function getVideoYTjs(videoId: string, refreshPoToken = false): Promise<VideoPlay> {
-	const pageVideo = await getVideoPageYTjs(videoId);
+	const pageVideo = await getVideoPageYTjs(videoId, false);
 	const playerData = await continueVideoPlayerYTjs(videoId, refreshPoToken);
 
 	return {

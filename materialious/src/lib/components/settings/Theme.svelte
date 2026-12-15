@@ -264,11 +264,11 @@
 			<label class="switch" tabindex="0">
 				<input
 					type="checkbox"
-					bind:checked={$interfaceAmoledTheme}
-					onclick={async () => {
+					checked={$interfaceAmoledTheme}
+					onchange={async (event) => {
 						activePresetId = undefined;
 						interfaceAdvancedThemingStore.set({});
-						interfaceAmoledTheme.set(!$interfaceAmoledTheme);
+						interfaceAmoledTheme.set(event.currentTarget.checked);
 						await setThemeColors();
 					}}
 					role="switch"

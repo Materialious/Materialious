@@ -216,6 +216,14 @@
 			comments = streamedComments;
 		});
 
+		const pageVideoId = data.video?.videoId;
+		data.streamed.videoNext?.then((videoNext: any) => {
+			// Late /next data from a background retry, merge it in if still on this video.
+			if (!videoNext || data.video?.videoId !== pageVideoId) return;
+			Object.assign(data.video, videoNext.fields);
+			data.content = videoNext.content;
+		});
+
 		if (hasPremiere()) {
 			premiereTime = relativeTimestamp(data.video.premiereTimestamp as number);
 			premiereUpdateInterval = setInterval(async () => {

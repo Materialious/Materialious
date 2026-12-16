@@ -51,7 +51,13 @@
 				</div>
 			{/if}
 			<nav class="center-align wrap small-space">
-				<a class="button small" href={SPONSOR_URL} target="_blank" referrerpolicy="no-referrer">
+				<a
+					class="button small"
+					href={SPONSOR_URL}
+					target="_blank"
+					referrerpolicy="no-referrer"
+					onclick={() => donateBannerDismissedYearStore.set(year)}
+				>
 					<span>{$_('donate')}</span>
 				</a>
 				<button class="small border" onclick={() => donateBannerDismissedYearStore.set(year)}>

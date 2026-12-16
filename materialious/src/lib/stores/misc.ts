@@ -7,3 +7,17 @@ export const watchHistoryEnabledStore: Writable<boolean> = persist(
 	createStorage(),
 	'watchHistoryEnabled'
 );
+
+// Year the December donation banner was last dismissed, so it stays hidden until next year.
+export const donateBannerDismissedYearStore: Writable<number> = persist(
+	writable(0),
+	createStorage(),
+	'donateBannerDismissedYear'
+);
+
+// Set by "Don't ask again" to hide the donation banner for good.
+export const donateBannerNeverShowStore: Writable<boolean> = persist(
+	writable(false),
+	createStorage(),
+	'donateBannerNeverShow'
+);

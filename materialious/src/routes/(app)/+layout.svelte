@@ -52,6 +52,7 @@
 	import { configBackendCache } from '#lib/stores/backend';
 	import WatchParty from '#lib/components/WatchParty.svelte';
 	import VideoQueue from '#lib/components/VideoQueue.svelte';
+	import DonateBanner from '#lib/components/DonateBanner.svelte';
 
 	let { children } = $props();
 
@@ -412,7 +413,7 @@
 
 <svelte:window onkeydown={recoverLostFocus} />
 
-<div class:custom-title-bar={customTitleBarVisible}>
+<div class="app-layout" class:custom-title-bar={customTitleBarVisible}>
 	<nav
 		id="left-nav"
 		class="left m l surface-container"
@@ -489,6 +490,11 @@
 			</a>
 		{/if}
 	</nav>
+	{#if !isAndroidTv() && !$playerIsInWindowFullscreen && !isAndroidPictureInPicture}
+		<div class="donate-banner-area">
+			<DonateBanner />
+		</div>
+	{/if}
 	{#if !isAndroidTv()}
 		{#if customTitleBarVisible}
 			<div
@@ -816,12 +822,29 @@
 		-webkit-app-region: no-drag;
 	}
 
+	/* Extra row below the top nav for the seasonal donate banner (empty rows collapse). */
+	.app-layout:has(> main) {
+		grid-template-rows: auto auto auto minmax(0, 1fr) auto auto;
+		grid-template-areas:
+			'left top right'
+			'left banner right'
+			'left header right'
+			'left main right'
+			'left footer right'
+			'left bottom right';
+	}
+
+	.donate-banner-area {
+		grid-area: banner;
+	}
+
 	/* Slim window bar across the full width; the side nav starts below it. */
 	.custom-title-bar:has(> main) {
-		grid-template-rows: auto auto auto minmax(0, 1fr) auto auto;
+		grid-template-rows: auto auto auto auto minmax(0, 1fr) auto auto;
 		grid-template-areas:
 			'titlebar titlebar titlebar'
 			'left top right'
+			'left banner right'
 			'left header right'
 			'left main right'
 			'left footer right'

@@ -91,7 +91,11 @@ export {
 	disableSettingsSyncStore,
 	configBackendCache
 } from './backend';
-export { watchHistoryEnabledStore } from './misc';
+export {
+	watchHistoryEnabledStore,
+	donateBannerDismissedYearStore,
+	donateBannerNeverShowStore
+} from './misc';
 export {
 	sponsorBlockStore,
 	sponsorBlockUrlStore,

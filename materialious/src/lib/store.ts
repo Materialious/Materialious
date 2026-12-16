@@ -75,6 +75,8 @@ export {
 	authTokenStore,
 	disableSettingsSyncStore,
 	watchHistoryEnabledStore,
+	donateBannerDismissedYearStore,
+	donateBannerNeverShowStore,
 	filterContentListStore,
 	filterContentUrlStore,
 	filterContentUrlAutoUpdateStore,

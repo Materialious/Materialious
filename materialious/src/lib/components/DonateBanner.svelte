@@ -4,6 +4,11 @@
 
 	const SPONSOR_URL = 'https://github.com/sponsors/WardPearce/';
 
+	// Yearly activity from github.com/Materialious/Materialious, hardcoded rather than
+	// fetched so users' IPs aren't sent to GitHub. PRs exclude bots (Dependabot, Renovate, Weblate).
+	// Update each December; stats are only shown when `year` matches the current year.
+	const STATS = { year: 2026, prs: 251, issues: 331, releases: 135 };
+
 	const now = new Date();
 	const year = now.getFullYear();
 	// Shown from 15 to 31 December (getMonth is zero-based).
@@ -22,7 +27,27 @@
 			<p class="no-margin">
 				{$_('donateBanner.message')}
 			</p>
-			<nav class="center-align wrap small-space top-margin">
+			{#if STATS.year === year}
+				<div
+					class="stats row center-align wrap small-space top-margin small-margin"
+					role="group"
+					aria-label={$_('donateBanner.statsLabel', { year: STATS.year })}
+				>
+					<span class="chip round surface-container-highest">
+						<strong>{STATS.prs}</strong>
+						<small>{$_('donateBanner.prsMerged')}</small>
+					</span>
+					<span class="chip round surface-container-highest">
+						<strong>{STATS.issues}</strong>
+						<small>{$_('donateBanner.issuesClosed')}</small>
+					</span>
+					<span class="chip round surface-container-highest">
+						<strong>{STATS.releases}</strong>
+						<small>{$_('donateBanner.releases')}</small>
+					</span>
+				</div>
+			{/if}
+			<nav class="center-align wrap small-space top-margin small-margin">
 				<a class="button small" href={SPONSOR_URL} target="_blank" referrerpolicy="no-referrer">
 					<span>{$_('donate')}</span>
 				</a>
@@ -32,7 +57,7 @@
 			</nav>
 		</div>
 		<button
-			class="circle transparent small no-margin"
+			class="circle transparent small no-margin m l"
 			aria-label={$_('donateBanner.dismiss')}
 			title={$_('donateBanner.dismiss')}
 			onclick={() => donateBannerDismissedYearStore.set(year)}
@@ -41,3 +66,15 @@
 		</button>
 	</article>
 {/if}
+
+<style>
+	.stats > .chip {
+		gap: 0.25rem;
+		cursor: default;
+	}
+
+	.stats small {
+		font-size: inherit;
+		opacity: 0.75;
+	}
+</style>

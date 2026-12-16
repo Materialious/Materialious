@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { _ } from '#lib/i18n/index';
-	import { donateBannerDismissedYearStore, donateBannerNeverShowStore } from '#lib/store';
+	import { donateBannerDismissedYearStore } from '#lib/store';
 
 	const SPONSOR_URL = 'https://github.com/sponsors/WardPearce/';
 
@@ -9,9 +9,7 @@
 	// Shown from 15 to 31 December (getMonth is zero-based).
 	const inDonationWindow = now.getMonth() === 11 && now.getDate() >= 15;
 
-	const visible = $derived(
-		inDonationWindow && !$donateBannerNeverShowStore && $donateBannerDismissedYearStore !== year
-	);
+	const visible = $derived(inDonationWindow && $donateBannerDismissedYearStore !== year);
 </script>
 
 {#if visible}
@@ -28,8 +26,8 @@
 				<a class="button small" href={SPONSOR_URL} target="_blank" referrerpolicy="no-referrer">
 					<span>{$_('donate')}</span>
 				</a>
-				<button class="small border" onclick={() => donateBannerNeverShowStore.set(true)}>
-					<span>{$_('donateBanner.neverShow')}</span>
+				<button class="small border" onclick={() => donateBannerDismissedYearStore.set(year)}>
+					<span>{$_('donateBanner.maybeNextYear')}</span>
 				</button>
 			</nav>
 		</div>

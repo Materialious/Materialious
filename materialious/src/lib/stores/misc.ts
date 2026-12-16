@@ -14,10 +14,3 @@ export const donateBannerDismissedYearStore: Writable<number> = persist(
 	createStorage(),
 	'donateBannerDismissedYear'
 );
-
-// Set by "Don't ask again" to hide the donation banner for good.
-export const donateBannerNeverShowStore: Writable<boolean> = persist(
-	writable(false),
-	createStorage(),
-	'donateBannerNeverShow'
-);

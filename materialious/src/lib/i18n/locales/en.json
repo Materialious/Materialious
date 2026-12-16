@@ -81,7 +81,7 @@
 	"donateBanner": {
 		"message": "Enjoying Materialious? It's free, open source and ad-free. If it's been useful this year, please consider supporting its development.",
 		"dismiss": "Dismiss",
-		"neverShow": "Don't ask again"
+		"maybeNextYear": "Maybe next year"
 	},
 	"deleteAllHistory": "Delete all history",
 	"skipping": "Skipping",

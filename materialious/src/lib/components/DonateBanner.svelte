@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { _ } from '#lib/i18n/index';
 	import { donateBannerDismissedYearStore } from '#lib/store';
+	import { isAndroidTv } from '#lib/utils';
 
 	const SPONSOR_URL = 'https://github.com/sponsors/WardPearce/';
 
@@ -14,7 +15,10 @@
 	// Shown from 15 to 31 December (getMonth is zero-based).
 	const inDonationWindow = now.getMonth() === 11 && now.getDate() >= 15;
 
-	const visible = $derived(inDonationWindow && $donateBannerDismissedYearStore !== year);
+	// Not shown on Android TV: no easy way to act on a sponsor link from a TV.
+	const visible = $derived(
+		!isAndroidTv() && inDonationWindow && $donateBannerDismissedYearStore !== year
+	);
 </script>
 
 {#if visible}

@@ -78,6 +78,15 @@
 	"searchPlaceholder": "Search",
 	"delete": "Delete",
 	"donate": "Donate",
+	"donateBanner": {
+		"message": "Merry Christmas! Materialious is free and open source. If it's been useful to you, please consider donating. Donations are completely optional, and we only ask around Christmas.",
+		"statsLabel": "This year's stats, excluding bots",
+		"prsMerged": "PRs merged",
+		"issuesClosed": "Issues closed",
+		"releases": "Releases",
+		"dismiss": "Dismiss",
+		"maybeNextYear": "No thank you"
+	},
 	"deleteAllHistory": "Delete all history",
 	"skipping": "Skipping",
 	"skip": "Skip",

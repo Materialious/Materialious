@@ -80,7 +80,7 @@
 	"donate": "Donate",
 	"donateBanner": {
 		"message": "Enjoying Materialious? It's free, open source and ad-free. If it's been useful this year, please consider supporting its development.",
-		"statsLabel": "Materialious in {{year}}",
+		"statsLabel": "This year's stats, excluding bots",
 		"prsMerged": "PRs merged",
 		"issuesClosed": "Issues closed",
 		"releases": "Releases",

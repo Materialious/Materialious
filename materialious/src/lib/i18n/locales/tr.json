@@ -186,7 +186,7 @@
         "uploadDate": "Yüklenme tarihi",
         "duration": "Uzunluk",
         "features": "Özellikler",
-        "sortBy": "Sırala"
+        "sortBy": "Sırala..."
     },
     "contributors": "Katkıda bulunanlar",
     "version": "Sürüm",
@@ -211,6 +211,44 @@
         "unsure": "Emin değilim",
         "required": "Kurulum gerekli",
         "invidiousInfo": "Invidious, kendi sunucunuzda barındırabileceğiniz bir YouTube arayüzüdür.",
-        "localFallbackInfo": "Bir video Invidious'dan yüklenemediği vakit, Materialious videoyu yerel olarak yükler."
+        "localFallbackInfo": "Bir video Invidious'dan yüklenemediği vakit, Materialious videoyu yerel olarak yükler.",
+        "useLocalFallback": "Yerel video oynatımı yedeğini kullanmak istiyorum",
+        "configureInstance": "Oluşumu düzenle",
+        "done": "Bitti"
+    },
+    "downloadedCompletedAndroid": "Dosya, Android İndirilenler klasörüne kaydedildi",
+    "copy": "Panoya kopyala",
+    "loginWithPassword": "Şifreyle giriş yap",
+    "loginWithQuickConnect": "Hızlı bağlanla giriş yap",
+    "usernameTaken": "Bu kullanıcı adı kapılmış",
+    "registrationFailed": "Kayıt işlemi başarısız oldu. Sunucu yapılandırmasını kontrol edin ve tekrar deneyin.",
+    "veryWeak": "Çok zayıf",
+    "weak": "Zayıf",
+    "fair": "Kabul edilebilir",
+    "strong": "Güçlü",
+    "veryStrong": "Çok güçlü",
+    "materialiousBackend": "Materialious arka ucu",
+    "invidiousInstance": "Invidious Oluşumu",
+    "materialiousBackendUrl": "Materialious Oluşumu",
+    "removeMaterialiousBackend": "Materialious oluşumunu kaldır",
+    "materialiousLoginButton": "Materialious hesabıyla giriş yap",
+    "materialiousLogout": "Materialious hesabından çıkış yap",
+    "needRegister": "Kayıt yapmaya ihtiyacım var",
+    "registrationDisabled": "Kayıt işlemi şu anda devre dışıdır, oluşum sahibiyle iletişime geçin.",
+    "invidiousSessionExpired": "Invidious oturumunuz artık geçerli değil. Lütfen tekrar giriş yapın.",
+    "invidiousCheckFailed": "Invidious oturumunuzu kontrol edemedik veya bildirimleri yükleyemedik. Tekrar deneyin.",
+    "verifyingCaptcha": "Doğrulanıyor…",
+    "captchaVerified": "Doğrulandı",
+    "captchaFailed": "Doğrulama başarısız",
+    "markAs": {
+        "watched": "İzlendi olarak işaretle",
+        "unwatched": "İzlenmedi olarak işaretle"
+    },
+    "donateBanner": {
+        "message": "Mutlu Noeller! Materialious özgür ve açık kaynaklıdır. Eğer size faydalı olduysa lütfen bağış yapmayı düşünün. Bağışlar tamamen isteğe bağlıdır ve sadece Noel zamanında talep ediyoruz.",
+        "statsLabel": "Robotlar hariç bu yılın istatistikleri",
+        "issuesClosed": "Kapatılan sorun",
+        "prsMerged": "Birleştirilen PR",
+        "releases": "Çıkan sürüm"
     }
 }

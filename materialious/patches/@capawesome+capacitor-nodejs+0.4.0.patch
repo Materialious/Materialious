@@ -1,9 +1,9 @@
 diff --git a/node_modules/@capawesome/capacitor-nodejs/android/CMakeLists.txt b/node_modules/@capawesome/capacitor-nodejs/android/CMakeLists.txt
 --- a/node_modules/@capawesome/capacitor-nodejs/android/CMakeLists.txt
 +++ b/node_modules/@capawesome/capacitor-nodejs/android/CMakeLists.txt
-@@ -12,5 +12,13 @@ add_library(capacitor-nodejs
+@@ -14,6 +14,14 @@ add_library(capacitor-nodejs
              src/main/cpp/native-lib.cpp
-             ../ios/PluginNative/bridge.cpp)
+             ../ios/Sources/NodejsPluginNative/bridge.cpp)
  
 +# Keep checkout paths out of the native library and its linker build ID.
 +get_filename_component(PLUGIN_ROOT "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
@@ -14,4 +14,5 @@ diff --git a/node_modules/@capawesome/capacitor-nodejs/android/CMakeLists.txt b/
 +target_link_options(capacitor-nodejs PRIVATE "-Wl,--build-id=none")
 +
  include_directories(${LIBNODE_DIR}/include/node)
- include_directories(../ios/PluginNative)
+ include_directories(../ios/Sources/NodejsPluginNative)
+ 

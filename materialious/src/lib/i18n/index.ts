@@ -62,6 +62,8 @@ export async function initI18n(selectedLocale: string = getUserLocale()): Promis
 	const options: InitOptions = {
 		lng: langToLoad,
 		fallbackLng: defaultLocale,
+		// Svelte escapes text output; escaping here double-encodes values (e.g. "/" → "&#x2F;").
+		interpolation: { escapeValue: false },
 		resources: {
 			[langToLoad]: {
 				translation: translations.default || translations
@@ -76,7 +78,7 @@ export async function initI18n(selectedLocale: string = getUserLocale()): Promis
 
 	locale.set(langToLoad);
 
-	_.set(i18next.t.bind(i18next));
+	_.set((key: string, options?: any) => i18next.t(key, options) as string);
 
 	await loadDayjsLocale(selectedLocale);
 

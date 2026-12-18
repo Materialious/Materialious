@@ -12,6 +12,8 @@ import android.webkit.WebSettings;
 import android.util.Rational;
 
 
+import androidx.activity.EdgeToEdge;
+
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebViewClient;
 import java.util.regex.Pattern;
@@ -51,6 +53,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AndroidTv.class);
         registerPlugin(AndroidPictureInPicture.class);
         super.onCreate(savedInstanceState);
+        EdgeToEdge.enable(this);
         if (getBridge() == null) return;
         getBridge().setWebViewClient(new BridgeWebViewClient(getBridge()) {
             @Override

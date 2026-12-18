@@ -3,7 +3,7 @@
 `npm install` and `npm ci` apply these patches through `postinstall` using
 `patch-package --error-on-fail`.
 
-## @capawesome/capacitor-nodejs 0.2.0
+## @capawesome/capacitor-nodejs 0.4.0
 
 Normalize native source paths and omit the linker-generated Build ID so the
 Android JNI library is byte-identical across checkout directories.

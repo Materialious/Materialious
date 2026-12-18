@@ -47,6 +47,20 @@ jobs:
           java-version: "21"
           cache: "gradle"
 
+      - name: Install Android NDK
+        env:
+          NDK_VERSION: "28.2.13676358" # AGP 9.4.1 default, needed by @capawesome/capacitor-nodejs
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          for attempt in 1 2 3 4 5; do
+            if [ -f "$ANDROID_HOME/ndk/$NDK_VERSION/source.properties" ]; then exit 0; fi
+            rm -rf "$ANDROID_HOME/ndk/$NDK_VERSION"
+            yes | "$sdkmanager" --install "ndk;$NDK_VERSION" > /dev/null && continue
+            echo "NDK install attempt $attempt failed, retrying in $((attempt * 10))s"
+            sleep $((attempt * 10))
+          done
+          test -f "$ANDROID_HOME/ndk/$NDK_VERSION/source.properties"
+
       - name: Build App
         run: |
           bash gradlew assembleRelease

@@ -8,8 +8,8 @@ on:
       - closed
     paths-ignore:
       - "**/*.md"
-      - "./fastline/**"
-      - "./materialious/src/lib/i18n/**"
+      - "fastlane/**"
+      - "materialious/src/lib/i18n/**"
 
   workflow_dispatch:
 
@@ -20,7 +20,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v4
       - name: Set up Docker Buildx

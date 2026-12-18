@@ -34,14 +34,24 @@ const config: CapacitorConfig = {
 	appId: 'us.materialio.app',
 	appName: 'Materialious',
 	webDir: 'build',
+	// Only the TV edition ships a Cordova plugin. Keep the Cordova module in
+	// both editions so the Gradle project and the preBuild check stay identical.
+	forceCordovaInclusion: true,
 	android: {
 		includePlugins: [
 			...Object.keys(pkg.dependencies ?? {}),
-			...Object.keys(pkg.devDependencies ?? {}).filter((name) => name !== 'cordova-plugin-apkupdater'),
+			...Object.keys(pkg.devDependencies ?? {}).filter(
+				(name) => name !== 'cordova-plugin-apkupdater'
+			),
 			...(androidTvBuild ? ['cordova-plugin-apkupdater'] : [])
 		]
 	},
 	plugins: {
+		// Capacitor 9 defaults to 'native'; the app relies on the injected
+		// --safe-area-inset-* CSS variables.
+		SystemBars: {
+			insetsHandling: 'css'
+		},
 		Nodejs: {
 			nodeDir: 'nodejsAndroid'
 		}

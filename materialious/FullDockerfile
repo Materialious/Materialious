@@ -9,6 +9,9 @@ RUN npm install --legacy-peer-deps
 ENV PUBLIC_BUILD_WITH_BACKEND="true"
 
 RUN npm run build
+# Drops devDependencies from the runtime image. Keep package.json split accordingly:
+# dependencies = server runtime imports + Capacitor plugins (Android prunes before Gradle),
+# devDependencies = browser-only packages (Vite bundles them into build/client).
 RUN npm prune --omit=dev --legacy-peer-deps
 
 FROM node:26-alpine

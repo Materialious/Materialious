@@ -1,6 +1,6 @@
 {
 	"name": "Materialious",
-	"version": "1.19.14",
+	"version": "1.19.15",
 	"description": "Modern material design for YouTube and Invidious.",
 	"desktopName": "us.materialio.Materialious",
 	"build": {
@@ -46,13 +46,15 @@
 		"youtubei.js": "^18.3.0"
 	},
 	"devDependencies": {
+		"@capacitor/cli": "^9.2.0",
 		"electron": "^45.5.0",
 		"electron-builder": "^26.18.0",
 		"electron-rebuild": "^3.2.9",
 		"typescript": "^7.0.2"
 	},
 	"overrides": {
-		"tar": "7.5.22"
+		"tar": "^8.1.9",
+		"semver": "^7.8.6"
 	},
 	"keywords": [
 		"capacitor",

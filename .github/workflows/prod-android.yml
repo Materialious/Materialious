@@ -19,9 +19,9 @@ jobs:
         working-directory: ./materialious/android
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
 
@@ -41,11 +41,25 @@ jobs:
         run: cd ../ && npm prune --omit=dev
 
       - name: Setup JDK
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           distribution: "zulu"
           java-version: "21"
           cache: "gradle"
+
+      - name: Install Android NDK
+        env:
+          NDK_VERSION: "28.2.13676358" # AGP 9.4.1 default, needed by @capawesome/capacitor-nodejs
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          for attempt in 1 2 3 4 5; do
+            if [ -f "$ANDROID_HOME/ndk/$NDK_VERSION/source.properties" ]; then exit 0; fi
+            rm -rf "$ANDROID_HOME/ndk/$NDK_VERSION"
+            yes | "$sdkmanager" --install "ndk;$NDK_VERSION" > /dev/null && continue
+            echo "NDK install attempt $attempt failed, retrying in $((attempt * 10))s"
+            sleep $((attempt * 10))
+          done
+          test -f "$ANDROID_HOME/ndk/$NDK_VERSION/source.properties"
 
       - name: Build App
         run: |
@@ -103,7 +117,7 @@ jobs:
           done
 
       - name: Save Android artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: android-${{ matrix.edition }}
           path: materialious/android/app/release/*-signed.*

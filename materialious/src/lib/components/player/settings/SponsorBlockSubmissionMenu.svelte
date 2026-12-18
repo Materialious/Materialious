@@ -2,11 +2,12 @@
 	import { addToast } from '#lib/components/Toast.svelte';
 	import { _ } from '#lib/i18n/index';
 	import {
-		createSponsorBlockClient,
-		getOrCreateSponsorBlockUserID,
-		type DraftSegment
+		submitSponsorBlockSegments,
+		verifySponsorBlockSubmission,
+		type DraftSegment,
+		type SponsorBlockSubmissionReceipt
 	} from '#lib/sponsorblock';
-	import { type Category, type LocalSegment } from 'sponsorblock-api';
+	import { type Category } from 'sponsorblock-api';
 
 	const sponsorCategories: { name: string; category: Category }[] = [
 		{ name: $_('layout.sponsors.sponsor'), category: 'sponsor' },
@@ -26,7 +27,9 @@
 		segments = $bindable(),
 		segmentStart = $bindable(),
 		selectedSegmentIndex = $bindable(),
-		isSubmitting = $bindable()
+		isSubmitting = $bindable(),
+		pendingSubmission = $bindable(),
+		onSubmitted
 	}: {
 		playerElement: HTMLMediaElement;
 		videoID: string;
@@ -34,9 +37,12 @@
 		segmentStart: number | undefined;
 		selectedSegmentIndex: number | undefined;
 		isSubmitting: boolean;
+		pendingSubmission: SponsorBlockSubmissionReceipt | undefined;
+		onSubmitted: (videoID: string) => void;
 	} = $props();
 
 	let submitError: string | undefined = $state(undefined);
+	const hasPendingSubmission = $derived(pendingSubmission?.videoID === videoID);
 	const isCreatingSegment = $derived(segmentStart !== undefined);
 	const allSegmentsDefined = $derived(
 		segments.length > 0 && segments.every((segment) => segment.category !== undefined)
@@ -108,50 +114,54 @@
 		}));
 	}
 
+	async function checkSubmission(receipt: SponsorBlockSubmissionReceipt) {
+		const verification = await verifySponsorBlockSubmission(receipt);
+		console.debug('SponsorBlock submission verification:', verification);
+
+		if (videoID !== receipt.videoID || pendingSubmission !== receipt) return;
+
+		if (verification.confirmed.length !== receipt.segments.length) {
+			submitError = $_('layout.sponsors.submissionUnconfirmed');
+			addToast({ data: { text: submitError } });
+			return;
+		}
+
+		pendingSubmission = undefined;
+		submitError = undefined;
+		clearSegments();
+		menuState = 'root';
+		addToast({ data: { text: $_('layout.sponsors.segmentsSubmitted') } });
+		onSubmitted(receipt.videoID);
+	}
+
 	async function submitSegments() {
-		if (!allSegmentsDefined || isSubmitting) return;
+		if (isSubmitting || (!hasPendingSubmission && !allSegmentsDefined)) return;
 
 		submitError = undefined;
 		isSubmitting = true;
+		const submittedVideoID = videoID;
 
 		try {
-			const userID = getOrCreateSponsorBlockUserID();
-			const sponsorBlock = createSponsorBlockClient(userID);
+			if (!hasPendingSubmission) {
+				const receipt = await submitSponsorBlockSegments(
+					submittedVideoID,
+					segments,
+					playerElement.duration
+				);
+				console.debug('SponsorBlock submission receipt:', { videoID: receipt.videoID, segments: receipt.segments });
+				if (videoID !== submittedVideoID) return;
+				pendingSubmission = receipt;
+			}
 
-			const localSegments: LocalSegment[] = segments.map((segment) => {
-				if (!segment.category) {
-					throw new Error($_('layout.sponsors.allSegmentsNeedCategory'));
-				}
-
-				return {
-					startTime: Math.min(segment.startTime, segment.endTime),
-					endTime: Math.max(segment.startTime, segment.endTime),
-					category: segment.category
-				};
-			});
-
-			await sponsorBlock.postSegments(videoID, ...localSegments);
-
-			clearSegments();
-
-			menuState = 'root';
-
-			addToast({
-				data: {
-					text: $_('layout.sponsors.segmentsSubmitted')
-				}
-			});
+			// A subsequent click only checks the receipt.
+			if (pendingSubmission) await checkSubmission(pendingSubmission);
 		} catch (error) {
+			if (videoID !== submittedVideoID) return;
 			submitError =
 				error instanceof Error ? error.message : $_('layout.sponsors.failedToSubmitSegments');
-
-			addToast({
-				data: {
-					text: submitError
-				}
-			});
+			addToast({ data: { text: submitError } });
 		} finally {
-			isSubmitting = false;
+			if (videoID === submittedVideoID) isSubmitting = false;
 		}
 	}
 
@@ -208,7 +218,32 @@
 	<i>block</i>
 
 	<menu class="no-wrap mobile player-settings sponsorblock-menu" inert={isSubmitting}>
-		{#if menuState === 'submission'}
+		{#if hasPendingSubmission}
+			<li role="presentation" style="white-space: normal; height: auto;">
+				<span>{submitError ?? $_('layout.sponsors.submissionUnconfirmed')}</span>
+			</li>
+			<li role="presentation" onclick={(event) => {
+				event.preventDefault();
+				event.stopPropagation();
+				void submitSegments();
+			}}>
+				<nav class="no-wrap" style="width: 100%;">
+					<i>{isSubmitting ? 'hourglass_empty' : 'refresh'}</i>
+					{isSubmitting ? $_('layout.sponsors.checkingSubmission') : $_('layout.sponsors.checkSubmission')}
+				</nav>
+			</li>
+			<li role="presentation" onclick={() => {
+				pendingSubmission = undefined;
+				submitError = undefined;
+				clearSegments();
+				menuState = 'root';
+			}}>
+				<nav class="no-wrap" style="width: 100%;">
+					<i>delete</i>
+					{$_('layout.sponsors.discardDrafts')}
+				</nav>
+			</li>
+		{:else if menuState === 'submission'}
 			<li role="presentation" onclick={() => (menuState = 'root')}>
 				<i>arrow_back</i>
 				{$_('layout.sponsors.back')}

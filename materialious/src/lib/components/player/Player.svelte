@@ -57,7 +57,7 @@
 	import { isAndroidTv, isMobile } from '#lib/utils';
 	import { isUnrestrictedPlatform, isYTBackend } from '#lib/backend';
 	import { isOwnBackend } from '#lib/shared/index';
-	import type { DraftSegment } from '#lib/sponsorblock';
+	import type { DraftSegment, SponsorBlockSubmissionReceipt } from '#lib/sponsorblock';
 	import SponsorBlockSubmissionMenu from './settings/SponsorBlockSubmissionMenu.svelte';
 	import Settings, { setActiveAudioTrack, setActiveVideoTrack } from './settings/Settings.svelte';
 	import CaptionSettings from './settings/CaptionSettings.svelte';
@@ -132,12 +132,28 @@
 	let draftSegmentStartTime: number | undefined = $state(undefined);
 	let selectedDraftSegmentIndex: number | undefined = $state(undefined);
 	let submittingDraftSegments = $state(false);
+	let pendingSponsorBlockSubmission: SponsorBlockSubmissionReceipt | undefined = $state.raw(undefined);
+	let draftVideoID: string | undefined;
+
+	$effect(() => {
+		// Drafts and receipts belong to a single video, never the next one.
+		const videoID = data.video.videoId;
+		if (draftVideoID === videoID) return;
+		draftVideoID = videoID;
+		draftSegments = [];
+		draftSegmentStartTime = undefined;
+		selectedDraftSegmentIndex = undefined;
+		pendingSponsorBlockSubmission = undefined;
+		submittingDraftSegments = false;
+	});
 
 	$effect(() => {
 		if (!$sponsorBlockSegmentSubmissionsEnabledStore) {
 			draftSegments = [];
 			draftSegmentStartTime = undefined;
 			selectedDraftSegmentIndex = undefined;
+			pendingSponsorBlockSubmission = undefined;
+			submittingDraftSegments = false;
 		}
 	});
 
@@ -196,6 +212,7 @@
 	let sabrSegmentActivityAt = 0;
 	let playerLoadedListenerAdded = false;
 	let sponsorSkipListenerAdded = false;
+	let sponsorSkipRequestID = 0;
 
 	const STALL_CHECK_INTERVAL_MS = 1_000;
 	const IDLE_SABR_STALL_TIMEOUT_MS = 2_000;
@@ -341,21 +358,29 @@
 	}
 
 	async function setupSponsorSkip() {
-		if (!$sponsorBlockUrlStore || !$sponsorBlockCategoriesStore || !$sponsorBlockStore) return;
+		if (
+			isDestroyed ||
+			!$sponsorBlockUrlStore ||
+			!$sponsorBlockCategoriesStore ||
+			!$sponsorBlockStore
+		)
+			return;
 		const categories = Object.keys($sponsorBlockCategoriesStore) as Category[];
 		if (!categories.length) return;
 
 		const videoId = data.video.videoId;
+		const requestID = ++sponsorSkipRequestID;
 		try {
 			const sponsorBlock = new SponsorBlock('', { baseURL: $sponsorBlockUrlStore });
 			const fetched = await sponsorBlock.getSegments(videoId, categories);
-			if (isDestroyed || data.video.videoId !== videoId) return;
+			if (isDestroyed || data.video.videoId !== videoId || requestID !== sponsorSkipRequestID)
+				return;
 			segments = fetched;
 		} catch (error) {
 			console.error('Sponsorskip errored with:', error);
 		}
 
-		if (sponsorSkipListenerAdded || !playerElement) return;
+		if (isDestroyed || sponsorSkipListenerAdded || !playerElement) return;
 		sponsorSkipListenerAdded = true;
 		playerElement.addEventListener('timeupdate', () => {
 			if (playerElement && !embed) checkSponsorSegment(playerElement.currentTime);
@@ -1904,6 +1929,10 @@
 										bind:segmentStart={draftSegmentStartTime}
 										bind:selectedSegmentIndex={selectedDraftSegmentIndex}
 										bind:isSubmitting={submittingDraftSegments}
+										bind:pendingSubmission={pendingSponsorBlockSubmission}
+										onSubmitted={(videoID) => {
+											if (!isDestroyed && data.video.videoId === videoID) void setupSponsorSkip();
+										}}
 									/>
 								{/if}
 								<Settings

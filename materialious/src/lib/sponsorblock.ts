@@ -1,5 +1,6 @@
 import { SponsorBlock, type Category } from 'sponsorblock-api';
 import { get } from 'svelte/store';
+import { getPublicEnv } from './env';
 import { sponsorBlockUrlStore, sponsorBlockUserIDStore } from './store';
 
 export type DraftSegment = {
@@ -7,6 +8,29 @@ export type DraftSegment = {
 	endTime: number;
 	category?: Category;
 };
+
+export type SubmittedSegment = {
+	UUID: string;
+	category: Category;
+	segment: [number, number];
+};
+
+export type SponsorBlockSubmissionReceipt = {
+	videoID: string;
+	baseURL: string;
+	segments: SubmittedSegment[];
+};
+
+export type SponsorBlockVerification = {
+	confirmed: string[];
+	notFound: string[];
+	unavailable: string[];
+};
+
+function sponsorBlockUserAgent(): string {
+	const version = getPublicEnv('APP_VERSION');
+	return version ? `Materialious/${version}` : 'Materialious';
+}
 
 /**
  * Generates an identifier compatible with SponsorBlock's user-ID format.
@@ -48,6 +72,157 @@ export function createSponsorBlockClient(userID = getOrCreateSponsorBlockUserID(
 		baseURL,
 		userAgent: 'Materialious'
 	});
+}
+
+/**
+ * Submit directly because sponsorblock-api does not send the video duration
+ * or expose the response containing the server-generated segment UUIDs.
+ */
+export async function submitSponsorBlockSegments(
+	videoID: string,
+	segments: DraftSegment[],
+	videoDuration: number,
+	userID = getOrCreateSponsorBlockUserID()
+): Promise<SponsorBlockSubmissionReceipt> {
+	const configuredBaseURL = get(sponsorBlockUrlStore)?.trim();
+
+	if (!configuredBaseURL) {
+		throw new Error('SponsorBlock URL is not configured');
+	}
+
+	if (!Number.isFinite(videoDuration) || videoDuration <= 0) {
+		throw new Error('Invalid video duration');
+	}
+
+	if (!segments.length) {
+		throw new Error('No segments to submit');
+	}
+
+	const baseURL = configuredBaseURL.endsWith('/') ? configuredBaseURL : `${configuredBaseURL}/`;
+	const url = new URL('api/skipSegments', baseURL);
+	const clamp = (time: number) => Math.max(0, Math.min(time, videoDuration));
+
+	const payload = {
+		videoID,
+		userID,
+		videoDuration,
+		service: 'YouTube',
+		userAgent: sponsorBlockUserAgent(),
+		segments: segments.map(({ startTime, endTime, category }) => {
+			if (!category) {
+				throw new Error('Segment category is missing');
+			}
+
+			if (!Number.isFinite(startTime) || !Number.isFinite(endTime)) {
+				throw new Error('Invalid segment timestamps');
+			}
+
+			const start = clamp(Math.min(startTime, endTime));
+			const end = clamp(Math.max(startTime, endTime));
+
+			if (end <= start) {
+				throw new Error('Invalid segment timestamps');
+			}
+
+			return {
+				segment: [start, end],
+				category,
+				actionType: 'skip',
+				description: ''
+			};
+		})
+	};
+
+	const response = await fetch(url, {
+		method: 'POST',
+		headers: {
+			Accept: 'application/json',
+			'Content-Type': 'application/json'
+		},
+		body: JSON.stringify(payload)
+	});
+
+	if (!response.ok) {
+		const message = (await response.text()).trim();
+
+		throw new Error(message || `SponsorBlock submission failed with status ${response.status}`);
+	}
+
+	// Do not treat a successful HTTP status as proof of persistence.
+	const invalidReceipt = () =>
+		new Error('SponsorBlock acknowledged the request but returned an invalid receipt. Check the submission before trying again.');
+	let submitted: unknown;
+	try {
+		submitted = await response.json();
+	} catch {
+		throw invalidReceipt();
+	}
+	if (
+		!Array.isArray(submitted) ||
+		submitted.length !== payload.segments.length ||
+		!submitted.every((segment) =>
+			segment &&
+			typeof segment.UUID === 'string' &&
+			segment.UUID.length > 0 &&
+			typeof segment.category === 'string' &&
+			Array.isArray(segment.segment) &&
+			segment.segment.length === 2 &&
+			segment.segment.every((time: unknown) => typeof time === 'number' && Number.isFinite(time))
+		) ||
+		new Set(submitted.map((segment) => segment.UUID)).size !== submitted.length
+	) {
+		throw invalidReceipt();
+	}
+
+	return { videoID, baseURL, segments: submitted as SubmittedSegment[] };
+}
+
+/**
+ * Check a receipt against the same instance that accepted it. This is a read-only
+ * check, not a second submission. A missing row is not proof of a specific cause.
+ */
+export async function verifySponsorBlockSubmission(
+	receipt: SponsorBlockSubmissionReceipt
+): Promise<SponsorBlockVerification> {
+	const result: SponsorBlockVerification = { confirmed: [], notFound: [], unavailable: [] };
+
+	// Individual lookups avoid the API's 10-UUID limit and ambiguous partial results.
+	for (const { UUID } of receipt.segments) {
+		const url = new URL('api/segmentInfo', receipt.baseURL);
+		url.searchParams.set('UUID', UUID);
+
+		const controller = new AbortController();
+		const timeout = setTimeout(() => controller.abort(), 8000);
+		try {
+			const response = await fetch(url, {
+				headers: { Accept: 'application/json' },
+				cache: 'no-store',
+				signal: controller.signal
+			});
+
+			if (response.status === 400) {
+				result.notFound.push(UUID);
+			} else if (response.ok) {
+				const rows: unknown = await response.json();
+				if (
+					Array.isArray(rows) &&
+					rows.some((row) => row?.UUID === UUID && row.videoID === receipt.videoID)
+				) {
+					result.confirmed.push(UUID);
+				} else {
+					result.unavailable.push(UUID);
+				}
+			} else {
+				result.unavailable.push(UUID);
+			}
+		} catch {
+			result.unavailable.push(UUID);
+		} finally {
+			clearTimeout(timeout);
+		}
+	}
+
+	return result;
 }
 
 export async function getSponsorBlockUsername(client?: SponsorBlock): Promise<string> {

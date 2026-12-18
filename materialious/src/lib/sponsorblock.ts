@@ -150,7 +150,9 @@ export async function submitSponsorBlockSegments(
 
 	// Do not treat a successful HTTP status as proof of persistence.
 	const invalidReceipt = () =>
-		new Error('SponsorBlock acknowledged the request but returned an invalid receipt. Check the submission before trying again.');
+		new Error(
+			'SponsorBlock acknowledged the request but returned an invalid receipt. Check the submission before trying again.'
+		);
 	let submitted: unknown;
 	try {
 		submitted = await response.json();
@@ -160,14 +162,15 @@ export async function submitSponsorBlockSegments(
 	if (
 		!Array.isArray(submitted) ||
 		submitted.length !== payload.segments.length ||
-		!submitted.every((segment) =>
-			segment &&
-			typeof segment.UUID === 'string' &&
-			segment.UUID.length > 0 &&
-			typeof segment.category === 'string' &&
-			Array.isArray(segment.segment) &&
-			segment.segment.length === 2 &&
-			segment.segment.every((time: unknown) => typeof time === 'number' && Number.isFinite(time))
+		!submitted.every(
+			(segment) =>
+				segment &&
+				typeof segment.UUID === 'string' &&
+				segment.UUID.length > 0 &&
+				typeof segment.category === 'string' &&
+				Array.isArray(segment.segment) &&
+				segment.segment.length === 2 &&
+				segment.segment.every((time: unknown) => typeof time === 'number' && Number.isFinite(time))
 		) ||
 		new Set(submitted.map((segment) => segment.UUID)).size !== submitted.length
 	) {

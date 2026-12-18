@@ -132,7 +132,8 @@
 	let draftSegmentStartTime: number | undefined = $state(undefined);
 	let selectedDraftSegmentIndex: number | undefined = $state(undefined);
 	let submittingDraftSegments = $state(false);
-	let pendingSponsorBlockSubmission: SponsorBlockSubmissionReceipt | undefined = $state.raw(undefined);
+	let pendingSponsorBlockSubmission: SponsorBlockSubmissionReceipt | undefined =
+		$state.raw(undefined);
 	let draftVideoID: string | undefined;
 
 	$effect(() => {

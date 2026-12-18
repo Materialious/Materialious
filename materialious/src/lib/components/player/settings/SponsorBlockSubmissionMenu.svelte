@@ -148,7 +148,10 @@
 					segments,
 					playerElement.duration
 				);
-				console.debug('SponsorBlock submission receipt:', { videoID: receipt.videoID, segments: receipt.segments });
+				console.debug('SponsorBlock submission receipt:', {
+					videoID: receipt.videoID,
+					segments: receipt.segments
+				});
 				if (videoID !== submittedVideoID) return;
 				pendingSubmission = receipt;
 			}
@@ -222,22 +225,30 @@
 			<li role="presentation" style="white-space: normal; height: auto;">
 				<span>{submitError ?? $_('layout.sponsors.submissionUnconfirmed')}</span>
 			</li>
-			<li role="presentation" onclick={(event) => {
-				event.preventDefault();
-				event.stopPropagation();
-				void submitSegments();
-			}}>
+			<li
+				role="presentation"
+				onclick={(event) => {
+					event.preventDefault();
+					event.stopPropagation();
+					void submitSegments();
+				}}
+			>
 				<nav class="no-wrap" style="width: 100%;">
 					<i>{isSubmitting ? 'hourglass_empty' : 'refresh'}</i>
-					{isSubmitting ? $_('layout.sponsors.checkingSubmission') : $_('layout.sponsors.checkSubmission')}
+					{isSubmitting
+						? $_('layout.sponsors.checkingSubmission')
+						: $_('layout.sponsors.checkSubmission')}
 				</nav>
 			</li>
-			<li role="presentation" onclick={() => {
-				pendingSubmission = undefined;
-				submitError = undefined;
-				clearSegments();
-				menuState = 'root';
-			}}>
+			<li
+				role="presentation"
+				onclick={() => {
+					pendingSubmission = undefined;
+					submitError = undefined;
+					clearSegments();
+					menuState = 'root';
+				}}
+			>
 				<nav class="no-wrap" style="width: 100%;">
 					<i>delete</i>
 					{$_('layout.sponsors.discardDrafts')}

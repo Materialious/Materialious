@@ -45,7 +45,6 @@ import {
 	engineMaxConcurrentChannelsStore,
 	engineCooldownYTStore,
 	engineCullYTStore,
-	interfaceAllowInsecureRequests,
 	interfaceCustomTitleBar,
 	interfaceAndroidUseNativeShare,
 	playerAndroidPauseOnNetworkChange,
@@ -395,12 +394,6 @@ function registerBackendStores() {
 		name: 'engineCullYT',
 		store: engineCullYTStore,
 		schema: zNumber
-	});
-	persistedStores.push({
-		name: 'allowInsecureRequests',
-		store: interfaceAllowInsecureRequests,
-		schema: zString,
-		excludeFromBookmarklet: true
 	});
 	persistedStores.push({
 		name: 'androidUseNativeShare',

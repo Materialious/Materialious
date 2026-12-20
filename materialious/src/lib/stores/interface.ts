@@ -79,8 +79,15 @@ export const interfaceSearchHistoryEnabled = persist(
 	createStorage(),
 	'searchHistoryEnabled'
 );
-export const interfaceAllowInsecureRequests = persist(
-	writable(false),
+// This device preference controls TLS verification. Older account syncs could save strings here.
+const allowInsecureRequests = writable(false);
+export const interfaceAllowInsecureRequests = persist<boolean>(
+	{
+		...allowInsecureRequests,
+		set(value) {
+			allowInsecureRequests.set(value === true);
+		}
+	},
 	createStorage(),
 	'allowInsecureRequests'
 );

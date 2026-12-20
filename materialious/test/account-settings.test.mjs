@@ -121,3 +121,15 @@ test('Materialious account sync preserves the Android TLS preference', async () 
 	assert.ok(!accountReads.includes(preference));
 	assert.ok(!accountWrites.includes(preference));
 });
+
+test('every account-synced setting survives a round trip through its schema', async () => {
+	const { persistedStores } = await import('../src/lib/externalSettings/settings.ts');
+	stores.engineFallbacksStore.set(['youtubejs', 'invidious']);
+
+	for (const { name, store, schema, serialize: toAccount } of persistedStores) {
+		const value = get(store);
+		if (value === undefined || value === null) continue;
+		const synced = toAccount ? toAccount(value) : value.toString();
+		assert.deepStrictEqual(settings.parseWithSchema(schema, synced), value, name);
+	}
+});

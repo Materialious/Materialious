@@ -378,7 +378,8 @@ function registerBackendStores() {
 	persistedStores.push({
 		name: 'engineFallbacks',
 		store: engineFallbacksStore,
-		schema: zArray
+		schema: zArray,
+		serialize: JSON.stringify
 	});
 	persistedStores.push({
 		name: 'engineMaxConcurrentChannels',
@@ -398,7 +399,7 @@ function registerBackendStores() {
 	persistedStores.push({
 		name: 'androidUseNativeShare',
 		store: interfaceAndroidUseNativeShare,
-		schema: zString,
+		schema: zBoolean,
 		excludeFromBookmarklet: true
 	});
 	persistedStores.push({

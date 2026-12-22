@@ -65,7 +65,7 @@
 		"media-captions": "^0.0.18",
 		"melt": "^0.44.0",
 		"mousetrap": "^1.6.5",
-		"papaparse": "^5.7.0",
+		"papaparse": "^5.7.1",
 		"patch-package": "^8.0.1",
 		"prettier": "^3.10.1",
 		"prettier-plugin-svelte": "^3.5.0",

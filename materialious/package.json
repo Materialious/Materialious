@@ -111,7 +111,7 @@
 		"libsodium-wrappers-sumo": "^0.8.4",
 		"mariadb": "^3.5.4",
 		"mediabunny": "^1.66.5",
-		"mysql2": "^3.24.6",
+		"mysql2": "^3.27.0",
 		"otplib": "^13.6.0",
 		"pg": "^8.23.1",
 		"pg-hstore": "^2.3.4",

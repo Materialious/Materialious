@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { _ } from '#lib/i18n/index';
 	import { get } from 'svelte/store';
-	import { ensureNoTrailingSlash } from '#lib/utils';
+	import { ensureNoTrailingSlash, isAndroidTv } from '#lib/utils';
 	import {
 		sponsorBlockCategoriesStore,
 		sponsorBlockDisplayToastStore,
@@ -16,6 +16,8 @@
 		setSponsorBlockUsername,
 		sponsorBlockCategories
 	} from '#lib/sponsorblock';
+
+	const supportsSegmentSubmissions = !isAndroidTv();
 
 	let sponsorBlockInstance = $state(get(sponsorBlockUrlStore));
 	let sponsorBlockUsername = $state('');
@@ -77,6 +79,8 @@
 	}
 
 	$effect(() => {
+		if (!supportsSegmentSubmissions) return;
+
 		if (!$sponsorBlockSegmentSubmissionsEnabledStore) {
 			loadedIdentityKey = undefined;
 			return;
@@ -155,21 +159,23 @@
 	</label>
 </nav>
 
-<nav class="no-padding">
-	<div class="max">
-		<p>{$_('layout.sponsors.enableSegmentSubmissions')}</p>
-	</div>
-	<label class="switch">
-		<input
-			bind:checked={$sponsorBlockSegmentSubmissionsEnabledStore}
-			type="checkbox"
-			role="switch"
-		/>
-		<span></span>
-	</label>
-</nav>
+{#if supportsSegmentSubmissions}
+	<nav class="no-padding">
+		<div class="max">
+			<p>{$_('layout.sponsors.enableSegmentSubmissions')}</p>
+		</div>
+		<label class="switch">
+			<input
+				bind:checked={$sponsorBlockSegmentSubmissionsEnabledStore}
+				type="checkbox"
+				role="switch"
+			/>
+			<span></span>
+		</label>
+	</nav>
+{/if}
 
-{#if $sponsorBlockSegmentSubmissionsEnabledStore}
+{#if supportsSegmentSubmissions && $sponsorBlockSegmentSubmissionsEnabledStore}
 	<form
 		onsubmit={(event: SubmitEvent) => {
 			event.preventDefault();

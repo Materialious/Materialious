@@ -8,6 +8,7 @@
 		backendInUseStore
 	} from '#lib/store';
 	import { useEngineFallback, type EngineFallback } from '#lib/api/misc';
+	import { isAndroidTv } from '#lib/platform';
 	import { get } from 'svelte/store';
 
 	const engineFallbacks: EngineFallback[] = [
@@ -20,6 +21,9 @@
 		'Video',
 		'Playlist'
 	];
+	const availableFallbacks = engineFallbacks.filter(
+		(fallback) => fallback !== 'Comments' || !isAndroidTv()
+	);
 
 	function enableFallback(event: Event) {
 		if (!event.target) return;
@@ -86,7 +90,7 @@
 	</div>
 {:else}
 	<h3>{$_('layout.backendEngine.fallbacks')}</h3>
-	{#each engineFallbacks as fallback (fallback)}
+	{#each availableFallbacks as fallback (fallback)}
 		<nav class="no-padding">
 			<div class="max">
 				<p>{fallback}</p>

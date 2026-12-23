@@ -31,6 +31,7 @@
 	} from '../../store';
 	import { playbackRates } from '#lib/player/index';
 	import { isUnrestrictedPlatform } from '#lib/backend';
+	import { isAndroidTv } from '#lib/platform';
 	import ComboBox from '../ComboBox.svelte';
 
 	const canChooseLocal = $derived($backendInUseStore === 'ivg' && isUnrestrictedPlatform());
@@ -164,22 +165,24 @@
 	</nav>
 </div>
 
-<div class="field no-margin">
-	<nav class="no-padding">
-		<div class="max">
-			<div>{$_('layout.player.miniPlayer')}</div>
-		</div>
-		<label class="switch" tabindex="0">
-			<input
-				type="checkbox"
-				bind:checked={$playerMiniplayerEnabled}
-				onclick={() => playerMiniplayerEnabled.set(!$playerMiniplayerEnabled)}
-				role="switch"
-			/>
-			<span></span>
-		</label>
-	</nav>
-</div>
+{#if !isAndroidTv()}
+	<div class="field no-margin">
+		<nav class="no-padding">
+			<div class="max">
+				<div>{$_('layout.player.miniPlayer')}</div>
+			</div>
+			<label class="switch" tabindex="0">
+				<input
+					type="checkbox"
+					bind:checked={$playerMiniplayerEnabled}
+					onclick={() => playerMiniplayerEnabled.set(!$playerMiniplayerEnabled)}
+					role="switch"
+				/>
+				<span></span>
+			</label>
+		</nav>
+	</div>
+{/if}
 
 <div class="field no-margin">
 	<nav class="no-padding">
@@ -215,24 +218,26 @@
 	</nav>
 </div>
 
-<div class="field no-margin">
-	<nav class="no-padding">
-		<div class="max">
-			<div>{$_('layout.watchOnYouTubeButton')}</div>
-		</div>
-		<label class="switch" tabindex="0">
-			<input
-				type="checkbox"
-				bind:checked={$interfaceWatchOnYouTubeButton}
-				onclick={() => interfaceWatchOnYouTubeButton.set(!$interfaceWatchOnYouTubeButton)}
-				role="switch"
-			/>
-			<span></span>
-		</label>
-	</nav>
-</div>
+{#if !isAndroidTv()}
+	<div class="field no-margin">
+		<nav class="no-padding">
+			<div class="max">
+				<div>{$_('layout.watchOnYouTubeButton')}</div>
+			</div>
+			<label class="switch" tabindex="0">
+				<input
+					type="checkbox"
+					bind:checked={$interfaceWatchOnYouTubeButton}
+					onclick={() => interfaceWatchOnYouTubeButton.set(!$interfaceWatchOnYouTubeButton)}
+					role="switch"
+				/>
+				<span></span>
+			</label>
+		</nav>
+	</div>
+{/if}
 
-{#if Capacitor.getPlatform() === 'android'}
+{#if Capacitor.getPlatform() === 'android' && !isAndroidTv()}
 	<div class="field no-margin">
 		<nav class="no-padding">
 			<div class="max" id="android-auto-fullscreen-label">{$_('layout.player.autoFullscreen')}</div>
@@ -368,22 +373,24 @@
 	</div>
 {/if}
 
-<div class="field no-margin m l">
-	<nav class="no-padding">
-		<div class="max">
-			<div>{$_('layout.player.theatreModeByDefault')}</div>
-		</div>
-		<label class="switch" tabindex="0">
-			<input
-				type="checkbox"
-				bind:checked={$playerTheatreModeByDefaultStore}
-				onclick={() => playerTheatreModeByDefaultStore.set(!$playerTheatreModeByDefaultStore)}
-				role="switch"
-			/>
-			<span></span>
-		</label>
-	</nav>
-</div>
+{#if !isAndroidTv()}
+	<div class="field no-margin m l">
+		<nav class="no-padding">
+			<div class="max">
+				<div>{$_('layout.player.theatreModeByDefault')}</div>
+			</div>
+			<label class="switch" tabindex="0">
+				<input
+					type="checkbox"
+					bind:checked={$playerTheatreModeByDefaultStore}
+					onclick={() => playerTheatreModeByDefaultStore.set(!$playerTheatreModeByDefaultStore)}
+					role="switch"
+				/>
+				<span></span>
+			</label>
+		</nav>
+	</div>
+{/if}
 
 <div class="field no-margin">
 	<nav class="no-padding">

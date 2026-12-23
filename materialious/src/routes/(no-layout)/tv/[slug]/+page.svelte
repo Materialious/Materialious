@@ -2,6 +2,7 @@
 	import ContentColumn from '#lib/components/layout/ContentColumn.svelte';
 	import Player from '#lib/components/player/Player.svelte';
 	import TvControls from '#lib/components/player/TvControls.svelte';
+	import Toast from '#lib/components/Toast.svelte';
 	import Author from '#lib/components/Author.svelte';
 	import Description from '#lib/components/watch/Description.svelte';
 	import LikesDislikes from '#lib/components/watch/LikesDislikes.svelte';
@@ -206,6 +207,8 @@
 
 	const isControlFocused = () =>
 		!!tvControlsRow && !!document.activeElement && tvControlsRow.contains(document.activeElement);
+
+	const isToastFocused = () => !!document.activeElement?.closest('[data-melt-toaster-root]');
 
 	function pinControls() {
 		controlsPinned = true;
@@ -502,7 +505,7 @@
 		Mousetrap.bind(
 			'enter',
 			() => {
-				enterStartedOnControl = isControlFocused();
+				enterStartedOnControl = isControlFocused() || isToastFocused();
 				return true;
 			},
 			'keydown'
@@ -577,6 +580,8 @@
 	onSettings={openTvSettings}
 	onInfo={openInfoFromButton}
 />
+<!-- Never take focus from the control bar, a panel or the YouTube embed. -->
+<Toast tv focusAction={!showControls && !showInfo && !showTvSettings && !embeddedPlayback} />
 {#if !embeddedPlayback && showTvSettings && shakaPlayer && playerElement}
 	<TvSettings bind:this={tvSettings} player={shakaPlayer} {playerElement} video={data.video} />
 {/if}

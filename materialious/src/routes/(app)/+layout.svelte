@@ -490,7 +490,7 @@
 			</a>
 		{/if}
 	</nav>
-	{#if !isAndroidTv() && !$playerIsInWindowFullscreen && !isAndroidPictureInPicture}
+	{#if !isAndroidTv() && !$playerIsInWindowFullscreen && !isAndroidPictureInPicture && page.url.pathname !== resolve('/(app)/setup')}
 		<div class="donate-banner-area">
 			<DonateBanner />
 		</div>

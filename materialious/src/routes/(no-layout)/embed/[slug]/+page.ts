@@ -14,7 +14,7 @@ export async function load({ params }) {
 			get(playerYouTubeEmbedFallback)
 		);
 	} catch (errorMessage: any) {
-		video = unavailablePlaybackVideo(params.slug);
+		video = unavailablePlaybackVideo(params.slug, errorMessage);
 		if (!video) error(500, errorMessage);
 	}
 

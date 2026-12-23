@@ -1,5 +1,10 @@
 <script lang="ts">
 	import { page } from '$app/state';
+
+	// For errors that did not come from a failed navigation.
+	let { message = undefined }: { message?: string } = $props();
+
+	const shownMessage = $derived(message ?? page.error?.message);
 </script>
 
 <div class="space"></div>
@@ -13,9 +18,9 @@
 		/></svg
 	>
 
-	{#if page.error}
+	{#if shownMessage}
 		<article style="white-space: pre-line;word-wrap: break-word;">
-			<article class="surface-container-highest"><p>{page.error.message}</p></article>
+			<article class="surface-container-highest"><p>{shownMessage}</p></article>
 		</article>
 	{/if}
 </div>

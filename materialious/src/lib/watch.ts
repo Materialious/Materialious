@@ -11,7 +11,6 @@ import {
 	invidiousAuthStore,
 	playerProxyVideosStore,
 	playerState,
-	playerYouTubeEmbedFallback,
 	returnYTDislikesInstanceStore,
 	returnYtDislikesStore
 } from '#lib/store';
@@ -22,11 +21,26 @@ import { getDislikesRYD } from './api/ytd';
 import { getDeArrow } from './api/dearrow';
 import { takePendingVideoNextYTjs } from './api/youtubejs/video';
 import type { VideoPlay } from './api/model';
+import { HTTPError } from './api/invidious/request';
+import { runWithTimeout } from './api/timeout';
+
+const PLAYLIST_TIMEOUT_MS = 20_000;
 
 type SearchParamsSource = { searchParams: Pick<URLSearchParams, 'get'> };
 
-export function unavailablePlaybackVideo(videoId: string): VideoPlay | undefined {
-	if (!get(playerYouTubeEmbedFallback) || !/^[a-zA-Z0-9_-]{11}$/.test(videoId)) return;
+export function playbackFailureReason(error: unknown): string {
+	if (error instanceof HTTPError) {
+		return `${error.response.status} - ${error.apiError || error.response.statusText || 'Request failed'}`;
+	}
+	return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * Placeholder for a video whose data could not be loaded, so that the player
+ * can show the reason along with its retry and fallback options.
+ */
+export function unavailablePlaybackVideo(videoId: string, error: unknown): VideoPlay | undefined {
+	if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) return;
 	return {
 		type: 'video',
 		videoId,
@@ -62,7 +76,8 @@ export function unavailablePlaybackVideo(videoId: string): VideoPlay | undefined
 		recommendedVideos: [],
 		authorThumbnails: [],
 		captions: [],
-		playbackUnavailable: true
+		playbackUnavailable: true,
+		playbackFailureReason: playbackFailureReason(error)
 	};
 }
 
@@ -72,14 +87,18 @@ export async function getWatchPage(videoId: string, url: SearchParamsSource) {
 	let video: VideoPlay;
 	let pendingVideoNext: ReturnType<typeof takePendingVideoNextYTjs> = null;
 
-	if (playerStateRetrieved && playerStateRetrieved.data.video.videoId === videoId) {
+	if (
+		playerStateRetrieved &&
+		playerStateRetrieved.data.video.videoId === videoId &&
+		!playerStateRetrieved.data.video.playbackUnavailable
+	) {
 		video = playerStateRetrieved.data.video;
 	} else {
 		try {
 			video = await getVideoPage(videoId, get(playerProxyVideosStore), { priority: 'high' });
 			pendingVideoNext = takePendingVideoNextYTjs(videoId);
 		} catch (errorMessage: any) {
-			const unavailable = unavailablePlaybackVideo(videoId);
+			const unavailable = unavailablePlaybackVideo(videoId, errorMessage);
 			if (!unavailable) error(500, errorMessage);
 			return {
 				video: unavailable,
@@ -146,7 +165,12 @@ export async function getWatchPlayer(
 	const playlistId = url.searchParams.get('playlist');
 
 	if (playlistId) {
-		await loadEntirePlaylist(playlistId);
+		try {
+			await runWithTimeout(() => loadEntirePlaylist(playlistId), PLAYLIST_TIMEOUT_MS);
+		} catch (error) {
+			// The video can play without its playlist.
+			console.warn('Unable to load playlist:', error);
+		}
 	}
 
 	let personalPlaylists;
@@ -184,7 +208,7 @@ export async function getWatchDetails(videoId: string, url: SearchParamsSource) 
 	const watchPage = getWatchPage(videoId, url);
 	const page = await watchPage;
 	const player = await getWatchPlayer(videoId, url, watchPage).catch((error: unknown) => {
-		if (!get(playerYouTubeEmbedFallback)) throw error;
+		page.video.playbackFailureReason = playbackFailureReason(error);
 		return { playerData: null, personalPlaylists: null, returnYTDislikes: null };
 	});
 

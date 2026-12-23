@@ -8,7 +8,7 @@
 	import { isContentRegion } from '#lib/regions';
 	import { _ } from '#lib/i18n/index';
 	import { isUnrestrictedPlatform, remoteMaterialiousSupported } from '#lib/backend';
-	import { timeout, isMobile } from '#lib/utils';
+	import { timeout, isMobile, isAndroidTv } from '#lib/utils';
 	import { shareURL } from '#lib/download';
 	import { getPages, type Pages } from '#lib/navPages';
 	import {
@@ -285,39 +285,41 @@
 	</nav>
 </div>
 
-<div class="field no-margin">
-	<nav class="no-padding">
-		<div class="max">
-			<div>{$_('layout.expandChapters')}</div>
-		</div>
-		<label class="switch" tabindex="0">
-			<input
-				type="checkbox"
-				bind:checked={$interfaceAutoExpandChapters}
-				onclick={() => interfaceAutoExpandChapters.set(!$interfaceAutoExpandChapters)}
-				role="switch"
-			/>
-			<span></span>
-		</label>
-	</nav>
-</div>
+{#if !isAndroidTv()}
+	<div class="field no-margin">
+		<nav class="no-padding">
+			<div class="max">
+				<div>{$_('layout.expandChapters')}</div>
+			</div>
+			<label class="switch" tabindex="0">
+				<input
+					type="checkbox"
+					bind:checked={$interfaceAutoExpandChapters}
+					onclick={() => interfaceAutoExpandChapters.set(!$interfaceAutoExpandChapters)}
+					role="switch"
+				/>
+				<span></span>
+			</label>
+		</nav>
+	</div>
 
-<div class="field no-margin">
-	<nav class="no-padding">
-		<div class="max">
-			<div>{$_('layout.expandComments')}</div>
-		</div>
-		<label class="switch" tabindex="0">
-			<input
-				type="checkbox"
-				bind:checked={$interfaceAutoExpandComments}
-				onclick={() => interfaceAutoExpandComments.set(!$interfaceAutoExpandComments)}
-				role="switch"
-			/>
-			<span></span>
-		</label>
-	</nav>
-</div>
+	<div class="field no-margin">
+		<nav class="no-padding">
+			<div class="max">
+				<div>{$_('layout.expandComments')}</div>
+			</div>
+			<label class="switch" tabindex="0">
+				<input
+					type="checkbox"
+					bind:checked={$interfaceAutoExpandComments}
+					onclick={() => interfaceAutoExpandComments.set(!$interfaceAutoExpandComments)}
+					role="switch"
+				/>
+				<span></span>
+			</label>
+		</nav>
+	</div>
+{/if}
 
 {#if $backendInUseStore !== 'yt'}
 	<div class="field no-margin">
@@ -355,7 +357,7 @@
 	</nav>
 </div>
 
-{#if isMobile()}
+{#if isMobile() && !isAndroidTv()}
 	<div class="field no-margin">
 		<nav class="no-padding">
 			<div class="max">
@@ -374,7 +376,7 @@
 	</div>
 {/if}
 
-{#if Capacitor.getPlatform() == 'android'}
+{#if Capacitor.getPlatform() === 'android' && !isAndroidTv()}
 	<div class="field no-margin">
 		<nav class="no-padding">
 			<div class="max">

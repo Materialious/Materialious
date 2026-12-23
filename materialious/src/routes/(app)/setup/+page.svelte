@@ -161,6 +161,7 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div
 	class="setup-page"
+	class:tv={isAndroidTv()}
 	class:editing={editingInput !== null}
 	role="group"
 	aria-label="Setup"
@@ -418,6 +419,39 @@
 		display: flex;
 		align-items: center;
 		gap: 0.5rem;
+	}
+	/* TVs are only ~540 CSS px tall: keep every step on screen without scrolling. */
+	.setup-page.tv:not(.editing) {
+		padding-block: 0.5rem;
+	}
+	.tv .setup-card {
+		width: min(100%, 800px);
+		padding: 1rem 1.5rem;
+	}
+	.tv h1 {
+		margin: 0;
+		font-size: 1.5rem;
+		line-height: 1.3;
+	}
+	.tv .muted {
+		margin-block: 0.25rem 0;
+	}
+	.tv .stepper {
+		margin: 0.75rem 0;
+	}
+	.tv .step-content h2 {
+		margin: 0;
+		font-size: 1.5rem;
+		line-height: 1.3;
+	}
+	.tv .choices {
+		margin-top: 1rem;
+	}
+	.tv .choice {
+		min-height: 6rem;
+	}
+	.tv .actions {
+		margin-top: 1rem;
 	}
 	@media (max-width: 560px) {
 		.setup-page {

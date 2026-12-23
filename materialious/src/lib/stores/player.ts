@@ -32,6 +32,11 @@ export const playerDefaultQualityStore = persist(
 	createStorage(),
 	'defaultQuality'
 );
+export const playerAndroidTvAllowOtherCodecs = persist(
+	writable(false),
+	createStorage(),
+	'androidTvAllowOtherCodecs'
+);
 export const playerAutoplayNextByDefaultStore = persist(
 	writable(false),
 	createStorage(),

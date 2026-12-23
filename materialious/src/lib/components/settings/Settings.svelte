@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import LogoutButton from './LogoutButton.svelte';
 	import { _ } from '#lib/i18n/index';
 	import { materialiousBackendStore, rawMasterKeyStore } from '#lib/store';
@@ -48,23 +47,9 @@
 	materialiousBackendStore.subscribe(() => {
 		tabs = updateAccountTabs(tabs);
 	});
-
-	let dialogType = $state('');
-	function checkWidth() {
-		if (innerWidth <= 1320) {
-			dialogType = 'right';
-		} else {
-			dialogType = '';
-		}
-	}
-
-	onMount(() => {
-		checkWidth();
-		addEventListener('resize', () => checkWidth());
-	});
 </script>
 
-<dialog id="dialog-settings" class={dialogType + ' surface-container'}>
+<dialog id="dialog-settings" class="surface-container">
 	<nav class="s m" style="margin-bottom: 1em;">
 		<h4 class="max">{$_('layout.settings')}</h4>
 		<button class="circle transparent" data-ui="#dialog-settings"><i>close</i></button>
@@ -219,6 +204,7 @@
 
 	@media screen and (max-width: 800px) {
 		#dialog-settings {
+			top: 0;
 			box-sizing: border-box;
 			width: 100vw;
 			height: 100vh;
@@ -226,6 +212,7 @@
 			max-height: 100dvh;
 			min-height: 100dvh;
 			margin: 0;
+			border-radius: 0 !important;
 		}
 
 		.settings {

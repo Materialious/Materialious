@@ -11,13 +11,18 @@
 		action?: ToastAction;
 	}
 
-	export const toaster = new Toaster<ToastData>();
+	export const toaster = new Toaster<ToastData>({
+		// Android TV WebViews have a parked mouse pointer. A toast appearing under it counts
+		// as hovered, and with no pointer to move away its countdown would never resume.
+		hover: () => (isAndroidTv() ? null : 'pause')
+	});
 
 	export const addToast = toaster.addToast;
 </script>
 
 <script lang="ts">
 	import { Toaster } from 'melt/builders';
+	import { isAndroidTv } from '#lib/platform';
 	import { fly } from 'svelte/transition';
 	import { tick } from 'svelte';
 

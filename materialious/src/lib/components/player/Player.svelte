@@ -52,7 +52,7 @@
 	import { manifestDomainInclusion } from '#lib/player/manifest';
 	import { injectSabr, type SabrSession } from '#lib/player/sabr/index';
 	import { registerHlsTransmuxer } from '#lib/player/hls';
-	import { addToast } from '#lib/components/Toast.svelte';
+	import { addToast, toaster, type ToastData } from '#lib/components/Toast.svelte';
 	import { getPublicEnv } from '#lib/env';
 	import { isAndroidTv, isMobile } from '#lib/utils';
 	import { isUnrestrictedPlatform, isYTBackend } from '#lib/backend';
@@ -312,6 +312,33 @@
 		return () => Mousetrap.unbind([volumeUp, volumeDown]);
 	});
 
+	// Toasts are global, so SponsorBlock ones are tracked here to keep them on the video page.
+	let sponsorToastIds: string[] = [];
+	let manualSkipToast: { segmentUUID: string; id: string } | undefined;
+
+	function addSponsorToast(toastData: ToastData): string {
+		const { id } = addToast({ data: toastData });
+		sponsorToastIds.push(id);
+		return id;
+	}
+
+	function clearManualSkip() {
+		segmentManualSkip = undefined;
+		if (manualSkipToast) toaster.removeToast(manualSkipToast.id);
+		manualSkipToast = undefined;
+	}
+
+	function dismissSponsorToasts() {
+		sponsorToastIds.forEach((id) => toaster.removeToast(id));
+		sponsorToastIds = [];
+		manualSkipToast = undefined;
+	}
+
+	$effect(() => {
+		// The mini player keeps playing on other pages; its toasts must not follow it.
+		if (playerIsPip) untrack(dismissSponsorToasts);
+	});
+
 	function skipSegment(segment: Segment) {
 		const position = embed ? embedCurrentTime : playerElement?.currentTime;
 		if (position === undefined || position < segment.startTime || position > segment.endTime)
@@ -323,9 +350,9 @@
 			if (Math.round(position) >= Math.round(playerElement.duration)) return;
 			playerElement.currentTime = segment.endTime + 1;
 		}
-		segmentManualSkip = undefined;
-		if (!get(sponsorBlockDisplayToastStore)) {
-			addToast({ data: { text: `${$_('skipping')} ${segment.category}` } });
+		clearManualSkip();
+		if (!playerIsPip && !get(sponsorBlockDisplayToastStore)) {
+			addSponsorToast({ text: `${$_('skipping')} ${segment.category}` });
 		}
 	}
 
@@ -340,21 +367,28 @@
 			);
 		});
 		if (!segment) {
-			segmentManualSkip = undefined;
+			clearManualSkip();
 			return;
 		}
 
 		const trigger = $sponsorBlockCategoriesStore[segment.category];
 		if (trigger === 'automatic') {
 			skipSegment(segment);
-		} else if (trigger === 'manual' && segmentManualSkip?.UUID !== segment.UUID) {
-			segmentManualSkip = segment;
-			addToast({
-				data: {
-					text: `${$_('upcomingSegment')} ${segment.category}`,
-					action: { action: () => skipSegment(segment), text: $_('skip') }
-				}
-			});
+		} else if (trigger === 'manual') {
+			if (segmentManualSkip?.UUID !== segment.UUID) {
+				clearManualSkip();
+				segmentManualSkip = segment;
+			}
+			// Checked separately so returning from the mini player mid-segment still offers the skip.
+			if (!playerIsPip && manualSkipToast?.segmentUUID !== segment.UUID) {
+				manualSkipToast = {
+					segmentUUID: segment.UUID,
+					id: addSponsorToast({
+						text: `${$_('upcomingSegment')} ${segment.category}`,
+						action: { action: () => skipSegment(segment), text: $_('skip') }
+					})
+				};
+			}
 		}
 	}
 
@@ -563,7 +597,7 @@
 		embedHasProgress = false;
 		embed = { startTime, autoplay: playerElement?.paused === false || $playerAutoPlayStore };
 		onYouTubeEmbedChange?.(true);
-		segmentManualSkip = undefined;
+		clearManualSkip();
 		loadController?.abort();
 		sabrAdapter?.dispose();
 		sabrAdapter = null;
@@ -1680,6 +1714,7 @@
 	onDestroy(async () => {
 		// Invalidate pending recovery before any asynchronous platform cleanup.
 		isDestroyed = true;
+		dismissSponsorToasts();
 		// Remove synchronously so later cleanup failures can't leave them attached.
 		document.removeEventListener('fullscreenchange', onAndroidFullscreenChange);
 		document.removeEventListener('visibilitychange', onVisibilityChange);

@@ -20,6 +20,7 @@
 		playerDefaultSubtitleLanguage,
 		playerDefaultPlaybackSpeed,
 		playerDefaultQualityStore,
+		playerAndroidTvAllowOtherCodecs,
 		playerMiniplayerEnabled,
 		playerProxyVideosStore,
 		playerSavePlaybackPositionStore,
@@ -102,6 +103,18 @@
 		{ label: '2160p (4K UHD)', value: '2160' }
 	]}
 />
+
+{#if isAndroidTv()}
+	<ComboBox
+		label={$_('layout.player.videoCodecs')}
+		defaultValue={$playerAndroidTvAllowOtherCodecs ? 'auto' : 'h264'}
+		options={[
+			{ label: $_('layout.player.preferH264'), value: 'h264' },
+			{ label: $_('layout.player.allowOtherVideoCodecs'), value: 'auto' }
+		]}
+		onChange={(value) => playerAndroidTvAllowOtherCodecs.set(value === 'auto')}
+	/>
+{/if}
 
 <ComboBox
 	label={$_('layout.player.defaultPlaybackSpeed')}

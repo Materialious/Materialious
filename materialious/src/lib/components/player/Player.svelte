@@ -23,6 +23,7 @@
 		playerAndroidLockOrientation,
 		playerAndroidPauseOnNetworkChange,
 		playerAndroidAutoPip,
+		playerAndroidTvAllowOtherCodecs,
 		playerAutoPlayStore,
 		playerDefaultLanguage,
 		playerDefaultPlaybackSpeed,
@@ -1401,6 +1402,12 @@
 
 		player = new shaka.Player();
 		onShakaPlayer?.(player);
+
+		if (isAndroidTv() && !$playerAndroidTvAllowOtherCodecs) {
+			// Shaka matches the AVC prefix (avc1 and avc3) before ranking variants.
+			// If no playable variant matches, it keeps the available codecs.
+			player.configure({ preferredVideo: [{ codec: 'avc' }, { hdrLevel: 'AUTO' }] });
+		}
 
 		player.configure({
 			abr: {

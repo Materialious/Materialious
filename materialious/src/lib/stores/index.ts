@@ -13,6 +13,7 @@ export {
 	playerTheatreModeByDefaultStore,
 	playerFitScreenByDefaultStore,
 	playerDefaultQualityStore,
+	playerAndroidTvAllowOtherCodecs,
 	playerAutoplayNextByDefaultStore,
 	playerYouTubeJsFallback,
 	playerYouTubeEmbedFallback,

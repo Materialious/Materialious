@@ -52,11 +52,11 @@
 <div {...toaster.root} class:tv style:--toasts={toaster.toasts.length} popover="manual">
 	{#each toaster.toasts as toast (toast.id)}
 		<nav {...toast.content} in:fly={{ y: 60, opacity: 0.9 }} out:fly={{ y: 20 }}>
-			<p {...toast.title}>
+			<p {...toast.title} class="toast-title">
 				{#if toast.data.icon}
 					<i>{toast.data.icon}</i>
 				{/if}
-				{toast.data.text}
+				<span>{toast.data.text}</span>
 			</p>
 			{#if toast.data.action}
 				<button
@@ -151,6 +151,15 @@
 		align-items: center;
 		border-radius: 0.25rem;
 		gap: 0.5rem;
+	}
+
+	.toast-title {
+		display: flex;
+		flex: 0 1 auto;
+		min-inline-size: 0;
+		align-items: center;
+		gap: 0.25rem;
+		overflow-wrap: anywhere;
 	}
 
 	/* Top left is the one corner the TV title, controls, clock and settings leave free. */

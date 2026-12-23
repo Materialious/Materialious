@@ -30,7 +30,7 @@
 		"@sveltejs/adapter-static": "^4.0.1",
 		"@sveltejs/kit": "^3.5.3",
 		"@sveltejs/load-config": "^0.2.2",
-		"@sveltejs/vite-plugin-svelte": "^7.3.2",
+		"@sveltejs/vite-plugin-svelte": "^7.3.3",
 		"@types/cookie-signature": "^1.1.2",
 		"@types/event-source-polyfill": "^1.0.5",
 		"@types/he": "^1.2.3",

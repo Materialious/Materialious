@@ -38,13 +38,14 @@
 	import { expandSummery } from '#lib/utils';
 	import { humanizeSeconds, relativeTimestamp } from '#lib/time';
 	import { addToast } from '#lib/components/Toast.svelte';
-	import { getWatchPage } from '#lib/watch';
+	import { getWatchPage, playbackFailureReason } from '#lib/watch';
 	import { page } from '$app/state';
 	import Share from '#lib/components/Share.svelte';
 	import Playlist from '#lib/components/watch/Playlist.svelte';
 	import PlaylistManager from '#lib/components/PlaylistManager.svelte';
 	import { isItemFiltered } from '#lib/filtering/index';
 	import PageLoading from '#lib/components/PageLoading.svelte';
+	import ErrorMsg from '#lib/components/ErrorMsg.svelte';
 	import Download from '#lib/components/watch/Download.svelte';
 	import SleepTimer from '#lib/components/watch/SleepTimer.svelte';
 	import { sleepTimerShakeToReset, sleepTimerVibrateBeforeEnd } from '#lib/stores/player';
@@ -54,6 +55,7 @@
 
 	let playerElement: HTMLMediaElement | undefined = $state();
 	let loaded = $state(false);
+	let loadError = $state<string>();
 
 	let comments: Comments | null = $state(null);
 	let commentSort: 'top' | 'new' = $state('top');
@@ -207,41 +209,50 @@
 	const playerStream = data.streamed.player;
 	const pageStream = data.streamed.page;
 
-	pageStream?.then((pageResult: any) => {
-		data = pageResult;
-		loaded = true;
-		playerLoadingStore.set(true);
+	pageStream
+		?.then((pageResult: any) => {
+			data = pageResult;
+			loaded = true;
+			playerLoadingStore.set(true);
 
-		data.streamed.comments?.then((streamedComments: Comments) => {
-			comments = streamedComments;
-		});
+			data.streamed.comments?.then((streamedComments: Comments) => {
+				comments = streamedComments;
+			});
 
-		const pageVideoId = data.video?.videoId;
-		data.streamed.videoNext?.then((videoNext: any) => {
-			// Late /next data from a background retry, merge it in if still on this video.
-			if (!videoNext || data.video?.videoId !== pageVideoId) return;
-			Object.assign(data.video, videoNext.fields);
-			data.content = videoNext.content;
-		});
+			const pageVideoId = data.video?.videoId;
+			data.streamed.videoNext?.then((videoNext: any) => {
+				// Late /next data from a background retry, merge it in if still on this video.
+				if (!videoNext || data.video?.videoId !== pageVideoId) return;
+				Object.assign(data.video, videoNext.fields);
+				data.content = videoNext.content;
+			});
 
-		if (hasPremiere()) {
-			premiereTime = relativeTimestamp(data.video.premiereTimestamp as number);
-			premiereUpdateInterval = setInterval(async () => {
-				const refreshed = await getWatchPage(data.video.videoId, page.url);
-				data.video = refreshed.video;
-				data.content = refreshed.content;
+			if (hasPremiere()) {
+				premiereTime = relativeTimestamp(data.video.premiereTimestamp as number);
+				premiereUpdateInterval = setInterval(async () => {
+					const refreshed = await getWatchPage(data.video.videoId, page.url);
+					// Keep the countdown through a failed refresh; the next one may work.
+					if (refreshed.video.playbackUnavailable) return;
+					data.video = refreshed.video;
+					data.content = refreshed.content;
 
-				if (hasPremiere()) {
-					premiereTime = relativeTimestamp(data.video.premiereTimestamp as number);
-				} else {
-					clearInterval(premiereUpdateInterval);
-					if (playerReady) {
-						playerState.set({ ...$playerState, data: { ...data } });
+					if (hasPremiere()) {
+						premiereTime = relativeTimestamp(data.video.premiereTimestamp as number);
+					} else {
+						clearInterval(premiereUpdateInterval);
+						if (playerReady) {
+							playerState.set({ ...$playerState, data: { ...data } });
+						}
 					}
-				}
-			}, 60000);
-		}
-	});
+				}, 60000);
+			}
+		})
+		.catch((error: any) => {
+			console.error('Failed to load watch page:', error);
+			playerLoadingStore.set(false);
+			// SvelteKit's HttpError keeps its message in the body.
+			if (!loaded) loadError = String(error?.body?.message ?? playbackFailureReason(error));
+		});
 
 	playerStream
 		?.then(async (playerResult: any) => {
@@ -315,6 +326,10 @@
 				} catch {
 					// Page failed to load, there is nothing to play.
 				}
+			}
+
+			if (data.video) {
+				data.video.playbackFailureReason = playbackFailureReason(error);
 			}
 
 			playerLoadingStore.set(false);
@@ -469,7 +484,9 @@
 	{/if}
 </svelte:head>
 
-{#if !loaded}
+{#if loadError}
+	<ErrorMsg message={loadError} />
+{:else if !loaded}
 	<PageLoading />
 {:else if !data.video.playbackUnavailable}
 	<div class="grid no-padding">

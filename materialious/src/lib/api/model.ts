@@ -128,6 +128,8 @@ export interface VideoPlay extends Video {
 	ytjs?: Ytjs;
 	fallbackPatch?: FallbackPatches;
 	playbackUnavailable?: true;
+	/** Why the player data could not be loaded, shown instead of a generic error. */
+	playbackFailureReason?: string;
 }
 
 export interface StoryBoard {

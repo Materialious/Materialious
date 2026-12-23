@@ -52,6 +52,11 @@
 	import { manifestDomainInclusion } from '#lib/player/manifest';
 	import { injectSabr, type SabrSession } from '#lib/player/sabr/index';
 	import { registerHlsTransmuxer } from '#lib/player/hls';
+	import {
+		isPermanentHttpError,
+		PlaybackProgress,
+		streamingRetryLimit
+	} from '#lib/player/playbackErrors';
 	import { addToast, toaster, type ToastData } from '#lib/components/Toast.svelte';
 	import { getPublicEnv } from '#lib/env';
 	import { isAndroidTv, isMobile } from '#lib/utils';
@@ -197,7 +202,8 @@
 	let localFallbackInProgress = $state(false);
 	let embedAttempted = false;
 	// Set when the user presses Retry. The error is shown once first; only a
-	// failed user retry falls back to the YouTube embed automatically.
+	// failed user retry falls back to the YouTube embed automatically. Stays set
+	// until the video really plays, as segments can still fail after loading.
 	let userRetryPending = false;
 	let embed = $state<{ startTime: number; autoplay: boolean }>();
 	let embedUnload: Promise<void> | undefined;
@@ -219,7 +225,7 @@
 	const IDLE_SABR_STALL_TIMEOUT_MS = 2_000;
 	const STALL_TIMEOUT_MS = 12_000;
 	const MAX_STALL_RECOVERY_ATTEMPTS = 3;
-	const MAX_STREAMING_FAILURE_RETRIES = 5;
+	const PERMANENT_ERROR_WINDOW_MS = 30_000;
 
 	let stallWatchdogInterval: ReturnType<typeof setInterval> | undefined;
 	let stallWatchdogLastTime = 0;
@@ -231,6 +237,9 @@
 	let streamingFailureRetries = 0;
 	let streamingFailureRetryTimer: ReturnType<typeof setTimeout> | undefined;
 	let lastStreamingFailureAt = 0;
+	let lastHandledPermanentErrorAt: number | undefined;
+	// Also set while a new stream is being prepared, to ignore late errors from
+	// the one it replaces.
 	let streamingFailureExhausted = false;
 	let sabrSessionRecoveryAttempted = false;
 	let stallRecoveryExhausted = false;
@@ -245,6 +254,11 @@
 	// the media element still reports 0, which recovery and history saving
 	// must not mistake for the playback position.
 	let pendingStartTime: number | undefined;
+	// Whether the media element belongs to the current stream, and whether that
+	// stream has really played.
+	let streamLoaded = false;
+	let playbackAdvanced = false;
+	const playbackProgress = new PlaybackProgress();
 	let playerIsBuffering = $state(false);
 	let playerVolume = $state($playerPreferredVolumeStore);
 	let playerVideoEndTimePretty: string = $state('');
@@ -517,6 +531,17 @@
 		return String(error);
 	}
 
+	function canUseLocalFallback(): boolean {
+		return (
+			($playerYouTubeJsFallback || $playerYouTubeEmbedFallback) &&
+			isUnrestrictedPlatform() &&
+			!isYTBackend() &&
+			!data.video.playbackUnavailable &&
+			data.video.fallbackPatch !== 'youtubejs' &&
+			youtubeJsFallbackAttemptedFor !== data.video.videoId
+		);
+	}
+
 	/**
 	 * Surfaces a playback failure on the player itself so the user always sees
 	 * why the video will not play and can retry instead of the whole app
@@ -553,15 +578,10 @@
 		};
 
 		if (
-			($playerYouTubeJsFallback || $playerYouTubeEmbedFallback) &&
-			isUnrestrictedPlatform() &&
-			!isYTBackend() &&
 			source !== 'youtubejs' &&
 			source !== 'sabr' &&
 			source !== 'youtubeEmbed' &&
-			!data.video.playbackUnavailable &&
-			data.video.fallbackPatch !== 'youtubejs' &&
-			youtubeJsFallbackAttemptedFor !== data.video.videoId
+			canUseLocalFallback()
 		) {
 			youtubeJsFallbackAttemptedFor = data.video.videoId;
 			localFallbackInProgress = true;
@@ -595,6 +615,7 @@
 		const startTime = data.video.liveNow ? 0 : (timeFromUrl() ?? playbackPosition());
 		embedCurrentTime = startTime;
 		embedHasProgress = false;
+		streamLoaded = false;
 		embed = { startTime, autoplay: playerElement?.paused === false || $playerAutoPlayStore };
 		onYouTubeEmbedChange?.(true);
 		clearManualSkip();
@@ -615,6 +636,14 @@
 		onYouTubeEmbedChange?.(false);
 		embedSeek = undefined;
 		reportPlaybackError('youtubeEmbed', code === undefined ? undefined : String(code));
+	}
+
+	function handleEmbedEnded() {
+		if (playerElement?.loop && embedSeek) {
+			embedSeek(0);
+			return;
+		}
+		void goToNextVideo(data.video, data.playlistId);
 	}
 
 	function recoverSabrSession(error: shaka.util.Error): boolean {
@@ -638,15 +667,15 @@
 		if (sabrAdapter) console.warn('[Player] SABR streaming request failed', { code: error.code });
 		else console.error('Streaming failure:', error);
 
+		// Once we have handed control back to the user, or are rebuilding the
+		// stream, do not stack up more retries/toasts until it is reloaded.
+		if (streamingFailureExhausted) return;
+
 		if (!isRetryableStreamingError(error)) {
 			if (recoverSabrSession(error)) return;
 			reportPlaybackError(currentPlaybackErrorSource(), error);
 			return;
 		}
-
-		// Once we have handed control back to the user, do not stack up more
-		// retries/toasts until the stream is reloaded.
-		if (streamingFailureExhausted) return;
 
 		const now = Date.now();
 		if (streamingFailureRetries > 0 && now - lastStreamingFailureAt > 30_000) {
@@ -654,10 +683,16 @@
 		}
 		lastStreamingFailureAt = now;
 
-		// A retry is already scheduled; let it run instead of stacking them up.
-		if (streamingFailureRetryTimer) return;
+		const retryLimit = streamingRetryLimit(error, data.video.liveNow);
 
-		if (streamingFailureRetries >= MAX_STREAMING_FAILURE_RETRIES) {
+		// A retry is already scheduled; let it run instead of stacking them up.
+		if (streamingFailureRetryTimer && retryLimit > 0) return;
+
+		if (streamingFailureRetries >= retryLimit) {
+			if (streamingFailureRetryTimer) {
+				clearTimeout(streamingFailureRetryTimer);
+				streamingFailureRetryTimer = undefined;
+			}
 			if (recoverSabrSession(error)) return;
 			reportPlaybackError(currentPlaybackErrorSource(), error);
 			return;
@@ -681,15 +716,36 @@
 		}, delay);
 	}
 
+	/** Stops Shaka's own retries of requests that cannot succeed. */
+	function handleNetworkRetry(event: Event) {
+		const { error } = event as Event & { error?: unknown };
+		if (isPermanentHttpError(error)) event.preventDefault();
+	}
+
+	/**
+	 * After a refused segment Shaka works through the other qualities, backing
+	 * off longer each time. One refusal may only affect that quality; a second
+	 * one means the whole source is bad, so switch if there is something better.
+	 */
+	function handleRefusedVariant(error: shaka.util.Error) {
+		if (streamingFailureExhausted || data.video.liveNow || !isPermanentHttpError(error)) return;
+
+		const now = Date.now();
+		const previous = lastHandledPermanentErrorAt;
+		lastHandledPermanentErrorAt = now;
+		if (previous === undefined || now - previous > PERMANENT_ERROR_WINDOW_MS) return;
+
+		if (recoverSabrSession(error)) return;
+		if (canUseLocalFallback()) reportPlaybackError(currentPlaybackErrorSource(), error);
+	}
+
 	function handlePlayerError(event: Event) {
 		const error = (event as CustomEvent).detail as shaka.util.Error;
-		if (
-			isDestroyed ||
-			embed ||
-			error?.code === shaka.util.Error.Code.OPERATION_ABORTED ||
-			error?.handled
-		)
+		if (isDestroyed || embed || error?.code === shaka.util.Error.Code.OPERATION_ABORTED) return;
+		if (error?.handled) {
+			handleRefusedVariant(error);
 			return;
+		}
 		if (sabrAdapter) console.warn('[Player] SABR error', { code: error.code });
 		else console.error('Player error:', error);
 
@@ -701,6 +757,7 @@
 			event.preventDefault();
 			return;
 		}
+		if (streamingFailureExhausted) return;
 		reportPlaybackError(currentPlaybackErrorSource(), error);
 	}
 
@@ -783,7 +840,14 @@
 		console.warn(`[Player] Playback stalled, recovery attempt ${stallRecoveryAttempts}`);
 
 		try {
-			if (!idleSabr && stallRecoveryAttempts === 1) {
+			if (
+				!playbackAdvanced &&
+				currentPlaybackErrorSource() === 'invidious' &&
+				canUseLocalFallback()
+			) {
+				// Never played at all; more attempts at this source only add waiting.
+				reportPlaybackError('invidious', new Error('Playback stalled'));
+			} else if (!idleSabr && stallRecoveryAttempts === 1) {
 				// Refresh attestation/PoToken first, then let Shaka refetch.
 				await sabrAdapter?.refresh();
 				if (isDestroyed || data.video.videoId !== videoId) return;
@@ -812,7 +876,7 @@
 	async function loadVideo(resumeTime?: number) {
 		if (isDestroyed || embed) return;
 		if (data.video.playbackUnavailable) {
-			reportPlaybackError('unknown', undefined);
+			reportPlaybackError('unknown', data.video.playbackFailureReason);
 			return;
 		}
 		if (!player) {
@@ -825,6 +889,9 @@
 		loadController = controller;
 		sabrSegmentActive = false;
 		sabrSegmentActivityAt = 0;
+		streamLoaded = false;
+		playbackAdvanced = false;
+		playbackProgress.reset();
 		// Keep a known resume position through SABR setup so recovery that
 		// runs before player.load() finishes resumes there, not at 0.
 		pendingStartTime = data.video.liveNow ? undefined : resumeTime;
@@ -836,7 +903,8 @@
 		}
 		streamingFailureRetries = 0;
 		lastStreamingFailureAt = 0;
-		streamingFailureExhausted = false;
+		lastHandledPermanentErrorAt = undefined;
+		streamingFailureExhausted = true;
 
 		if (sabrAdapter) {
 			sabrAdapter.dispose();
@@ -902,7 +970,9 @@
 					if (!data.video.dashUrl) {
 						reportPlaybackError(
 							currentPlaybackErrorSource(),
-							new Error('No DASH manifest was provided for this video')
+							new Error(
+								data.video.playbackFailureReason ?? 'No DASH manifest was provided for this video'
+							)
 						);
 						return;
 					}
@@ -925,8 +995,9 @@
 				const startTime = resumeTime ?? (await getPlaybackHistory());
 				if (controller.signal.aborted) return;
 				pendingStartTime = startTime;
+				streamingFailureExhausted = false;
 				await player.load(dashUrl, startTime);
-				if (!controller.signal.aborted) pendingStartTime = undefined;
+				if (!controller.signal.aborted) streamLoaded = true;
 
 				if (data.content.timestamps) {
 					try {
@@ -943,21 +1014,29 @@
 					if (!data.video.dashUrl) {
 						reportPlaybackError(
 							'youtubejs',
-							new Error('No DASH manifest was provided for this video')
+							new Error(
+								data.video.playbackFailureReason ?? 'No DASH manifest was provided for this video'
+							)
 						);
 						return;
 					}
+					streamingFailureExhausted = false;
 					await player.load(data.video.dashUrl);
 				} else {
 					if (!data.video.hlsUrl) {
 						reportPlaybackError(
 							'invidious',
-							new Error('No HLS manifest was provided for this live video')
+							new Error(
+								data.video.playbackFailureReason ??
+									'No HLS manifest was provided for this live video'
+							)
 						);
 						return;
 					}
+					streamingFailureExhausted = false;
 					await player.load(data.video.hlsUrl + '?local=true');
 				}
+				if (!controller.signal.aborted) streamLoaded = true;
 			}
 		} catch (error) {
 			if (controller.signal.aborted) return;
@@ -965,17 +1044,16 @@
 			return;
 		}
 
-		if (controller.signal.aborted) return;
+		// A segment can fail before load() resolves; recovery is then under way.
+		if (controller.signal.aborted || streamingFailureExhausted) return;
 		if ($playerDefaultPlaybackSpeed && playerElement) {
 			playerElement.playbackRate = $playerDefaultPlaybackSpeed;
 		}
 
-		// Playback started successfully; clear any previous error and resume
-		// normal recovery behaviour.
+		// The stream is loaded; clear any previous error and resume normal
+		// recovery behaviour. Whether it really plays is tracked separately.
 		playbackError = null;
-		userRetryPending = false;
 		stallRecoveryExhausted = false;
-		streamingFailureExhausted = false;
 		startStallWatchdog();
 	}
 
@@ -1385,6 +1463,7 @@
 		}
 
 		player?.addEventListener('error', handlePlayerError);
+		player?.getNetworkingEngine()?.addEventListener('retry', handleNetworkRetry);
 
 		playerElement?.addEventListener('volumechange', saveVolumePreference);
 
@@ -1646,8 +1725,11 @@
 			if (Number.isFinite(duration) && duration > 0) playerMaxKnownTime = duration;
 		});
 
+		playerElement?.addEventListener('seeking', () => playbackProgress.interrupt());
+
 		playerElement?.addEventListener('timeupdate', () => {
 			if (!playerElement) return;
+			trackPlaybackProgress();
 
 			if (!userManualSeeking) {
 				currentTime = playerElement.currentTime ?? 0;
@@ -1691,8 +1773,34 @@
 		return toSetTime;
 	}
 
+	/**
+	 * Shaka only moves to the start position once it has media, which may be
+	 * well after load() resolves (or never, if the segments fail).
+	 */
+	function settlePendingStart() {
+		if (streamLoaded && playerElement && playerElement.currentTime > 0) {
+			pendingStartTime = undefined;
+		}
+	}
+
+	function trackPlaybackProgress() {
+		if (!streamLoaded || !playerElement) return;
+		settlePendingStart();
+		if (playbackAdvanced) return;
+		if (
+			playbackProgress.sample(
+				playerElement.currentTime,
+				playerElement.paused || playerElement.seeking
+			)
+		) {
+			playbackAdvanced = true;
+			userRetryPending = false;
+		}
+	}
+
 	function playbackPosition(): number {
 		if (embed) return embedCurrentTime;
+		settlePendingStart();
 		return pendingStartTime ?? playerElement?.currentTime ?? 0;
 	}
 
@@ -1704,6 +1812,7 @@
 			return;
 		}
 		if (!playerElement) return;
+		settlePendingStart();
 		// A load (or SABR recovery reload) has not reached its start position
 		// yet; saving now would overwrite the stored progress with 0.
 		if (pendingStartTime !== undefined) return;
@@ -1832,6 +1941,7 @@
 				embedSeek = seek;
 				checkSponsorSegment(time);
 			}}
+			onEnded={handleEmbedEnded}
 			onError={handleEmbedError}
 		/>
 	{:else}

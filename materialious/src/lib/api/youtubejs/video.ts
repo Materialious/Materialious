@@ -226,13 +226,16 @@ export async function getVideoPageYTjs(videoId: string, retryNext = true): Promi
 	const descString = nextFields.description;
 	const recommendedVideos = nextFields.recommendedVideos;
 
-	let authorThumbnails: Image[];
+	let authorThumbnails: Image[] = [];
 	if (video.basic_info.channel_id) {
-		const channel = await innertube.getChannel(video.basic_info.channel_id);
-		authorThumbnails = channel.metadata.avatar as Image[];
-		await associateAvatar(video.basic_info.channel_id, authorThumbnails);
-	} else {
-		authorThumbnails = [];
+		try {
+			const channel = await innertube.getChannel(video.basic_info.channel_id);
+			authorThumbnails = (channel.metadata.avatar as Image[] | undefined) ?? [];
+			await associateAvatar(video.basic_info.channel_id, authorThumbnails);
+		} catch (error) {
+			// The avatar is not required to play the video.
+			console.warn('[YTjs] Unable to load channel avatar', error);
+		}
 	}
 
 	const storyboard: StoryBoard[] = [];
@@ -298,7 +301,7 @@ export async function getVideoPageYTjs(videoId: string, retryNext = true): Promi
 			: undefined,
 		hlsUrl: video.streaming_data?.hls_manifest_url || undefined,
 		liveNow: video.basic_info.is_live || false,
-		premium: (video as any)?.playability_status?.error_screen?.offer_id === 'sponsors_only_video',
+		premium: isMembersOnlyVideo(video),
 		storyboards: storyboard,
 		isUpcoming: video?.playability_status?.status !== 'OK',
 		videoId: videoId,
@@ -311,6 +314,36 @@ export async function getVideoPageYTjs(videoId: string, retryNext = true): Promi
 		ytjs: undefined,
 		fallbackPatch: 'youtubejs'
 	};
+}
+
+function isMembersOnlyVideo(video: YT.VideoInfo): boolean {
+	return (video as any)?.playability_status?.error_screen?.offer_id === 'sponsors_only_video';
+}
+
+/**
+ * Throws YouTube's own reason (e.g. a sign-in or bot check) when the response
+ * has nothing to play. Premieres and members-only videos are expected to have
+ * no streams; the watch page shows a placeholder for them instead of a player.
+ */
+function assertPlayable(video: YT.VideoInfo) {
+	const streams = video.streaming_data;
+	if (
+		streams?.adaptive_formats.length ||
+		streams?.dash_manifest_url ||
+		streams?.hls_manifest_url ||
+		isMembersOnlyVideo(video) ||
+		(video.basic_info.is_upcoming &&
+			(video.basic_info.start_timestamp?.getTime() ?? 0) > Date.now())
+	)
+		return;
+
+	const { status, reason } = video.playability_status ?? {};
+	throw new Error(
+		reason ||
+			(status && status !== 'OK'
+				? `YouTube refused playback (${status})`
+				: 'YouTube returned no playable streams for this video')
+	);
 }
 
 const PO_TOKEN_REQUEST_KEY = 'O43z0dpjhgX20SCx4KAo';
@@ -429,6 +462,8 @@ export async function continueVideoPlayerYTjs(
 		video = liveVideo;
 		rawPlayerResponse = livePlayerResponse;
 	}
+
+	assertPlayable(video);
 
 	const { clientName, clientVersion } = innertube.session.context.client;
 	console.debug('[PoToken] Preparing SABR playback', { videoId, clientName, clientVersion });

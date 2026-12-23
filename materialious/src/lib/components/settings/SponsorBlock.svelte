@@ -11,7 +11,11 @@
 		sponsorBlockUrlStore
 	} from '../../store';
 	import ComboBox from '../ComboBox.svelte';
-	import { getSponsorBlockUsername, setSponsorBlockUsername } from '#lib/sponsorblock';
+	import {
+		getSponsorBlockUsername,
+		setSponsorBlockUsername,
+		sponsorBlockCategories
+	} from '#lib/sponsorblock';
 
 	let sponsorBlockInstance = $state(get(sponsorBlockUrlStore));
 	let sponsorBlockUsername = $state('');
@@ -19,16 +23,6 @@
 	let usernameSubmitting = $state(false);
 	let usernameError = $state<string | undefined>();
 	let loadedIdentityKey = $state<string | null | undefined>();
-
-	const sponsorCategories = [
-		{ name: $_('layout.sponsors.sponsor'), category: 'sponsor' },
-		{ name: $_('layout.sponsors.unpaidSelfPromotion'), category: 'selfpromo' },
-		{ name: $_('layout.sponsors.interactionReminder'), category: 'interaction' },
-		{ name: $_('layout.sponsors.intermissionIntroAnimation'), category: 'intro' },
-		{ name: $_('layout.sponsors.credits'), category: 'outro' },
-		{ name: $_('layout.sponsors.preViewRecapHook'), category: 'preview' },
-		{ name: $_('layout.sponsors.tangentJokes'), category: 'filler' }
-	];
 
 	function onSponsorSet(category: string, givenValue: string) {
 		const value = givenValue as 'automatic' | 'manual' | 'timeline' | 'disabled';
@@ -225,13 +219,13 @@
 
 <p class="bold">{$_('layout.sponsors.Catagories')}</p>
 
-{#each sponsorCategories as sponsor (sponsor)}
+{#each sponsorBlockCategories as sponsor (sponsor)}
 	{@const currentCategoryTrigger = $sponsorBlockCategoriesStore[sponsor.category]}
 
 	<div class="field middle-align">
 		<nav class="no-padding combobox">
 			<div class="max">
-				<p>{sponsor.name}</p>
+				<p>{$_(sponsor.labelKey)}</p>
 			</div>
 			<ComboBox
 				options={[

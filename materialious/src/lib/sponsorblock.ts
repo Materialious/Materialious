@@ -1,6 +1,7 @@
 import { SponsorBlock, type Category } from 'sponsorblock-api';
 import { get } from 'svelte/store';
 import { getPublicEnv } from './env';
+import { _ } from './i18n/index';
 import { sponsorBlockUrlStore, sponsorBlockUserIDStore } from './store';
 
 export type DraftSegment = {
@@ -27,6 +28,28 @@ export type SponsorBlockVerification = {
 	unavailable: string[];
 };
 
+/** Segment categories, with the i18n key used to label each one. */
+export const sponsorBlockCategories: { labelKey: string; category: Category }[] = [
+	{ labelKey: 'layout.sponsors.sponsor', category: 'sponsor' },
+	{ labelKey: 'layout.sponsors.unpaidSelfPromotion', category: 'selfpromo' },
+	{ labelKey: 'layout.sponsors.interactionReminder', category: 'interaction' },
+	{ labelKey: 'layout.sponsors.intermissionIntroAnimation', category: 'intro' },
+	{ labelKey: 'layout.sponsors.credits', category: 'outro' },
+	{ labelKey: 'layout.sponsors.preViewRecapHook', category: 'preview' },
+	{ labelKey: 'layout.sponsors.tangentJokes', category: 'filler' }
+];
+
+/** The configured instance URL, always ending in a slash so paths resolve against it. */
+function getSponsorBlockBaseURL(): string {
+	const baseURL = get(sponsorBlockUrlStore)?.trim();
+
+	if (!baseURL) {
+		throw new Error(get(_)('layout.sponsors.errors.urlNotConfigured'));
+	}
+
+	return baseURL.endsWith('/') ? baseURL : `${baseURL}/`;
+}
+
 function sponsorBlockUserAgent(): string {
 	const version = getPublicEnv('APP_VERSION');
 	return version ? `Materialious/${version}` : 'Materialious';
@@ -40,7 +63,7 @@ function sponsorBlockUserAgent(): string {
  */
 export function generateSponsorBlockUserID(length = 36): string {
 	if (!globalThis.crypto?.getRandomValues) {
-		throw new Error('Cryptographically secure randomness is unavailable');
+		throw new Error(get(_)('layout.sponsors.errors.secureRandomUnavailable'));
 	}
 
 	const charset = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
@@ -50,10 +73,10 @@ export function generateSponsorBlockUserID(length = 36): string {
 	return Array.from(values, (value) => charset[value % charset.length]).join('');
 }
 
-export function getOrCreateSponsorBlockUserID(forceNew = false) {
+export function getOrCreateSponsorBlockUserID() {
 	let userID = get(sponsorBlockUserIDStore)?.trim();
 
-	if (!userID || forceNew) {
+	if (!userID) {
 		userID = generateSponsorBlockUserID();
 		sponsorBlockUserIDStore.set(userID);
 	}
@@ -62,14 +85,8 @@ export function getOrCreateSponsorBlockUserID(forceNew = false) {
 }
 
 export function createSponsorBlockClient(userID = getOrCreateSponsorBlockUserID()): SponsorBlock {
-	const baseURL = get(sponsorBlockUrlStore)?.trim();
-
-	if (!baseURL) {
-		throw new Error('SponsorBlock URL is not configured');
-	}
-
 	return new SponsorBlock(userID, {
-		baseURL,
+		baseURL: getSponsorBlockBaseURL(),
 		userAgent: 'Materialious'
 	});
 }
@@ -84,21 +101,16 @@ export async function submitSponsorBlockSegments(
 	videoDuration: number,
 	userID = getOrCreateSponsorBlockUserID()
 ): Promise<SponsorBlockSubmissionReceipt> {
-	const configuredBaseURL = get(sponsorBlockUrlStore)?.trim();
-
-	if (!configuredBaseURL) {
-		throw new Error('SponsorBlock URL is not configured');
-	}
+	const baseURL = getSponsorBlockBaseURL();
 
 	if (!Number.isFinite(videoDuration) || videoDuration <= 0) {
-		throw new Error('Invalid video duration');
+		throw new Error(get(_)('layout.sponsors.errors.invalidDuration'));
 	}
 
 	if (!segments.length) {
-		throw new Error('No segments to submit');
+		throw new Error(get(_)('layout.sponsors.errors.noSegments'));
 	}
 
-	const baseURL = configuredBaseURL.endsWith('/') ? configuredBaseURL : `${configuredBaseURL}/`;
 	const url = new URL('api/skipSegments', baseURL);
 	const clamp = (time: number) => Math.max(0, Math.min(time, videoDuration));
 
@@ -110,18 +122,18 @@ export async function submitSponsorBlockSegments(
 		userAgent: sponsorBlockUserAgent(),
 		segments: segments.map(({ startTime, endTime, category }) => {
 			if (!category) {
-				throw new Error('Segment category is missing');
+				throw new Error(get(_)('layout.sponsors.errors.missingCategory'));
 			}
 
 			if (!Number.isFinite(startTime) || !Number.isFinite(endTime)) {
-				throw new Error('Invalid segment timestamps');
+				throw new Error(get(_)('layout.sponsors.errors.invalidTimestamps'));
 			}
 
 			const start = clamp(Math.min(startTime, endTime));
 			const end = clamp(Math.max(startTime, endTime));
 
 			if (end <= start) {
-				throw new Error('Invalid segment timestamps');
+				throw new Error(get(_)('layout.sponsors.errors.invalidTimestamps'));
 			}
 
 			return {
@@ -145,14 +157,13 @@ export async function submitSponsorBlockSegments(
 	if (!response.ok) {
 		const message = (await response.text()).trim();
 
-		throw new Error(message || `SponsorBlock submission failed with status ${response.status}`);
+		throw new Error(
+			message || get(_)('layout.sponsors.errors.submissionFailed', { status: response.status })
+		);
 	}
 
 	// Do not treat a successful HTTP status as proof of persistence.
-	const invalidReceipt = () =>
-		new Error(
-			'SponsorBlock acknowledged the request but returned an invalid receipt. Check the submission before trying again.'
-		);
+	const invalidReceipt = () => new Error(get(_)('layout.sponsors.errors.invalidReceipt'));
 	let submitted: unknown;
 	try {
 		submitted = await response.json();
@@ -248,16 +259,10 @@ export async function setSponsorBlockUsername(
 	const trimmedUsername = username.trim();
 
 	if (!trimmedUsername) {
-		throw new Error('SponsorBlock username cannot be empty');
+		throw new Error(get(_)('layout.sponsors.errors.emptyUsername'));
 	}
 
-	const configuredBaseURL = get(sponsorBlockUrlStore)?.trim();
-
-	if (!configuredBaseURL) {
-		throw new Error('SponsorBlock URL is not configured');
-	}
-
-	const baseURL = configuredBaseURL.endsWith('/') ? configuredBaseURL : `${configuredBaseURL}/`;
+	const baseURL = getSponsorBlockBaseURL();
 
 	const url = new URL('api/setUsername', baseURL);
 
@@ -277,7 +282,7 @@ export async function setSponsorBlockUsername(
 		const message = (await response.text()).trim();
 
 		throw new Error(
-			message || `SponsorBlock username update failed with status ${response.status}`
+			message || get(_)('layout.sponsors.errors.usernameUpdateFailed', { status: response.status })
 		);
 	}
 

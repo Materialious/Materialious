@@ -2,22 +2,13 @@
 	import { addToast } from '#lib/components/Toast.svelte';
 	import { _ } from '#lib/i18n/index';
 	import {
+		sponsorBlockCategories,
 		submitSponsorBlockSegments,
 		verifySponsorBlockSubmission,
 		type DraftSegment,
 		type SponsorBlockSubmissionReceipt
 	} from '#lib/sponsorblock';
 	import { type Category } from 'sponsorblock-api';
-
-	const sponsorCategories: { name: string; category: Category }[] = [
-		{ name: $_('layout.sponsors.sponsor'), category: 'sponsor' },
-		{ name: $_('layout.sponsors.unpaidSelfPromotion'), category: 'selfpromo' },
-		{ name: $_('layout.sponsors.interactionReminder'), category: 'interaction' },
-		{ name: $_('layout.sponsors.intermissionIntroAnimation'), category: 'intro' },
-		{ name: $_('layout.sponsors.credits'), category: 'outro' },
-		{ name: $_('layout.sponsors.preViewRecapHook'), category: 'preview' },
-		{ name: $_('layout.sponsors.tangentJokes'), category: 'filler' }
-	];
 
 	let menuState: 'root' | 'submission' | 'segment' | 'category' | 'confirm' = $state('root');
 
@@ -47,6 +38,11 @@
 	const allSegmentsDefined = $derived(
 		segments.length > 0 && segments.every((segment) => segment.category !== undefined)
 	);
+
+	function categoryName(category: Category | undefined) {
+		const match = sponsorBlockCategories.find((entry) => entry.category === category);
+		return match && $_(match.labelKey);
+	}
 
 	function formatTime(seconds: number) {
 		const totalMilliseconds = Math.round(seconds * 1000);
@@ -295,9 +291,7 @@
 
 						<span class="chip">
 							{#if segment.category}
-								{sponsorCategories.find(
-									(sponsorCategory) => sponsorCategory.category === segment.category
-								)?.name}
+								{categoryName(segment.category)}
 							{:else}
 								{$_('layout.sponsors.noCategorySelected')}
 							{/if}
@@ -330,9 +324,7 @@
 						<div class="max"></div>
 
 						<span class="chip">
-							{sponsorCategories.find(
-								(sponsorCategory) => sponsorCategory.category === segment.category
-							)?.name}
+							{categoryName(segment.category)}
 						</span>
 					</nav>
 				</li>
@@ -412,7 +404,7 @@
 				{$_('layout.sponsors.back')}
 			</li>
 
-			{#each sponsorCategories as sponsorCategory (sponsorCategory.category)}
+			{#each sponsorBlockCategories as sponsorCategory (sponsorCategory.category)}
 				<li
 					role="presentation"
 					onclick={() => {
@@ -421,7 +413,7 @@
 					}}
 				>
 					<nav class="no-wrap" style="width: 100%;">
-						{sponsorCategory.name}
+						{$_(sponsorCategory.labelKey)}
 					</nav>
 				</li>
 			{/each}

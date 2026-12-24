@@ -3,6 +3,14 @@ name: Check Android
 on:
   pull_request:
     branches: ["main"]
+  # Keeps the Gradle cache on main warm for pull requests and releases.
+  push:
+    branches: ["main"]
+    paths:
+      - "materialious/package-lock.json"
+      - "materialious/android/**"
+      - ".github/workflows/pull-android.yml"
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -57,7 +65,19 @@ jobs:
         with:
           distribution: "zulu"
           java-version: "21"
-          cache: "gradle"
+
+      # Only "Check Android" on main saves this cache. Caches saved by a pull request
+      # can't be read by other pull requests, so each one would start cold.
+      - name: Restore Gradle cache
+        id: gradle-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ matrix.edition }}-${{ hashFiles('materialious/package-lock.json', 'materialious/android/**/*.gradle', 'materialious/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ matrix.edition }}-
 
       - name: Install Android NDK
         env:
@@ -75,5 +95,14 @@ jobs:
 
       - name: Build App
         run: |
-          bash gradlew assembleRelease
-          bash gradlew bundleRelease
+          "$GITHUB_WORKSPACE/.github/scripts/gradle-retry.sh" assembleRelease
+          "$GITHUB_WORKSPACE/.github/scripts/gradle-retry.sh" bundleRelease
+
+      - name: Save Gradle cache
+        if: github.ref == 'refs/heads/main' && steps.gradle-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}

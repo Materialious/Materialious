@@ -23,7 +23,8 @@ jobs:
           - runtime: linux-x64
             os: ubuntu-latest
           - runtime: osx-x64
-            os: macOS-latest
+            # Arm64 macOS runners are often unavailable. Releases still build on macOS-latest.
+            os: macos-26-intel
           - runtime: win-x64
             os: windows-latest
 

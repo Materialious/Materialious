@@ -1,6 +1,8 @@
 # This is the docker file for legacy deployment wardpearce/materialious
 
-FROM node:latest AS builder
+# The output is static files, so build on the host architecture. Node crashes or
+# hangs under QEMU emulation.
+FROM --platform=$BUILDPLATFORM node:latest AS builder
 
 # Set the working directory
 WORKDIR /app

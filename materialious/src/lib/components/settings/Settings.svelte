@@ -50,9 +50,11 @@
 </script>
 
 <dialog id="dialog-settings" class="surface-container">
-	<nav class="s m" style="margin-bottom: 1em;">
+	<nav class="settings-header">
 		<h4 class="max">{$_('layout.settings')}</h4>
-		<button class="circle transparent" data-ui="#dialog-settings"><i>close</i></button>
+		<button class="circle transparent" data-ui="#dialog-settings" aria-label={$_('cancel')}>
+			<i>close</i>
+		</button>
 	</nav>
 
 	<div class="settings-body">
@@ -156,6 +158,11 @@
 		flex-direction: column;
 	}
 
+	.settings-header {
+		margin-bottom: 1em;
+		padding: 1rem 1rem 0;
+	}
+
 	.settings-body {
 		display: flex;
 		flex: 1;
@@ -213,6 +220,10 @@
 			min-height: 100dvh;
 			margin: 0;
 			border-radius: 0 !important;
+		}
+
+		.settings-header {
+			padding: 0;
 		}
 
 		.settings {

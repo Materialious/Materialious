@@ -27,6 +27,7 @@
 	import { addToast } from '../Toast.svelte';
 	import { getCaptionUrls, fetchCaption } from '#lib/player/captions';
 	import { subtitleSettings, playerDefaultSubtitleLanguage, playerCCByDefault } from '#lib/store';
+	import { isAndroidTv } from '#lib/utils';
 	import 'media-captions/styles/captions.css';
 	import 'media-captions/styles/regions.css';
 
@@ -44,14 +45,12 @@
 	let renderer: CaptionsRenderer | undefined;
 	let loadedTrack: Awaited<ReturnType<typeof parseResponse>> | undefined;
 	let bounds = $state({ left: 0, top: 0, width: 0, height: 0, controlsTop: 0 });
-	let captionHeight = $derived(
-		Math.max(
-			0,
-			bounds.height -
-				(showControls
-					? Math.max(bounds.height * 0.02, bounds.top + bounds.height - bounds.controlsTop + 8)
-					: bounds.height * 0.02)
-		)
+	let captionWidth = $derived(bounds.width);
+	let captionHeight = $derived(bounds.height * 0.98);
+	// Move cues with CSS instead of resizing the overlay: a resize makes the renderer
+	// recalculate and rebuild every cue, which makes them jump and flash.
+	let controlsLift = $derived(
+		showControls ? Math.max(0, bounds.top + captionHeight - bounds.controlsTop + 8) : 0
 	);
 	let tracks = $derived(
 		video.captions
@@ -149,7 +148,7 @@
 		if (!(element instanceof HTMLVideoElement)) return;
 		const parent = captionElement.parentElement;
 		if (!parent) return;
-		const controls = parent.querySelector<HTMLElement>('#player-controls');
+		let controls: HTMLElement | null = null;
 		const measure = () => {
 			const box = element.getBoundingClientRect();
 			const parentBox = parent.getBoundingClientRect();
@@ -159,6 +158,7 @@
 					: box.width / box.height;
 			const width = Math.min(box.width, box.height * ratio);
 			const height = Math.min(box.height, box.width / ratio);
+			const videoBottom = box.bottom - parentBox.top;
 			if (Number.isFinite(width) && Number.isFinite(height))
 				bounds = {
 					left: box.left - parentBox.left + (box.width - width) / 2,
@@ -167,18 +167,31 @@
 					height,
 					controlsTop: controls
 						? controls.getBoundingClientRect().top - parentBox.top
-						: box.bottom - parentBox.top - Math.min(80, height * 0.2)
+						: // TV controls live outside the player; clear their title and timeline.
+							videoBottom - (isAndroidTv() ? box.height * 0.33 : 0)
 				};
 		};
 		const observer = new ResizeObserver(measure);
 		observer.observe(element);
 		observer.observe(parent);
-		if (controls) observer.observe(controls);
+		// The controls are remounted when leaving PiP or audio-only mode.
+		const trackControls = () => {
+			const current = parent.querySelector<HTMLElement>('#player-controls');
+			if (current === controls) return;
+			if (controls) observer.unobserve(controls);
+			controls = current;
+			if (controls) observer.observe(controls);
+			measure();
+		};
+		const controlsObserver = new MutationObserver(trackControls);
+		controlsObserver.observe(parent, { childList: true });
+		trackControls();
 		element.addEventListener('loadedmetadata', measure);
 		element.addEventListener('resize', measure);
 		measure();
 		return () => {
 			observer.disconnect();
+			controlsObserver.disconnect();
 			element.removeEventListener('loadedmetadata', measure);
 			element.removeEventListener('resize', measure);
 		};
@@ -188,7 +201,7 @@
 		// Rebuild cue positions after the renderer has processed its resize. Its
 		// cached starting boxes otherwise retain positions from the old overlay.
 		void captionHeight;
-		void bounds.width;
+		void captionWidth;
 		const timer = setTimeout(() => {
 			if (renderer && loadedTrack) renderer.changeTrack(loadedTrack);
 		}, 100);
@@ -239,8 +252,9 @@
 	bind:this={captionElement}
 	style:left="{bounds.left}px"
 	style:top="{bounds.top}px"
-	style:width="{bounds.width}px"
+	style:width="{captionWidth}px"
 	style:height="{captionHeight}px"
+	style:--controls-lift="{controlsLift}px"
 	style:--cue-color={$subtitleSettings.color}
 	style:--cue-bg-color={$subtitleSettings.backgroundColor}
 	style:--cue-font-size="{(bounds.height / 100) * $subtitleSettings.fontSize}px"
@@ -252,12 +266,38 @@
 ></div>
 
 <style>
+	/* Registered so the lift itself can be animated. */
+	@property --controls-lift {
+		syntax: '<length>';
+		inherits: true;
+		initial-value: 0px;
+	}
+
 	#captions {
 		--overlay-padding: 0px;
 		margin: 0;
 		clip-path: inset(0);
+		transition: --controls-lift 200ms ease-out;
 	}
 	#captions :global([part='cue-display']) {
 		text-align: var(--user-cue-alignment);
+	}
+	/* The clamp() is 0 for cues in the top half and the full lift for those in the bottom half. */
+	#captions > :global([part='cue-display']:not([data-vertical])) {
+		top: auto;
+		bottom: calc(
+			var(--cue-bottom) + clamp(0px, (50% - var(--cue-bottom)) * 1000, var(--controls-lift))
+		);
+	}
+	/* Regions only have --region-top once the renderer has positioned them. */
+	#captions > :global([part='region'][style*='--region-top']) {
+		top: calc(
+			var(--region-top) - clamp(0px, (var(--region-top) - 50%) * 1000, var(--controls-lift))
+		);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		#captions {
+			transition: none;
+		}
 	}
 </style>

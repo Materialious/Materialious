@@ -1,3 +1,4 @@
+import { combosFor } from './keybindCombo';
 import type { Keybinds } from './stores/keybinds';
 
 export type KeybindHandler = (event: KeyboardEvent, combo: string) => boolean | void;
@@ -18,15 +19,6 @@ interface Binding {
 	combo: string;
 	handler: KeybindHandler;
 	event?: KeybindEvent;
-}
-
-function combosFor(action: keyof Keybinds, combo: string): string[] {
-	if (!combo) return [];
-	// Search also responds to the macOS equivalent.
-	if (action === 'search' && combo.startsWith('ctrl')) {
-		return [combo, combo.replace('ctrl', 'command')];
-	}
-	return [combo];
 }
 
 /**

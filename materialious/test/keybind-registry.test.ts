@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
 import { test } from 'node:test';
 import { writable } from 'svelte/store';
-import { createKeybindRegistry } from '../src/lib/keybindRegistry.ts';
+
+// Source modules use bundler-style extensionless imports; resolve them to .ts here.
+registerHooks({
+	resolve(specifier, context, nextResolve) {
+		if (specifier.startsWith('./keybind')) return nextResolve(`${specifier}.ts`, context);
+		return nextResolve(specifier, context);
+	}
+});
+
+const { createKeybindRegistry } = await import('../src/lib/keybindRegistry.ts');
 
 function setup(initial: Record<string, string>) {
 	const keys = new Map<string, () => unknown>();

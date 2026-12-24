@@ -104,6 +104,10 @@ export const zThemeColors = z.record(
 	}),
 	z.string().regex(/^#?([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/)
 );
+export const zThemeVariants = z
+	.strictObject({ light: zThemeColors.optional(), dark: zThemeColors.optional() })
+	.refine((variants) => variants.light || variants.dark);
+export const zDarkMode = z.union([z.enum(['auto']).transform(() => null), z.null(), zBoolean]);
 export const zSubtitles = z.object({
 	fontSize: z.number(),
 	color: z.string().regex(/^#?([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/),
@@ -126,7 +130,8 @@ export const persistedStores: PersistedStore<any>[] = [
 	{
 		name: 'darkMode',
 		store: darkModeStore,
-		schema: zBoolean
+		schema: zDarkMode,
+		serialize: (isDark: boolean | null) => (isDark === null ? 'auto' : String(isDark))
 	},
 	{
 		name: 'themeColor',
@@ -363,7 +368,7 @@ export const persistedStores: PersistedStore<any>[] = [
 	{
 		name: 'advancedTheming',
 		store: interfaceAdvancedThemingStore,
-		schema: zThemeColors,
+		schema: z.union([zThemeVariants, zThemeColors]),
 		serialize: JSON.stringify
 	},
 	{

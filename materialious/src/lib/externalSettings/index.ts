@@ -42,7 +42,7 @@ export async function syncSettingsToBackend() {
 				.then((currentKeyValue) => {
 					if (currentKeyValue !== null && !get(disableSettingsSyncStore)) {
 						const currentKeyValueParsed = parseWithSchema(store.schema, currentKeyValue);
-						if (currentKeyValueParsed !== null && currentKeyValueParsed !== undefined) {
+						if (currentKeyValueParsed !== undefined) {
 							store.store.set(currentKeyValueParsed);
 						}
 					}

@@ -81,8 +81,8 @@ change to the defaults.
 
 ### Dark mode / Light mode
 
-Set `true` for dark mode or `false` for light mode. Materialious starts with the system color scheme
-when no preference is set.
+Set `true` for dark mode, `false` for light mode, or `"auto"` to follow the device. Defaults to
+`"auto"`.
 
 ```json
 {"darkMode": true}
@@ -115,6 +115,18 @@ Overrides individual theme colors with hex values. See the
   "advancedTheming": {
     "--primary": "#2596be",
     "--on-primary": "#ffffff"
+  }
+}
+```
+
+Colors set directly apply in both modes. To use different colors in each, put them under `light` and
+`dark`:
+
+```json
+{
+  "advancedTheming": {
+    "light": {"--primary": "#00658a"},
+    "dark": {"--primary": "#7bd0ff"}
   }
 }
 ```

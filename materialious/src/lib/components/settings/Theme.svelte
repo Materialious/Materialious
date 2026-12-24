@@ -1,19 +1,27 @@
 <script lang="ts">
+	import { onDestroy } from 'svelte';
+	import { get } from 'svelte/store';
+	import { _ } from '#lib/i18n/index';
 	import {
+		activeColorsStore,
 		amoledActiveStore,
-		getDynamicTheme,
-		getGeneratedDarkTheme,
-		setAmoledTheme,
-		setThemeColor,
-		type ThemeColors,
-		type ThemeKey
+		completeVariants,
+		getBaseTheme,
+		isDarkStore,
+		type ThemeColors
 	} from '#lib/theme/index';
 	import { amoledColors } from '#lib/theme/amoled';
-	import ui from 'beercss';
-	import type { RgbaColor, HsvaColor, Colord } from 'colord';
-	import { _ } from '#lib/i18n/index';
-	import { get } from 'svelte/store';
-	import ColorPicker from 'svelte-awesome-color-picker';
+	import { isPresetApplied, themes } from '#lib/theme/presets/index';
+	import { parseThemeFile, serializeThemeFile } from '#lib/theme/themeFile';
+	import {
+		hasVariants,
+		isThemeApplied,
+		readCustomTheme,
+		toMode,
+		type CustomTheme,
+		type Theme,
+		type ThemeMode
+	} from '#lib/theme/variants';
 	import {
 		customThemesStore,
 		darkModeStore,
@@ -21,594 +29,351 @@
 		interfaceAmoledTheme,
 		interfaceBorderRadiusStore,
 		themeColorStore
-	} from '../../store';
+	} from '#lib/store';
 	import { isAndroidTv } from '#lib/utils';
-	import { onMount, tick } from 'svelte';
-	import { titleCase } from '#lib/letterCasing';
-	import {
-		isPresetApplied,
-		presets,
-		type CustomPreset,
-		type Preset
-	} from '#lib/theme/presets/index';
-	import { parseThemeFile, serializeThemeFile } from '#lib/theme/themeFile';
 	import { downloadStringAsFile } from '#lib/download';
 	import { addToast } from '../Toast.svelte';
+	import BorderRadiusPicker from './theme/BorderRadiusPicker.svelte';
+	import HueSlider from './theme/HueSlider.svelte';
+	import ThemeCard from './theme/ThemeCard.svelte';
+	import ThemeEditor from './theme/ThemeEditor.svelte';
 
-	let colorPickerOpen = $state(false);
-	let colorPickerDebounce: ReturnType<typeof setTimeout>;
+	type Editing = {
+		/** Saved theme being edited, or nothing for a new one. */
+		id?: string;
+		theme: Omit<CustomTheme, 'id' | 'variants'> & { variants: Record<ThemeMode, ThemeColors> };
+	};
 
-	let currentThemeColors: ThemeColors | undefined = $state();
-	let selectedPresetId: Preset['id'] | undefined = $state();
-	let nameDialogOpen = $state<'save' | 'export' | null>(null);
-	let themeName = $state('');
-	let generatedDarkColors: ThemeColors = $state({});
+	let colorDebounce: ReturnType<typeof setTimeout>;
+	let importInput: HTMLInputElement | undefined = $state();
+	let editing: Editing | undefined = $state.raw();
+	let selectedId: string | undefined = $state();
+	let base: Record<ThemeMode, ThemeColors> = $state.raw({ light: {}, dark: {} });
 
-	// AMOLED keeps the accent of the chosen theme color, so its colors aren't fixed like other presets.
-	let amoledPreset: Preset = $derived({
-		id: 'amoled',
-		family: 'AMOLED',
-		label: 'AMOLED',
-		dark: true,
-		colors: { ...generatedDarkColors, ...amoledColors }
+	onDestroy(
+		themeColorStore.subscribe(async (color) => {
+			const generated = await getBaseTheme(color);
+			if (get(themeColorStore) === color) base = generated;
+		})
+	);
+
+	let mode = $derived(toMode($isDarkStore));
+	let customThemes = $derived($customThemesStore.map(readCustomTheme));
+
+	// These two follow the chosen theme color, so nothing is saved for them.
+	let defaultTheme: Theme = $derived({
+		id: 'default',
+		label: $_('layout.theme.default'),
+		variants: base
 	});
-	let allPresets = $derived([amoledPreset, ...$customThemesStore, ...presets]);
+	let amoledTheme: Theme = $derived({
+		id: 'amoled',
+		label: 'AMOLED',
+		variants: { light: base.light, dark: { ...base.dark, ...amoledColors } }
+	});
+	let builtInThemes = $derived([defaultTheme, amoledTheme, ...themes]);
 
-	// Worked out from the saved colors, so the active preset is still known after a reload.
-	let activePresetId = $derived.by(() => {
-		const matching = [...$customThemesStore, ...presets].filter(
-			(preset) =>
-				preset.dark === !!$darkModeStore && isPresetApplied(preset, $interfaceAdvancedThemingStore)
+	/** Older versions saved the generated colors when the settings were opened. */
+	let usesBaseTheme = $derived(
+		Object.keys($activeColorsStore).length === 0 ||
+			[defaultTheme, amoledTheme].some((theme) =>
+				isPresetApplied({ colors: theme.variants[mode] ?? {} }, $activeColorsStore)
+			)
+	);
+
+	// Worked out from the saved colors, so the active theme is still known after a reload.
+	let activeId = $derived.by(() => {
+		const matching = [...customThemes, ...themes].filter((theme) =>
+			isThemeApplied(theme, $interfaceAdvancedThemingStore, mode)
 		);
 		// Custom themes can share colors, so prefer the one that was clicked.
-		const match = matching.find((preset) => preset.id === selectedPresetId) ?? matching[0];
-		return match?.id ?? ($amoledActiveStore ? amoledPreset.id : undefined);
+		const match = matching.find((theme) => theme.id === selectedId) ?? matching[0];
+		if (match) return match.id;
+		if (!usesBaseTheme) return undefined;
+		return $interfaceAmoledTheme || $amoledActiveStore ? amoledTheme.id : defaultTheme.id;
 	});
 
-	onMount(async () => {
-		currentThemeColors = await getDynamicTheme();
-		generatedDarkColors = await getGeneratedDarkTheme();
-	});
+	const modeOptions = [
+		{ value: null, icon: 'brightness_auto', label: 'automaticMode' },
+		{ value: false, icon: 'light_mode', label: 'lightMode' },
+		{ value: true, icon: 'dark_mode', label: 'darkMode' }
+	];
+	let modeIndex = $derived(modeOptions.findIndex(({ value }) => value === $darkModeStore));
 
-	async function setThemeColors() {
-		await tick();
+	async function nextMode() {
+		const next = modeOptions[(modeIndex + 1) % modeOptions.length].value;
+		const saved = get(interfaceAdvancedThemingStore);
 
-		currentThemeColors = await getDynamicTheme();
-		interfaceAdvancedThemingStore.set(currentThemeColors);
+		// Colors saved by older versions are for one mode only.
+		if (!hasVariants(saved) && Object.keys(saved).length > 0) {
+			const active = [...customThemes, ...themes].find((theme) => theme.id === activeId);
+			if (active) {
+				interfaceAdvancedThemingStore.set(await completeVariants(active.variants));
+			} else if (usesBaseTheme) {
+				interfaceAdvancedThemingStore.set({});
+			} else if (saved['--surface']) {
+				interfaceAdvancedThemingStore.set(await completeVariants({ [mode]: saved }));
+			}
+		}
+
+		darkModeStore.set(next);
 	}
 
-	async function colorOnInput(
-		color: {
-			hsv: HsvaColor | null;
-			rgb: RgbaColor | null;
-			hex: string | null;
-			color: Colord | null;
-		},
-		propetyKey: ThemeKey
-	) {
-		if (colorPickerDebounce) clearTimeout(colorPickerDebounce);
-
-		colorPickerDebounce = setTimeout(async () => {
-			if (!color.hex) return;
-			setThemeColor(propetyKey, color.hex);
-			await setThemeColors();
-		}, 100);
-	}
-
-	async function themeColorOnInput(color: {
-		hsv: HsvaColor | null;
-		rgb: RgbaColor | null;
-		hex: string | null;
-		color: Colord | null;
-	}) {
-		if (!color.hex) return;
-		if (colorPickerDebounce) clearTimeout(colorPickerDebounce);
-
-		colorPickerDebounce = setTimeout(async () => {
+	function changeThemeColor(color: string) {
+		clearTimeout(colorDebounce);
+		colorDebounce = setTimeout(() => {
+			themeColorStore.set(color);
 			interfaceAdvancedThemingStore.set({});
-
-			themeColorStore.set(color.hex);
-			await tick();
-
-			setAmoledTheme();
-			currentThemeColors = await getDynamicTheme();
-			generatedDarkColors = await getGeneratedDarkTheme();
 		}, 100);
 	}
 
-	async function toggleDarkMode() {
-		const isDark = get(darkModeStore);
-
-		interfaceAdvancedThemingStore.set({});
-
-		if (isDark) {
-			ui('mode', 'light');
-			darkModeStore.set(false);
-		} else {
-			ui('mode', 'dark');
-			darkModeStore.set(true);
-		}
-
-		currentThemeColors = await getDynamicTheme();
-	}
-
-	/** Drops any preset, going back to the BeerCSS theme generated from the theme color. */
-	async function useBaseTheme(amoled = false) {
-		selectedPresetId = undefined;
-		interfaceAdvancedThemingStore.set({});
+	/** Goes back to the colors generated from the theme color. */
+	function useBaseTheme(amoled = false) {
+		selectedId = undefined;
 		interfaceAmoledTheme.set(amoled);
-		if (amoled) darkModeStore.set(true);
-
-		// The accent isn't generated while a preset is in use.
-		const themeColor = get(themeColorStore);
-		if (themeColor) await ui('theme', themeColor);
-		setAmoledTheme();
-
-		currentThemeColors = await getDynamicTheme();
-		generatedDarkColors = await getGeneratedDarkTheme();
+		interfaceAdvancedThemingStore.set({});
 	}
 
-	async function applyPreset(preset: Preset | CustomPreset) {
-		if (preset.id === amoledPreset.id) {
-			await useBaseTheme(true);
+	async function applyTheme(theme: Theme | CustomTheme) {
+		if (theme.id === defaultTheme.id || theme.id === amoledTheme.id) {
+			useBaseTheme(theme.id === amoledTheme.id);
 			return;
 		}
 
-		selectedPresetId = preset.id;
-
-		ui('mode', preset.dark ? 'dark' : 'light');
-		darkModeStore.set(preset.dark);
-		interfaceAdvancedThemingStore.set(preset.colors);
+		const variants = await completeVariants(theme.variants);
+		selectedId = theme.id;
 		interfaceAmoledTheme.set(false);
-
-		if ('borderRadius' in preset) {
-			interfaceBorderRadiusStore.set(preset.borderRadius);
-		}
-
-		await setThemeColors();
+		interfaceAdvancedThemingStore.set(variants);
+		if ('borderRadius' in theme) interfaceBorderRadiusStore.set(theme.borderRadius);
 	}
 
-	async function togglePreset(preset: Preset | CustomPreset) {
-		if (preset.id === activePresetId) {
-			await useBaseTheme();
-		} else {
-			await applyPreset(preset);
-		}
+	async function toggleTheme(theme: Theme | CustomTheme) {
+		if (theme.id === activeId) useBaseTheme();
+		else await applyTheme(theme);
 	}
 
-	function getCurrentThemeColors(): ThemeColors {
-		const stored = get(interfaceAdvancedThemingStore);
-		if (Object.keys(stored).length > 0) return stored;
-		return currentThemeColors ?? {};
-	}
-
-	async function saveCustomPreset(name: string) {
-		const preset: CustomPreset = {
-			id: crypto.randomUUID(),
-			family: 'Custom',
-			label: name,
-			dark: get(darkModeStore) ?? false,
-			colors: getCurrentThemeColors(),
-			borderRadius: get(interfaceBorderRadiusStore)
-		};
-
-		customThemesStore.set([preset, ...get(customThemesStore)]);
-		selectedPresetId = preset.id;
-
-		addToast({
-			data: {
-				text: $_('layout.theme.themeSaved')
+	async function customize(theme: Theme) {
+		editing = {
+			theme: {
+				label: '',
+				variants: await completeVariants(theme.variants),
+				borderRadius: get(interfaceBorderRadiusStore)
 			}
-		});
+		};
 	}
 
-	function exportTheme(name: string) {
-		downloadStringAsFile(
-			serializeThemeFile(
-				name,
-				getCurrentThemeColors(),
-				get(darkModeStore) ?? false,
-				get(interfaceBorderRadiusStore)
-			),
-			`materialious-theme-${name.replaceAll(' ', '-').toLowerCase()}.json`
+	async function editCustomTheme(theme: CustomTheme) {
+		editing = {
+			id: theme.id,
+			theme: { ...theme, variants: await completeVariants(theme.variants) }
+		};
+	}
+
+	/** Starts from what's on screen. */
+	async function createTheme() {
+		const saved = get(interfaceAdvancedThemingStore);
+		const active = [...customThemes, ...builtInThemes].find((theme) => theme.id === activeId);
+		const current =
+			active?.variants ?? (hasVariants(saved) ? saved : { [mode]: { ...base[mode], ...saved } });
+
+		await customize({ id: '', label: '', variants: current });
+	}
+
+	async function saveTheme(theme: Omit<CustomTheme, 'id'>) {
+		const saved: CustomTheme = { ...theme, id: editing?.id ?? crypto.randomUUID() };
+
+		customThemesStore.set(
+			editing?.id
+				? customThemes.map((existing) => (existing.id === saved.id ? saved : existing))
+				: [saved, ...customThemes]
 		);
+		editing = undefined;
 
-		addToast({
-			data: {
-				text: $_('layout.theme.themeExported')
-			}
-		});
+		await applyTheme(saved);
+		addToast({ data: { text: $_('layout.theme.themeSaved') } });
 	}
 
-	function onExportClick() {
-		const activeCustom = get(customThemesStore).find((preset) => preset.id === activePresetId);
-		if (activeCustom) {
-			exportTheme(activeCustom.label);
-			return;
-		}
-
-		themeName = '';
-		nameDialogOpen = 'export';
+	async function exportTheme(theme: CustomTheme) {
+		const exported = await downloadStringAsFile(
+			serializeThemeFile(theme),
+			`materialious-theme-${theme.label.replaceAll(' ', '-').toLowerCase()}.json`
+		);
+		if (exported) addToast({ data: { text: $_('layout.theme.themeExported') } });
 	}
 
-	async function confirmName() {
-		const name = themeName.trim() || 'My Theme';
-
-		if (nameDialogOpen === 'save') {
-			await saveCustomPreset(name);
-		} else if (nameDialogOpen === 'export') {
-			exportTheme(name);
-		}
-
-		nameDialogOpen = null;
-	}
-
-	async function importThemeFromFile(file: File) {
+	async function importTheme(file: File) {
 		const parsed = parseThemeFile(await file.text());
-
 		if (!parsed) {
-			addToast({
-				data: {
-					text: $_('layout.theme.themeImportFailed')
-				}
-			});
+			addToast({ data: { text: $_('layout.theme.themeImportFailed') } });
 			return;
 		}
 
-		const preset: CustomPreset = {
-			id: crypto.randomUUID(),
-			family: 'Custom',
-			...parsed
-		};
-
-		customThemesStore.set([preset, ...get(customThemesStore)]);
-
-		await applyPreset(preset);
-
-		addToast({
-			data: {
-				text: $_('layout.theme.themeImported')
-			}
-		});
+		const theme: CustomTheme = { id: crypto.randomUUID(), ...parsed };
+		customThemesStore.set([theme, ...customThemes]);
+		await applyTheme(theme);
+		addToast({ data: { text: $_('layout.theme.themeImported') } });
 	}
 
-	function deleteCustomPreset(preset: CustomPreset) {
-		customThemesStore.set(get(customThemesStore).filter((p) => p.id !== preset.id));
+	function deleteTheme(theme: CustomTheme) {
+		const wasActive = theme.id === activeId;
+		customThemesStore.set(customThemes.filter((existing) => existing.id !== theme.id));
+		if (wasActive) useBaseTheme();
 	}
 </script>
 
-<button onclick={toggleDarkMode} class="no-margin surface-container-highest">
-	{#if !$darkModeStore}
-		<i>dark_mode</i>
-		<span>{$_('layout.theme.darkMode')}</span>
-	{:else}
-		<i>light_mode</i>
-		<span>{$_('layout.theme.lightMode')}</span>
-	{/if}
-</button>
-<button class="surface-container-highest" onclick={() => (colorPickerOpen = !colorPickerOpen)}>
-	<i>palette</i>
-	<span>{$_('layout.theme.color')}</span>
-</button>
+{#if editing}
+	<ThemeEditor
+		theme={editing.theme}
+		isNew={!editing.id}
+		initialMode={mode}
+		onSave={saveTheme}
+		onCancel={() => (editing = undefined)}
+	/>
+{:else}
+	<div class="theme-settings">
+		<section>
+			<button onclick={nextMode} class="no-margin surface-container-highest">
+				<i>{modeOptions[modeIndex].icon}</i>
+				<span>{$_(`layout.theme.${modeOptions[modeIndex].label}`)}</span>
+			</button>
+		</section>
 
-{#if colorPickerOpen}
-	<div class="space"></div>
+		<section>
+			<h5>{$_('layout.theme.color')}</h5>
+			<HueSlider
+				hex={$themeColorStore ?? base[mode]['--primary'] ?? '#8936ff'}
+				label={$_('layout.theme.hue')}
+				onInput={changeThemeColor}
+			/>
+		</section>
 
-	<div class="color-picker global-color-picker">
-		<ColorPicker
-			isTextInput={false}
-			isDialog={false}
-			onInput={themeColorOnInput}
-			position="responsive"
-			isAlpha={false}
-			hex={get(themeColorStore)}
-			sliderDirection="horizontal"
-		/>
-	</div>
-{/if}
-
-<div class="space"></div>
-
-<!-- Presets aren't shown on Android TV, so AMOLED gets its own switch there. -->
-{#if isAndroidTv() && $darkModeStore}
-	<div class="field no-margin">
-		<nav class="no-padding">
-			<div class="max">
-				<div>{$_('layout.theme.AmoledTheme')}</div>
+		<!-- Presets aren't shown on Android TV, so AMOLED gets its own switch there. -->
+		{#if isAndroidTv() && $isDarkStore}
+			<div class="field no-margin">
+				<nav class="no-padding">
+					<div class="max">
+						<div>{$_('layout.theme.AmoledTheme')}</div>
+					</div>
+					<label class="switch" tabindex="0">
+						<input
+							type="checkbox"
+							checked={$amoledActiveStore}
+							onchange={(event) => useBaseTheme(event.currentTarget.checked)}
+							role="switch"
+						/>
+						<span></span>
+					</label>
+				</nav>
 			</div>
-			<label class="switch" tabindex="0">
-				<input
-					type="checkbox"
-					checked={$amoledActiveStore}
-					onchange={(event) => useBaseTheme(event.currentTarget.checked)}
-					role="switch"
-				/>
-				<span></span>
-			</label>
-		</nav>
-	</div>
-{/if}
+		{/if}
 
-<h5>{$_('layout.theme.borderRadius.borderRadius')}</h5>
-<div class="grid">
-	<div class="s6 m3 l3">
-		<button
-			onclick={() => {
-				interfaceBorderRadiusStore.set(0);
-			}}
-			class="surface-container-highest"
-			style="border-radius: 0 !important;width: 100%;box-sizing:border-box;"
-			class:primary-border={$interfaceBorderRadiusStore == 0}
-		>
-			<p>{$_('layout.theme.borderRadius.none')}</p>
-		</button>
-	</div>
-	<div class="s6 m3 l3">
-		<button
-			onclick={() => {
-				interfaceBorderRadiusStore.set(0.25);
-			}}
-			class="surface-container-highest"
-			style="border-radius: 0.25rem !important;width: 100%;box-sizing:border-box;"
-			class:primary-border={$interfaceBorderRadiusStore == 0.25}
-		>
-			<p>{$_('layout.theme.borderRadius.slight')}</p>
-		</button>
-	</div>
-	<div class="s6 m3 l3">
-		<button
-			onclick={() => {
-				interfaceBorderRadiusStore.set(0.5);
-			}}
-			class="surface-container-highest"
-			style="border-radius: 0.5rem !important;width: 100%;box-sizing:border-box;"
-			class:primary-border={$interfaceBorderRadiusStore == 0.5}
-		>
-			<p>{$_('layout.theme.borderRadius.modern')}</p>
-		</button>
-	</div>
-	<div class="s6 m3 l3">
-		<button
-			onclick={() => {
-				interfaceBorderRadiusStore.set(1);
-			}}
-			class="surface-container-highest"
-			style="border-radius: 1rem !important;width: 100%;box-sizing:border-box;"
-			class:primary-border={$interfaceBorderRadiusStore == 1}
-		>
-			<p>{$_('layout.theme.borderRadius.rounded')}</p>
-		</button>
-	</div>
-</div>
-
-{#if !isAndroidTv()}
-	<div class="space"></div>
-	<div class="presets-header">
-		<h5 class="theme-header">{$_('layout.theme.presets')}</h5>
-		<nav class="no-space no-margin">
-			<button
-				class="circle surface-container-highest"
-				onclick={() => {
-					themeName = '';
-					nameDialogOpen = 'save';
-				}}
-			>
-				<i>bookmark_add</i>
-				<div class="tooltip bottom">{$_('layout.theme.saveAsPreset')}</div>
-			</button>
-			<button class="circle surface-container-highest" onclick={onExportClick}>
-				<i>file_export</i>
-				<div class="tooltip bottom">{$_('layout.theme.exportTheme')}</div>
-			</button>
-			<button
-				class="circle surface-container-highest"
-				onclick={() => document.getElementById('theme-import-input')?.click()}
-			>
-				<i>attach_file</i>
-				<div class="tooltip bottom">{$_('layout.theme.importTheme')}</div>
-			</button>
-			<input
-				id="theme-import-input"
-				hidden
-				accept=".json"
-				type="file"
-				onchange={async (event: Event) => {
-					const files = (event.target as HTMLInputElement).files;
-					if (files?.length === 0 || !files) return;
-
-					await importThemeFromFile(files[0]);
-					(event.target as HTMLInputElement).value = '';
-				}}
+		<section>
+			<h5>{$_('layout.theme.borderRadius.borderRadius')}</h5>
+			<BorderRadiusPicker
+				value={$interfaceBorderRadiusStore}
+				onChange={(radius) => interfaceBorderRadiusStore.set(radius)}
 			/>
-		</nav>
-	</div>
+		</section>
 
-	{#if nameDialogOpen}
-		<div class="space"></div>
-		<div class="field no-margin">
-			<input
-				placeholder={$_('layout.theme.themeName')}
-				bind:value={themeName}
-				onkeydown={(event) => {
-					if (event.key === 'Enter') confirmName();
-				}}
-			/>
-		</div>
-		<div class="space"></div>
-		<button class="no-margin surface-container-highest" onclick={confirmName}>
-			<i>check</i>
-			<span>
-				{nameDialogOpen === 'save'
-					? $_('layout.theme.saveAsPreset')
-					: $_('layout.theme.exportTheme')}
-			</span>
-		</button>
-		<div class="space"></div>
-	{/if}
-
-	<div class="grid presets-grid">
-		{#each allPresets as preset (preset.id)}
-			<div class="s6 m3 l3">
-				<div class="preset-card">
-					<button
-						onclick={() => togglePreset(preset)}
-						aria-pressed={activePresetId === preset.id}
-						class="surface-container-highest preset-button"
-						class:primary-border={activePresetId === preset.id}
-						style="width: 100%;box-sizing:border-box;"
-					>
-						<div
-							class="preset-preview"
-							style="background-color: {preset.colors['--surface-container-lowest'] ?? '#000'};"
-						>
-							<span class="preset-dot" style="background: {preset.colors['--primary'] ?? '#000'};"
-							></span>
-							<span class="preset-dot" style="background: {preset.colors['--secondary'] ?? '#000'};"
-							></span>
-							<span
-								class="preset-dot"
-								style="background: {preset.colors['--on-surface'] ?? '#fff'};"
-							></span>
-						</div>
-						<p>{preset.label}</p>
+		{#if !isAndroidTv()}
+			<section>
+				<h5>{$_('layout.theme.yourThemes')}</h5>
+				<nav class="wrap no-margin">
+					<button class="no-margin" onclick={createTheme}>
+						<i>add</i>
+						<span>{$_('layout.theme.createTheme')}</span>
 					</button>
-					{#if preset.family === 'Custom'}
-						<button
-							class="preset-delete"
-							title={$_('layout.theme.deletePreset')}
-							onclick={() => deleteCustomPreset(preset as CustomPreset)}
-						>
-							<i>close</i>
+					<button class="no-margin surface-container-highest" onclick={() => importInput?.click()}>
+						<i>upload_file</i>
+						<span>{$_('layout.theme.importTheme')}</span>
+					</button>
+					<input
+						bind:this={importInput}
+						hidden
+						accept=".json"
+						type="file"
+						onchange={async (event) => {
+							const input = event.currentTarget;
+							const file = input.files?.[0];
+							if (!file) return;
+
+							await importTheme(file);
+							input.value = '';
+						}}
+					/>
+				</nav>
+
+				{#if activeId === undefined}
+					<div class="unsaved">
+						<span>{$_('layout.theme.unsavedColors')}</span>
+						<button class="small no-margin surface-container-highest" onclick={createTheme}>
+							<i>bookmark_add</i>
+							<span>{$_('layout.theme.saveAsPreset')}</span>
 						</button>
-					{/if}
+					</div>
+				{/if}
+
+				{#if customThemes.length > 0}
+					<div class="cards">
+						{#each customThemes as theme (theme.id)}
+							<ThemeCard
+								{theme}
+								active={activeId === theme.id}
+								onSelect={() => toggleTheme(theme)}
+								onEdit={() => editCustomTheme(theme)}
+								onExport={() => exportTheme(theme)}
+								onDelete={() => deleteTheme(theme)}
+							/>
+						{/each}
+					</div>
+				{/if}
+			</section>
+
+			<section>
+				<h5>{$_('layout.theme.presets')}</h5>
+				<div class="cards">
+					{#each builtInThemes as theme (theme.id)}
+						<ThemeCard
+							{theme}
+							active={activeId === theme.id}
+							onSelect={() => toggleTheme(theme)}
+							onEdit={() => customize(theme)}
+						/>
+					{/each}
 				</div>
-			</div>
-		{/each}
+			</section>
+		{/if}
 	</div>
-	<div class="space"></div>
-
-	<h5 class="theme-header">{$_('layout.theme.advanced')}</h5>
-	<div class="space"></div>
-
-	{#if currentThemeColors}
-		{#each Object.entries(currentThemeColors) as [themeVar, themeColor] (themeVar)}
-			<div class="color-picker">
-				<ColorPicker
-					hex={themeColor.toString()}
-					label={titleCase(themeVar.replaceAll('--', '').replaceAll('-', ' '))}
-					position="responsive"
-					textInputModes={['hex']}
-					sliderDirection="vertical"
-					onInput={async (color) => await colorOnInput(color, themeVar as ThemeKey)}
-				/>
-			</div>
-		{/each}
-	{/if}
 {/if}
 
 <style>
-	.theme-header {
-		margin: 0 0 0.5rem;
-	}
-
-	.presets-header {
+	.theme-settings {
 		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.5rem;
-	}
-
-	.presets-header .theme-header {
-		display: flex;
-		align-items: center;
-		margin: 0;
-	}
-
-	.presets-header nav {
-		margin: 0;
-		padding: 0;
-		gap: 0.25rem;
-	}
-
-	.presets-grid {
-		max-height: 10rem;
-		overflow-y: auto;
-		margin-right: -0.5rem;
-		padding-right: 0.5rem;
-	}
-
-	.preset-button {
-		block-size: 100% !important;
 		flex-direction: column;
-		align-items: stretch;
-		justify-content: flex-start;
-		gap: 0.5rem;
-		padding: 0.5rem;
-		border-radius: var(--border-radius) !important;
-		overflow: hidden;
+		gap: 1.75rem;
 	}
 
-	.preset-card {
-		position: relative;
-		height: 100%;
+	/* The gap above sets the spacing, so BeerCSS's own margin would add to it. */
+	section {
+		margin: 0 !important;
 	}
 
-	.preset-delete {
-		position: absolute;
-		top: 0.25rem;
-		right: 0.25rem;
-		width: 1.75rem;
-		height: 1.75rem;
-		padding: 0;
+	h5 {
+		margin: 0 0 0.75rem;
+	}
+
+	.cards {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+		gap: 0.75rem;
+		margin-top: 0.75rem;
+	}
+
+	.unsaved {
 		display: flex;
-		align-items: center;
-		justify-content: center;
-		border-radius: 50%;
-		background-color: var(--surface-container-highest);
-		color: var(--on-surface-variant);
-	}
-
-	.preset-button p {
-		margin: 0;
-		text-align: center;
-	}
-
-	.preset-preview {
-		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.5rem;
-		border-radius: var(--border-radius);
-		padding: 0 0.5rem;
-		height: 2rem;
-	}
-
-	.preset-dot {
-		width: 1rem;
-		height: 1rem;
-		border-radius: 50%;
-		display: inline-block;
-	}
-
-	.color-picker {
-		--cp-bg-color: var(--surface-container);
-		--cp-border-color: transparent;
-		--cp-text-color: var(--on-surface);
-		--cp-input-color: var(--surface);
-		--cp-button-hover-color: var(--surface-variant);
-		--slider-width: 30px;
-		--picker-width: 350px;
-		width: 100%;
-		--input-size: 40px;
-	}
-
-	.global-color-picker {
-		--slider-width: 50px;
-		--picker-width: 500px;
-	}
-
-	@media screen and (max-width: 640px) {
-		.global-color-picker {
-			--picker-width: 95vw;
-		}
+		margin-top: 0.75rem;
 	}
 </style>

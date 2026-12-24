@@ -66,7 +66,7 @@
 	let comments: Comments | null = $state(null);
 	let commentsLoading = $state(false);
 	// Late recommendations still replace the unavailable message after this.
-	const recommendedTimeoutMs = 10_000;
+	const recommendedTimeoutMs = 60_000;
 	let recommendedLoading = $state(false);
 	let recommendedTimeout: ReturnType<typeof setTimeout> | undefined;
 

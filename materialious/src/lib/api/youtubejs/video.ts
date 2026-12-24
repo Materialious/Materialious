@@ -43,7 +43,8 @@ type VideoNextFields = Pick<
 	| 'recommendedVideos'
 >;
 
-const NEXT_RETRY_DELAYS_MS = [2000, 4000, 8000];
+// Spread over just under a minute, the time the watch page waits for recommendations.
+const NEXT_RETRY_DELAYS_MS = [2000, 4000, 8000, 12000, 12000, 12000];
 
 const pendingVideoNext = new Map<string, Promise<VideoNextFields | null>>();
 

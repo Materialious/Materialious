@@ -22,14 +22,18 @@
 		type TransferState
 	} from '#lib/deviceTransfer/session';
 
+	type LinkTarget = 'app' | 'browser';
+
 	const canScan = isMobile() && !isAndroidTv();
-	const isWeb = Capacitor.getPlatform() === 'web';
+	// The installed app has no public address for a browser to open.
+	const linkTargets: LinkTarget[] =
+		Capacitor.getPlatform() === 'web' ? ['app', 'browser'] : ['app'];
 
 	let transfer = $state<TransferState>();
 	let session: TransferSession | undefined;
 	// Set when this device shows the code, rather than entering one.
 	let shownCode = $state<string>();
-	let linkTarget = $state<'app' | 'browser'>(isWeb ? 'browser' : 'app');
+	let linkTarget = $state<LinkTarget>('app');
 	let input = $state('');
 	let scanning = $state(false);
 	let inputInvalid = $state(false);
@@ -49,7 +53,8 @@
 		session = startTransfer(code, (state) => (transfer = state));
 	}
 
-	function showCode() {
+	function showCode(target: LinkTarget) {
+		linkTarget = target;
 		shownCode = generateTransferCode();
 		now = Date.now();
 		expiresAt = now + transferTtlMs;
@@ -126,10 +131,14 @@
 <div aria-live="polite">
 	{#if !transfer}
 		<div class="actions">
-			<button onclick={showCode}>
-				<i>qr_code_2</i>
-				<span>{$_('deviceTransfer.showCode')}</span>
-			</button>
+			{#each linkTargets as target (target)}
+				<button onclick={() => showCode(target)}>
+					<i>{target === 'app' ? 'smartphone' : 'language'}</i>
+					<span
+						>{$_(target === 'app' ? 'deviceTransfer.linkApp' : 'deviceTransfer.linkBrowser')}</span
+					>
+				</button>
+			{/each}
 			{#if canScan}
 				<button class="surface-container-highest" disabled={scanning} onclick={scan}>
 					<i>photo_camera</i>
@@ -165,21 +174,6 @@
 		{/if}
 	{:else if transfer.phase === 'connecting'}
 		{#if shownCode}
-			{#if isWeb}
-				<nav class="group split" role="group" aria-label={$_('deviceTransfer.openIn')}>
-					{#each ['browser', 'app'] as const as target (target)}
-						<button
-							class:primary={linkTarget === target}
-							class:surface-container-highest={linkTarget !== target}
-							aria-pressed={linkTarget === target}
-							onclick={() => (linkTarget = target)}
-						>
-							{$_(`deviceTransfer.${target}`)}
-						</button>
-					{/each}
-				</nav>
-				<div class="space"></div>
-			{/if}
 			<!-- Dark on white in every theme, as some cameras can't read inverted codes. -->
 			<svg
 				{@attach fromAction(qr, () => ({

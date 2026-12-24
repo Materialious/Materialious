@@ -27,6 +27,7 @@
 	import { addToast } from '../Toast.svelte';
 	import { getCaptionUrls, fetchCaption } from '#lib/player/captions';
 	import { subtitleSettings, playerDefaultSubtitleLanguage, playerCCByDefault } from '#lib/store';
+	import { findCaptionByLanguage, findOriginalCaption } from '#lib/player/originalLanguage';
 	import { isAndroidTv } from '#lib/utils';
 	import 'media-captions/styles/captions.css';
 	import 'media-captions/styles/regions.css';
@@ -67,13 +68,13 @@
 	function defaultTrack() {
 		const language = get(playerDefaultSubtitleLanguage);
 		if (language === 'original' || !language) {
-			return tracks.find((track) => /auto/i.test(track.label)) ?? tracks[0];
+			const originalAudio = video.ytjs?.video.streaming_data?.adaptive_formats.find(
+				(format) => format.is_original && format.language
+			);
+			return findOriginalCaption(tracks, originalAudio?.language);
 		}
-		const code = ISO6391.getCode(language) || language.toLowerCase();
-		return (
-			tracks.find((track) => track.language_code.toLowerCase() === code.toLowerCase()) ??
-			tracks.find((track) => track.language_code.toLowerCase().startsWith(`${code.toLowerCase()}-`))
-		);
+		// Never substitute another language for the one the user chose.
+		return findCaptionByLanguage(tracks, ISO6391.getCode(language) || language);
 	}
 
 	async function select(trackId: string) {

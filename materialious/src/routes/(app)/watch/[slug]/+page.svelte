@@ -562,39 +562,23 @@
 								</div>
 							</button>
 							<Share
-								includePromptText={$_('player.share.includeTimestamp')}
+								getTimestamp={() => playerElement?.currentTime ?? 0}
 								shares={[
 									{
 										type: 'materialious',
-										path: resolve('/(app)/watch/[slug]', { slug: data.video.videoId }),
-										param: {
-											key: 'time',
-											value: () => Math.round(playerCurrentTime)
-										}
+										path: resolve('/(app)/watch/[slug]', { slug: data.video.videoId })
 									},
 									{
 										type: 'invidious',
-										path: `/watch?v=${data.video.videoId}`,
-										param: {
-											key: 't',
-											value: () => Math.round(playerCurrentTime)
-										}
+										path: `/watch?v=${data.video.videoId}`
 									},
 									{
 										type: 'invidious redirect',
-										path: `/watch?v=${data.video.videoId}`,
-										param: {
-											key: 't',
-											value: () => Math.round(playerCurrentTime)
-										}
+										path: `/watch?v=${data.video.videoId}`
 									},
 									{
 										type: 'youtube',
-										path: `/watch?v=${data.video.videoId}`,
-										param: {
-											key: 't',
-											value: () => Math.round(playerCurrentTime)
-										}
+										path: `/watch?v=${data.video.videoId}`
 									}
 								]}
 								iconOnly={true}

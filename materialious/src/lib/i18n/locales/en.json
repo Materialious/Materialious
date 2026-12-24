@@ -199,7 +199,7 @@
 		"share": {
 			"title": "Share",
 			"copyXLink": "Copy {{linkType}} link",
-			"includeTimestamp": "Timestamped",
+			"includeTimestamp": "Start at",
 			"copiedSuccess": "Copied to clipboard"
 		},
 		"download": "Download",

@@ -2,6 +2,7 @@ apply plugin: 'com.android.application'
 
 def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
 def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
+def androidxMaterialVersion = rootProject.ext.androidxMaterialVersion
 def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
 def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
@@ -54,7 +55,7 @@ dependencies {
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
-    implementation 'com.google.android.material:material:1.12.0'
+    implementation "com.google.android.material:material:$androidxMaterialVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
 }

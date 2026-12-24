@@ -20,10 +20,10 @@ public class ColorTheme extends Plugin {
             Context dynamicColorContext = DynamicColors.wrapContextIfAvailable(getContext(), com.google.android.material.R.style.ThemeOverlay_Material3_DynamicColors_DayNight);
 
             int[] attrsToResolve = {
-                    com.google.android.material.R.attr.colorPrimary,
+                    androidx.appcompat.R.attr.colorPrimary,
                     com.google.android.material.R.attr.colorOnPrimary,
                     com.google.android.material.R.attr.colorSecondary,
-                    com.google.android.material.R.attr.colorAccent
+                    androidx.appcompat.R.attr.colorAccent
             };
 
             try {

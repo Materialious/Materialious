@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Popup from '#lib/components/popup/Popup.svelte';
 	import { _, locale } from '#lib/i18n/index';
 	import { videoLength } from '#lib/numbers';
 	import { sleepTimerShakeToReset, sleepTimerVibrateBeforeEnd } from '#lib/stores/player';
@@ -9,20 +10,24 @@
 	const presetMinutes = [...quickMinutes, 60, 120];
 
 	let {
-		dialog = $bindable(),
 		showAndroidOptions,
 		videoDuration,
 		pauseTimerRemaining,
 		addPauseTimer,
 		disablePauseTimer
 	}: {
-		dialog?: HTMLDialogElement;
 		showAndroidOptions: boolean;
 		videoDuration: number;
 		pauseTimerRemaining: number;
 		addPauseTimer: (seconds: number) => void;
 		disablePauseTimer: () => void;
 	} = $props();
+
+	let popup: Popup | undefined = $state();
+
+	export function show(anchor?: HTMLElement) {
+		popup?.show(anchor);
+	}
 
 	const active = $derived(pauseTimerRemaining > 0);
 	const defaultSeconds = $derived(
@@ -42,29 +47,11 @@
 	function startOrAdd(seconds: number) {
 		const starting = !active;
 		addPauseTimer(seconds);
-		if (starting) dialog?.close();
+		if (starting) popup?.close();
 	}
 </script>
 
-<dialog
-	id="pause-timer"
-	bind:this={dialog}
-	class="padding"
-	aria-labelledby="pause-timer-title"
-	closedby="any"
->
-	<nav class="no-space">
-		<h6 id="pause-timer-title" class="max">{$_('player.pauseTimer')}</h6>
-		<button
-			type="button"
-			class="circle surface-container-highest"
-			aria-label={$_('player.pauseTimerClose')}
-			onclick={() => dialog?.close()}
-		>
-			<i aria-hidden="true">close</i>
-		</button>
-	</nav>
-
+<Popup bind:this={popup} title={$_('player.pauseTimer')} width="26rem">
 	<p class="countdown center-align no-margin" role="timer">{countdown}</p>
 
 	<div class="space"></div>
@@ -93,7 +80,7 @@
 		onclick={() => {
 			if (active) {
 				disablePauseTimer();
-				dialog?.close();
+				popup?.close();
 			} else {
 				startOrAdd(defaultSeconds);
 			}
@@ -115,19 +102,9 @@
 			</label>
 		</div>
 	{/if}
-</dialog>
+</Popup>
 
 <style>
-	dialog {
-		inline-size: min(26rem, calc(100% - 1rem));
-		min-inline-size: 0;
-	}
-
-	dialog[open]::backdrop {
-		opacity: 1;
-		visibility: visible;
-	}
-
 	.countdown {
 		font-size: 2.75rem;
 		font-variant-numeric: tabular-nums;

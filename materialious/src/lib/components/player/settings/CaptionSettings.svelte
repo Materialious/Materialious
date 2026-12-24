@@ -1,5 +1,8 @@
 <script lang="ts">
 	import { _ } from '#lib/i18n/index';
+	import Popup from '#lib/components/popup/Popup.svelte';
+	import PopupItem from '#lib/components/popup/PopupItem.svelte';
+	import Segmented from '#lib/components/popup/Segmented.svelte';
 	import { Slider } from 'melt/builders';
 	import type { VideoPlay } from '#lib/api/model';
 	import {
@@ -15,27 +18,21 @@
 	} from '#lib/store';
 
 	let { video }: { video: VideoPlay } = $props();
-	let dialog: HTMLDialogElement;
-	let ccOpen = $state(false);
+	let trackPopup: Popup | undefined = $state();
+	let customizePopup: Popup | undefined = $state();
 	let ccButton: HTMLButtonElement | undefined = $state();
 
-	function onCCClick(e: MouseEvent) {
-		if ((e.target as HTMLElement).closest('menu')) return;
-		ccOpen = !ccOpen;
-		if (!ccOpen) {
-			ccButton?.blur();
-		}
-	}
-
-	function onCCBlur() {
-		ccOpen = false;
+	function selectTrack(url: string | null) {
+		if (url === null) setTextTrackVisibility(false);
+		else selectTextTrack(url);
+		trackPopup?.close();
 	}
 
 	const sizeOptions = [
 		{ value: 1, label: 'XS' },
-		{ value: 2, label: 'Small' },
-		{ value: 3, label: 'Medium' },
-		{ value: 4, label: 'Large' },
+		{ value: 2, label: 'S' },
+		{ value: 3, label: 'M' },
+		{ value: 4, label: 'L' },
 		{ value: 5, label: 'XL' },
 		{ value: 6, label: 'XXL' }
 	] as const;
@@ -49,14 +46,14 @@
 	];
 
 	const alignmentOptions = [
-		{ value: 'start', label: 'Left' },
-		{ value: 'center', label: 'Center' },
-		{ value: 'end', label: 'Right' }
+		{ value: 'start', label: 'Left', icon: 'format_align_left' },
+		{ value: 'center', label: 'Center', icon: 'format_align_center' },
+		{ value: 'end', label: 'Right', icon: 'format_align_right' }
 	] as const;
 
 	const textShadowOptions = [
 		{ value: 'none', label: 'None' },
-		{ value: '1px 1px 2px rgba(0,0,0,0.8)', label: 'Light' },
+		{ value: defaultSubtitleSettings.textShadow, label: 'Light' },
 		{ value: '2px 2px 4px rgba(0,0,0,0.9)', label: 'Heavy' }
 	] as const;
 
@@ -143,7 +140,8 @@
 		}));
 	});
 
-	function openDialog() {
+	function openCustomize() {
+		trackPopup?.close();
 		fontSize = $subtitleSettings.fontSize;
 		fontFamily =
 			$subtitleSettings.fontFamily && $subtitleSettings.fontFamily !== 'inherit'
@@ -156,7 +154,19 @@
 		textShadow = $subtitleSettings.textShadow;
 		alignment = $subtitleSettings.alignment ?? 'center';
 		offset = $subtitleSettings.offset ?? 0;
-		dialog.showModal();
+		customizePopup?.show();
+	}
+
+	function resetSettings() {
+		fontSize = defaultSubtitleSettings.fontSize;
+		fontFamily = defaultSubtitleSettings.fontFamily ?? 'var(--font)';
+		color = defaultSubtitleSettings.color;
+		backgroundColorBase = rgbBaseOf(defaultSubtitleSettings.backgroundColor);
+		backgroundOpacity = defaultSubtitleSettings.backgroundOpacity;
+		textShadow = defaultSubtitleSettings.textShadow;
+		alignment = defaultSubtitleSettings.alignment ?? 'center';
+		offset = defaultSubtitleSettings.offset;
+		applyBackground();
 	}
 </script>
 
@@ -166,8 +176,8 @@
 		class="surface-container-highest"
 		aria-label={$_('player.controls.subtitles')}
 		aria-busy={$loadingCaptionTrack !== null}
-		onclick={onCCClick}
-		onblur={onCCBlur}
+		aria-haspopup="dialog"
+		onclick={() => trackPopup?.show(ccButton)}
 	>
 		{#if $loadingCaptionTrack}
 			<progress class="circle small cc-loading" aria-label={$_('player.controls.loadingCaptions')}
@@ -175,160 +185,123 @@
 		{:else}
 			<i>closed_caption</i>
 		{/if}
-		<menu class="no-wrap mobile player-settings" id="cc-menu" data-ui="#cc-menu">
-			<li role="presentation" data-ui="#cc-menu" onclick={openDialog}>
-				<nav class="no-wrap" style="width: 100%;">
-					<i>tune</i>
-					{$_('layout.customize')}
-				</nav>
-			</li>
-			<hr class="divider" />
-			<li
-				role="presentation"
-				data-ui="#cc-menu"
-				class:selected={$activeCaptionTrack === null}
-				onclick={() => {
-					setTextTrackVisibility(false);
-				}}
-			>
-				<i>closed_caption_off</i>
-				{$_('player.controls.off')}
-			</li>
-			{#each video.captions as track (track)}
-				<li
-					role="presentation"
-					data-ui="#cc-menu"
-					class:selected={$activeCaptionTrack === track.url}
-					onclick={() => {
-						selectTextTrack(track.url);
-					}}
-				>
-					{#if $loadingCaptionTrack === track.url}
-						<progress
-							class="circle small cc-loading"
-							aria-label={$_('player.controls.loadingCaptions')}
-						></progress>
-					{:else}
-						<i>subtitles</i>
-					{/if}
-					{track.label}
-				</li>
-			{/each}
-		</menu>
 	</button>
+
+	<Popup bind:this={trackPopup} title={$_('player.controls.subtitles')} width="22rem">
+		<PopupItem icon="tune" opensView onclick={openCustomize}>{$_('layout.customize')}</PopupItem>
+		<hr class="small" />
+		<PopupItem
+			icon="closed_caption_off"
+			selected={$activeCaptionTrack === null}
+			onclick={() => selectTrack(null)}
+		>
+			{$_('player.controls.off')}
+		</PopupItem>
+		{#each video.captions as track (track)}
+			<PopupItem
+				icon="subtitles"
+				loading={$loadingCaptionTrack === track.url}
+				selected={$activeCaptionTrack === track.url}
+				onclick={() => selectTrack(track.url)}
+			>
+				{track.label}
+			</PopupItem>
+		{/each}
+	</Popup>
 {/if}
 
-<dialog bind:this={dialog} class="cc-dialog" onclick={(e) => e.target === dialog && dialog.close()}>
-	<div class="cc-dialog-inner">
-		<nav class="no-wrap dialog-header">
-			<h6 class="max no-margin">{$_('layout.customize')}</h6>
-			<button class="circle transparent" aria-label="Close" onclick={() => dialog.close()}
-				><i>close</i></button
-			>
-		</nav>
-
-		<div
-			class="cc-preview"
-			style:justify-content={alignment === 'start'
-				? 'flex-start'
-				: alignment === 'end'
-					? 'flex-end'
-					: 'center'}
+<Popup bind:this={customizePopup} title={$_('layout.customize')} width="32rem">
+	<div class="preview" style:text-align={alignment}>
+		<span
+			style:color
+			style:background={backgroundColor}
+			style:font-size="{14 + fontSize * 2}px"
+			style:font-family={fontFamily}
+			style:text-shadow={textShadow}
 		>
-			<span
-				class="cc-preview-text"
-				style="color: {color};background: {backgroundColor};font-size: {14 +
-					fontSize *
-						2}px;text-shadow: {textShadow};text-align: {alignment}; font-family: {fontFamily};"
-			>
-				&#11015; &nbsp; Hello, welcome to Materialious
-			</span>
+			Hello, welcome to Materialious
+		</span>
+	</div>
+
+	<div class="settings">
+		<div class="wide">
+			<span class="setting-label">{$_('player.controls.fontSize')}</span>
+			<Segmented
+				label={$_('player.controls.fontSize')}
+				options={sizeOptions}
+				bind:value={fontSize}
+			/>
 		</div>
 
-		<nav class="vertical" style="gap: 16px;">
-			<div>
-				<span class="no-margin cc-label">{$_('player.controls.fontSize')}</span>
-				<nav class="no-wrap cc-segmented no-margin" style="gap: 4px;">
-					{#each sizeOptions as opt (opt)}
-						<button
-							class="small"
-							aria-pressed={fontSize === opt.value}
-							class:primary={fontSize === opt.value}
-							class:surface-container-highest={fontSize !== opt.value}
-							onclick={() => (fontSize = opt.value)}>{opt.label}</button
-						>
+		<div>
+			<label class="setting-label" for="caption-font">{$_('player.controls.fontFamily')}</label>
+			<div class="field suffix small border no-margin">
+				<select id="caption-font" bind:value={fontFamily}>
+					{#each fontOptions as font (font.value)}
+						<option value={font.value}>{font.label}</option>
 					{/each}
-				</nav>
+				</select>
+				<i>arrow_drop_down</i>
 			</div>
+		</div>
 
-			<div>
-				<label class="no-margin cc-label" for="caption-font"
-					>{$_('player.controls.fontFamily')}</label
-				>
-				<div class="field border">
-					<select id="caption-font" bind:value={fontFamily}>
-						{#each fontOptions as font (font.value)}
-							<option value={font.value}>{font.label}</option>
-						{/each}
-					</select>
-				</div>
+		<div>
+			<span class="setting-label">{$_('player.controls.textShadow')}</span>
+			<Segmented
+				label={$_('player.controls.textShadow')}
+				options={textShadowOptions}
+				bind:value={textShadow}
+			/>
+		</div>
+
+		<div class="wide">
+			<span class="setting-label">{$_('player.controls.alignment')}</span>
+			<Segmented
+				label={$_('player.controls.alignment')}
+				options={alignmentOptions}
+				bind:value={alignment}
+			/>
+		</div>
+
+		<div>
+			<span class="setting-label">{$_('player.controls.textColor')}</span>
+			<div class="swatches">
+				{#each colorPresets as presetColor (presetColor)}
+					<button
+						type="button"
+						class={['swatch', { selected: color === presetColor }]}
+						style:background={presetColor}
+						onclick={() => (color = presetColor)}
+						title={presetColor}
+						aria-label="Text color {presetColor}"
+						aria-pressed={color === presetColor}
+					></button>
+				{/each}
+				<button type="button" class="swatch surface-container-highest">
+					<i class="tiny">palette</i>
+					<input type="color" aria-label={$_('player.controls.textColor')} bind:value={color} />
+				</button>
 			</div>
+		</div>
 
-			<div>
-				<span class="no-margin cc-label">{$_('player.controls.alignment')}</span>
-				<nav class="no-wrap cc-segmented no-margin" style="gap: 4px;">
-					{#each alignmentOptions as opt (opt)}
-						<button
-							class="small"
-							aria-pressed={alignment === opt.value}
-							class:primary={alignment === opt.value}
-							class:surface-container-highest={alignment !== opt.value}
-							onclick={() => (alignment = opt.value)}>{opt.label}</button
-						>
-					{/each}
-				</nav>
-			</div>
-
-			<div>
-				<span class="no-margin cc-label">{$_('player.controls.textColor')}</span>
-				<div class="cc-swatches">
-					{#each colorPresets as presetColor (presetColor)}
-						<button
-							class="cc-swatch"
-							class:selected={color === presetColor}
-							style="background:{presetColor};border-radius:50%;"
-							onclick={() => (color = presetColor)}
-							title={presetColor}
-							aria-label="Text color {presetColor}"
-							aria-pressed={color === presetColor}
-						></button>
-					{/each}
+		<div>
+			<span class="setting-label">{$_('player.controls.bgColor')}</span>
+			<div class="swatches">
+				{#each backgroundPresets as presetBg (presetBg)}
+					<button
+						type="button"
+						class={['swatch', { selected: presetBg === backgroundColor }]}
+						style:--swatch={presetBg}
+						onclick={() => selectBackgroundBase(presetBg)}
+						title={presetBg}
+						aria-label="Background color {presetBg}"
+						aria-pressed={presetBg === backgroundColor}
+					></button>
+				{/each}
+				<button type="button" class="swatch surface-container-highest">
+					<i class="tiny">palette</i>
 					<input
 						type="color"
-						class="cc-color-input"
-						aria-label={$_('player.controls.textColor')}
-						bind:value={color}
-					/>
-				</div>
-			</div>
-
-			<div>
-				<span class="no-margin cc-label">{$_('player.controls.bgColor')}</span>
-				<div class="cc-swatches">
-					{#each backgroundPresets as presetBg (presetBg)}
-						<button
-							class="cc-swatch"
-							class:selected={presetBg === backgroundColor}
-							style="background:{presetBg};border-radius:50%;"
-							onclick={() => selectBackgroundBase(presetBg)}
-							title={presetBg}
-							aria-label="Background color {presetBg}"
-							aria-pressed={presetBg === backgroundColor}
-						></button>
-					{/each}
-					<input
-						type="color"
-						class="cc-color-input"
 						aria-label={$_('player.controls.bgColor')}
 						bind:value={backgroundColorBase}
 						oninput={(event) => {
@@ -336,218 +309,181 @@
 							applyBackground();
 						}}
 					/>
-				</div>
+				</button>
 			</div>
+		</div>
 
-			<div class="cc-opacity-setting">
-				<span class="no-margin cc-label">{$_('player.controls.opacity')}</span>
-				<div
-					class="cc-opacity-slider"
-					{...opacitySlider.root}
-					aria-label={$_('player.controls.opacity')}
-				>
-					<div class="cc-opacity-track">
-						<div class="cc-opacity-fill"></div>
-						<div class="cc-opacity-thumb" {...opacitySlider.thumb}></div>
-					</div>
-				</div>
-			</div>
-
-			<div>
-				<span class="no-margin cc-label">{$_('player.controls.textShadow')}</span>
-				<nav class="no-wrap cc-segmented no-margin" style="gap: 4px;">
-					{#each textShadowOptions as opt (opt)}
-						<button
-							class="small"
-							aria-pressed={textShadow === opt.value}
-							class:primary={textShadow === opt.value}
-							class:surface-container-highest={textShadow !== opt.value}
-							onclick={() => (textShadow = opt.value)}>{opt.label}</button
-						>
-					{/each}
-				</nav>
-			</div>
-
-			<div>
-				<span class="no-margin cc-label">{$_('player.controls.subtitleOffset')}</span>
-				<nav class="no-wrap no-margin" style="gap: 8px;align-items:center;">
-					<button
-						class="small surface-container-highest"
-						aria-label="Decrease subtitle delay"
-						onclick={() => (offset -= 0.5)}
-					>
-						<i>remove</i>
-					</button>
-					<span class="cc-offset-value">{offset.toFixed(1)}s</span>
-					<button
-						class="small surface-container-highest"
-						aria-label="Increase subtitle delay"
-						onclick={() => (offset += 0.5)}
-					>
-						<i>add</i>
-					</button>
-					<button class="small border" onclick={() => (offset = 0)}
-						>{$_('player.controls.auto')}</button
-					>
-				</nav>
-			</div>
-
-			<button
-				class="small border"
-				onclick={() => {
-					fontSize = defaultSubtitleSettings.fontSize;
-					fontFamily = defaultSubtitleSettings.fontFamily ?? 'var(--font)';
-					color = defaultSubtitleSettings.color;
-					backgroundColorBase = rgbBaseOf(defaultSubtitleSettings.backgroundColor);
-					backgroundOpacity = defaultSubtitleSettings.backgroundOpacity;
-					textShadow = defaultSubtitleSettings.textShadow;
-					alignment = defaultSubtitleSettings.alignment ?? 'center';
-					offset = defaultSubtitleSettings.offset;
-					applyBackground();
-				}}
+		<div>
+			<span class="setting-label">
+				{$_('player.controls.opacity')}
+				<span class="setting-value">{Math.round(backgroundOpacity * 100)}%</span>
+			</span>
+			<div
+				class="opacity-slider"
+				{...opacitySlider.root}
+				aria-label={$_('player.controls.opacity')}
 			>
-				<i>refresh</i>
-				{$_('player.controls.reset')}
-			</button>
-		</nav>
+				<div class="opacity-track">
+					<div class="opacity-fill"></div>
+					<div class="opacity-thumb" {...opacitySlider.thumb}></div>
+				</div>
+			</div>
+		</div>
+
+		<div>
+			<span class="setting-label">{$_('player.controls.subtitleOffset')}</span>
+			<nav class="no-wrap no-margin">
+				<button
+					type="button"
+					class="circle surface-container-highest no-margin"
+					aria-label="Decrease subtitle delay"
+					onclick={() => (offset -= 0.5)}
+				>
+					<i>remove</i>
+				</button>
+				<button
+					type="button"
+					class="transparent max no-margin offset-value"
+					title={$_('player.controls.reset')}
+					onclick={() => (offset = 0)}>{offset.toFixed(1)}s</button
+				>
+				<button
+					type="button"
+					class="circle surface-container-highest no-margin"
+					aria-label="Increase subtitle delay"
+					onclick={() => (offset += 0.5)}
+				>
+					<i>add</i>
+				</button>
+			</nav>
+		</div>
 	</div>
-</dialog>
+
+	{#snippet footer()}
+		<button type="button" class="responsive border no-margin" onclick={resetSettings}>
+			<i>refresh</i>
+			<span>{$_('player.controls.reset')}</span>
+		</button>
+	{/snippet}
+</Popup>
 
 <style>
-	.cc-dialog {
-		width: min(400px, calc(100vw - 24px));
-		border-radius: 16px;
-		padding: 0;
-		overflow-x: hidden;
-		overflow-y: auto;
-		border: none;
-		max-width: calc(100vw - 24px);
+	.preview {
+		position: sticky;
+		inset-block-start: 0;
+		z-index: 2;
+		display: grid;
+		align-items: center;
+		min-block-size: 5rem;
+		margin-block-end: 1rem;
+		padding: 0.5rem;
+		border-radius: var(--border-radius);
+		background: #555;
 	}
 
-	@media (max-width: 360px) {
-		.cc-dialog {
-			width: 100vw;
-			max-width: 100vw;
-			height: 100dvh;
-			max-height: 100dvh;
-			min-inline-size: 100vw;
-			margin: 0;
-			inset: 0;
-			transform: none;
-			border-radius: 0;
+	.preview span {
+		justify-self: stretch;
+		inline-size: fit-content;
+		max-inline-size: 100%;
+		padding: 0.25rem 0.75rem;
+		border-radius: 0.25rem;
+		line-height: 1.3;
+	}
+
+	.preview[style*='center'] span {
+		justify-self: center;
+	}
+
+	.preview[style*='end'] span {
+		justify-self: end;
+	}
+
+	.settings {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 1rem;
+	}
+
+	.wide {
+		grid-column: 1 / -1;
+	}
+
+	@media (max-width: 30rem) {
+		.settings {
+			grid-template-columns: minmax(0, 1fr);
 		}
 	}
 
-	.cc-dialog-inner {
-		padding: 20px;
-	}
-
-	.dialog-header {
-		margin-bottom: 16px;
-	}
-
-	.cc-preview {
+	.setting-label {
 		display: flex;
-		align-items: center;
-		justify-content: center;
-		min-height: 64px;
-		border-radius: 12px;
-		margin-bottom: 16px;
-		background: #111;
-	}
-
-	.cc-preview-text {
-		padding: 6px 12px;
-		border-radius: 4px;
-		display: inline-block;
-		max-width: 90%;
-		line-height: 1.3;
-		text-align: center;
-	}
-
-	.cc-label {
-		display: block;
-		margin-bottom: 6px;
+		justify-content: space-between;
+		margin-block-end: 0.375rem;
 		font-size: 0.875rem;
 		font-weight: 500;
-		color: var(--on-surface);
 	}
 
-	.cc-segmented {
-		flex-wrap: wrap;
+	.setting-value {
+		opacity: 0.75;
 	}
 
-	.cc-segmented button.small {
-		padding: 4px 10px;
-		min-height: 0;
-		border-radius: 8px;
+	.swatches {
+		display: grid;
+		grid-template-columns: repeat(7, 1.75rem);
+		justify-content: space-between;
 	}
 
-	.cc-swatches {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 6px;
-		align-items: center;
-	}
-
-	.cc-swatch {
-		width: 28px;
-		height: 28px;
-		border: 2px solid var(--outline);
-		cursor: pointer;
-		display: inline-block;
-		padding: 0 !important;
-		flex: 0 0 auto;
-	}
-
-	.cc-swatch.selected {
-		border-color: var(--primary);
-	}
-
-	.cc-color-input {
-		width: 34px;
-		height: 28px;
-		border: 2px solid var(--outline);
-		border-radius: 4px;
+	.swatch {
+		flex: none;
+		inline-size: 1.75rem;
+		block-size: 1.75rem;
+		box-sizing: border-box;
+		margin: 0;
 		padding: 0;
+		border: 0.125rem solid var(--outline-variant);
 		cursor: pointer;
-		flex: 0 0 auto;
 	}
 
-	.cc-opacity-setting {
-		width: 100%;
+	/* Checkerboard behind translucent colours, so "transparent" is recognisable. */
+	button.swatch[style*='--swatch'] {
+		background:
+			linear-gradient(var(--swatch), var(--swatch)),
+			repeating-conic-gradient(#bbb 0% 25%, #fff 0% 50%) 0 0 / 0.75rem 0.75rem;
 	}
 
-	.cc-opacity-slider {
-		width: 100%;
-		height: 44px;
+	.swatch.selected {
+		outline: 0.125rem solid var(--primary);
+		outline-offset: 0.125rem;
+	}
+
+	.opacity-slider {
 		display: flex;
 		align-items: center;
+		block-size: 2.5rem;
 		cursor: pointer;
 	}
 
-	.cc-opacity-track {
+	.opacity-track {
 		position: relative;
-		width: 100%;
-		height: 24px;
-		border-radius: 12px;
-		background: var(--surface-variant);
+		inline-size: 100%;
+		block-size: 1rem;
+		border-radius: var(--border-radius);
+		background: var(--surface-container-highest);
 	}
 
-	.cc-opacity-fill {
+	.opacity-fill {
 		position: absolute;
 		inset: 0 var(--percentage-inv) 0 0;
 		border-radius: inherit;
 		background: var(--primary);
 	}
 
-	.cc-opacity-thumb {
+	.opacity-thumb {
 		position: absolute;
 		left: var(--percentage);
 		top: 50%;
-		width: 4px;
-		height: 44px;
-		border-radius: 4px;
+		inline-size: 0.25rem;
+		block-size: 2.25rem;
+		border-radius: 0.25rem;
 		background: var(--primary);
 		transform: translate(-50%, -50%);
 	}
@@ -562,9 +498,8 @@
 		flex: none;
 	}
 
-	.cc-offset-value {
-		min-width: 56px;
-		text-align: center;
-		font-weight: 600;
+	.offset-value {
+		color: var(--on-surface);
+		font-variant-numeric: tabular-nums;
 	}
 </style>

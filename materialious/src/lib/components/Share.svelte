@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Popup from '#lib/components/popup/Popup.svelte';
+	import PopupItem from '#lib/components/popup/PopupItem.svelte';
 	import { shareURL } from '#lib/download';
 	import { _ } from '#lib/i18n/index';
 	import { invidiousInstanceStore } from '#lib/store';
@@ -19,7 +21,6 @@
 		includePromptText = undefined,
 		iconOnly = true,
 		classes = 'surface-container-highest',
-		menuClasses = 'mobile no-wrap',
 		onShare = undefined,
 		style = ''
 	}: {
@@ -27,7 +28,6 @@
 		includePromptText?: string;
 		iconOnly: boolean;
 		classes?: string;
-		menuClasses?: string;
 		onShare?: (value: string) => void;
 		style?: string;
 	} = $props();
@@ -39,7 +39,8 @@
 		'invidious redirect': 'https://redirect.invidious.io'
 	};
 
-	let shareButtonElement: HTMLElement | undefined = $state();
+	let shareButtonElement: HTMLButtonElement | undefined = $state();
+	let popup: Popup | undefined = $state();
 	let includePrompt = $state(false);
 
 	async function onShareValue(share: ShareLink) {
@@ -48,15 +49,21 @@
 		if (share.param && includePrompt)
 			url.searchParams.append(share.param.key, share.param.value().toString());
 
-		onShare?.(url.toString());
-
+		popup?.close();
 		await shareURL(url.toString());
 
-		shareButtonElement?.click();
+		// Last, as callers may unmount this component in response.
+		onShare?.(url.toString());
 	}
 </script>
 
-<button bind:this={shareButtonElement} class={classes} {style}>
+<button
+	bind:this={shareButtonElement}
+	class={classes}
+	{style}
+	aria-haspopup="dialog"
+	onclick={() => popup?.show(shareButtonElement)}
+>
 	<i>share</i>
 	{#if !iconOnly}
 		<span>{$_('player.share.title')}</span>
@@ -65,35 +72,37 @@
 			{$_('player.share.title')}
 		</div>
 	{/if}
-	<menu class={menuClasses} data-ui="#share-menu" id="share-menu">
-		{#if includePromptText}
-			<li class="row">
-				<label class="switch">
-					<input type="checkbox" bind:checked={includePrompt} />
-					<span></span>
-				</label>
-				<div class="min">{includePromptText}</div>
-			</li>
-			<div class="divider"></div>
-		{/if}
-
-		{#each shares as share (share)}
-			{#if shareBase[share.type]}
-				<li
-					data-ui="#share-menu"
-					class="row"
-					role="presentation"
-					onclick={() => {
-						onShareValue(share);
-					}}
-				>
-					<div class="min">
-						{$_('player.share.copyXLink', {
-							linkType: sentenceCase(share.type)
-						})}
-					</div>
-				</li>
-			{/if}
-		{/each}
-	</menu>
 </button>
+
+<Popup bind:this={popup} title={$_('player.share.title')} width="22rem">
+	{#if includePromptText}
+		<label class="switch-row">
+			<span class="max">{includePromptText}</span>
+			<span class="switch">
+				<input type="checkbox" bind:checked={includePrompt} />
+				<span></span>
+			</span>
+		</label>
+		<hr class="small" />
+	{/if}
+
+	{#each shares as share (share)}
+		{#if shareBase[share.type]}
+			<PopupItem icon="link" onclick={() => onShareValue(share)}>
+				{$_('player.share.copyXLink', {
+					linkType: sentenceCase(share.type)
+				})}
+			</PopupItem>
+		{/if}
+	{/each}
+</Popup>
+
+<style>
+	.switch-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 0.25rem 0.75rem;
+		cursor: pointer;
+	}
+</style>

@@ -305,7 +305,6 @@
 						}
 					]}
 					classes="transparent max"
-					menuClasses="max no-wrap"
 					iconOnly={false}
 					onShare={() => (thumbnailActionsVisible = false)}
 				/>

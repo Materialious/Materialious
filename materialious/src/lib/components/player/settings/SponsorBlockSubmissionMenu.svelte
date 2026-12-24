@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Popup from '#lib/components/popup/Popup.svelte';
+	import PopupItem from '#lib/components/popup/PopupItem.svelte';
 	import { addToast } from '#lib/components/Toast.svelte';
 	import { _ } from '#lib/i18n/index';
 	import {
@@ -32,12 +34,35 @@
 		onSubmitted: (videoID: string) => void;
 	} = $props();
 
+	let popup: Popup | undefined = $state();
+	let openButton: HTMLButtonElement | undefined = $state();
+
 	let submitError: string | undefined = $state(undefined);
 	const hasPendingSubmission = $derived(pendingSubmission?.videoID === videoID);
 	const isCreatingSegment = $derived(segmentStart !== undefined);
 	const allSegmentsDefined = $derived(
 		segments.length > 0 && segments.every((segment) => segment.category !== undefined)
 	);
+
+	const title = $derived.by(() => {
+		if (hasPendingSubmission || selectedSegmentIndex === undefined) return 'SponsorBlock';
+		if (menuState === 'category') return $_('layout.sponsors.chooseCategory');
+		if (menuState === 'segment') {
+			return $_('layout.sponsors.segmentLabel', { index: selectedSegmentIndex + 1 });
+		}
+		return 'SponsorBlock';
+	});
+
+	function goBack() {
+		if (menuState === 'category') {
+			menuState = 'segment';
+		} else if (menuState === 'submission') {
+			menuState = 'root';
+		} else {
+			selectedSegmentIndex = undefined;
+			menuState = 'submission';
+		}
+	}
 
 	function categoryName(category: Category | undefined) {
 		const match = sponsorBlockCategories.find((entry) => entry.category === category);
@@ -213,31 +238,32 @@
 	}
 </script>
 
-<button class="surface-container-highest">
+<button
+	bind:this={openButton}
+	class="surface-container-highest"
+	aria-label="SponsorBlock"
+	aria-haspopup="dialog"
+	onclick={() => popup?.show(openButton)}
+>
 	<i>block</i>
+</button>
 
-	<menu class="no-wrap mobile player-settings sponsorblock-menu" inert={isSubmitting}>
+<Popup
+	bind:this={popup}
+	{title}
+	width="26rem"
+	onBack={hasPendingSubmission || menuState === 'root' ? undefined : goBack}
+>
+	<div inert={isSubmitting}>
 		{#if hasPendingSubmission}
-			<li role="presentation" style="white-space: normal; height: auto;">
-				<span>{submitError ?? $_('layout.sponsors.submissionUnconfirmed')}</span>
-			</li>
-			<li
-				role="presentation"
-				onclick={(event) => {
-					event.preventDefault();
-					event.stopPropagation();
-					void submitSegments();
-				}}
-			>
-				<nav class="no-wrap" style="width: 100%;">
-					<i>{isSubmitting ? 'hourglass_empty' : 'refresh'}</i>
-					{isSubmitting
-						? $_('layout.sponsors.checkingSubmission')
-						: $_('layout.sponsors.checkSubmission')}
-				</nav>
-			</li>
-			<li
-				role="presentation"
+			<p>{submitError ?? $_('layout.sponsors.submissionUnconfirmed')}</p>
+			<PopupItem icon="refresh" loading={isSubmitting} onclick={submitSegments}>
+				{isSubmitting
+					? $_('layout.sponsors.checkingSubmission')
+					: $_('layout.sponsors.checkSubmission')}
+			</PopupItem>
+			<PopupItem
+				icon="delete"
 				onclick={() => {
 					pendingSubmission = undefined;
 					submitError = undefined;
@@ -245,268 +271,111 @@
 					menuState = 'root';
 				}}
 			>
-				<nav class="no-wrap" style="width: 100%;">
-					<i>delete</i>
-					{$_('layout.sponsors.discardDrafts')}
-				</nav>
-			</li>
+				{$_('layout.sponsors.discardDrafts')}
+			</PopupItem>
 		{:else if menuState === 'submission'}
-			<li role="presentation" onclick={() => (menuState = 'root')}>
-				<i>arrow_back</i>
-				{$_('layout.sponsors.back')}
-			</li>
-
-			<li
-				role="presentation"
-				class:disabled={!allSegmentsDefined || isSubmitting}
-				onclick={(event) => {
-					event.preventDefault();
-					event.stopPropagation();
-
-					if (allSegmentsDefined && !isSubmitting) {
-						menuState = 'confirm';
-					}
-				}}
+			<PopupItem
+				icon="send"
+				loading={isSubmitting}
+				disabled={!allSegmentsDefined || isSubmitting}
+				onclick={() => (menuState = 'confirm')}
 			>
-				<nav class="no-wrap" style="width: 100%;">
-					<i>{isSubmitting ? 'hourglass_empty' : 'send'}</i>
-					{isSubmitting ? $_('layout.sponsors.submitting') : $_('layout.sponsors.submit')}
-				</nav>
-			</li>
-
+				{isSubmitting ? $_('layout.sponsors.submitting') : $_('layout.sponsors.submit')}
+			</PopupItem>
 			{#each segments as segment, index (segment)}
-				<li role="presentation" onclick={() => openSegmentMenu(index)}>
-					<nav class="no-wrap" style="width: 100%;">
-						{#if !segment.category}
-							<i>error</i>
-						{/if}
-
-						<span>
-							{$_('layout.sponsors.segmentLabel', {
-								index: index + 1
-							})}
-						</span>
-
-						<div class="max"></div>
-
-						<span class="chip">
-							{#if segment.category}
-								{categoryName(segment.category)}
-							{:else}
-								{$_('layout.sponsors.noCategorySelected')}
-							{/if}
-						</span>
-					</nav>
-				</li>
+				<PopupItem
+					icon={segment.category ? 'label' : 'error'}
+					value={segment.category
+						? categoryName(segment.category)
+						: $_('layout.sponsors.noCategorySelected')}
+					opensView
+					onclick={() => openSegmentMenu(index)}
+				>
+					{$_('layout.sponsors.segmentLabel', { index: index + 1 })}
+				</PopupItem>
 			{/each}
 		{:else if menuState === 'confirm'}
-			<li
-				role="presentation"
-				onclick={() => {
-					selectedSegmentIndex = undefined;
-					menuState = 'submission';
-				}}
-			>
-				<i>arrow_back</i>
-				{$_('layout.sponsors.back')}
-			</li>
-
 			{#each segments as segment, index (segment)}
-				<li role="presentation" onclick={() => previewSegment(index)}>
-					<nav class="no-wrap" style="width: 100%;">
-						<span>
-							{$_('layout.sponsors.segmentTimeRange', {
-								start: formatTime(segment.startTime),
-								end: formatTime(segment.endTime)
-							})}
-						</span>
-
-						<div class="max"></div>
-
-						<span class="chip">
-							{categoryName(segment.category)}
-						</span>
-					</nav>
-				</li>
+				<PopupItem
+					icon="play_arrow"
+					value={categoryName(segment.category)}
+					onclick={() => previewSegment(index)}
+				>
+					{$_('layout.sponsors.segmentTimeRange', {
+						start: formatTime(segment.startTime),
+						end: formatTime(segment.endTime)
+					})}
+				</PopupItem>
 			{/each}
-
-			<li
-				role="presentation"
-				class:disabled={isSubmitting}
-				onclick={(event) => {
-					event.preventDefault();
-					event.stopPropagation();
-
-					if (!isSubmitting) {
-						submitSegments();
-					}
-				}}
+			<PopupItem
+				icon="check"
+				loading={isSubmitting}
+				disabled={isSubmitting}
+				onclick={submitSegments}
 			>
-				<nav class="no-wrap" style="width: 100%;">
-					<i>{isSubmitting ? 'hourglass_empty' : 'check'}</i>
-					{isSubmitting ? $_('layout.sponsors.submitting') : $_('layout.sponsors.confirmSubmit')}
-				</nav>
-			</li>
+				{isSubmitting ? $_('layout.sponsors.submitting') : $_('layout.sponsors.confirmSubmit')}
+			</PopupItem>
 		{:else if menuState === 'segment' && selectedSegmentIndex !== undefined}
-			<li
-				role="presentation"
-				onclick={() => {
-					selectedSegmentIndex = undefined;
-					menuState = 'submission';
-				}}
+			<PopupItem
+				icon="category"
+				value={categoryName(segments[selectedSegmentIndex].category)}
+				opensView
+				onclick={() => (menuState = 'category')}
 			>
-				<i>arrow_back</i>
-				{$_('layout.sponsors.back')}
-			</li>
-
-			<li role="presentation" onclick={() => (menuState = 'category')}>
-				<nav class="no-wrap" style="width: 100%;">
-					<i>category</i>
-					{$_('layout.sponsors.chooseCategory')}
-				</nav>
-			</li>
-
-			<li role="presentation" onclick={updateSelectedSegmentStart}>
-				<nav class="no-wrap" style="width: 100%;">
-					<i>play_arrow</i>
-					{$_('layout.sponsors.setSegmentStart')}
-
-					<div class="max"></div>
-
-					<span class="chip">
-						{formatTime(segments[selectedSegmentIndex].startTime)}
-					</span>
-				</nav>
-			</li>
-
-			<li role="presentation" onclick={updateSelectedSegmentEnd}>
-				<nav class="no-wrap" style="width: 100%;">
-					<i>stop</i>
-					{$_('layout.sponsors.setSegmentEnd')}
-
-					<div class="max"></div>
-
-					<span class="chip">
-						{formatTime(segments[selectedSegmentIndex].endTime)}
-					</span>
-				</nav>
-			</li>
-
-			<li role="presentation" onclick={deleteSelectedSegment}>
-				<nav class="no-wrap" style="width: 100%;">
-					<i>delete</i>
-					{$_('delete')}
-				</nav>
-			</li>
+				{$_('layout.sponsors.chooseCategory')}
+			</PopupItem>
+			<PopupItem
+				icon="play_arrow"
+				value={formatTime(segments[selectedSegmentIndex].startTime)}
+				onclick={updateSelectedSegmentStart}
+			>
+				{$_('layout.sponsors.setSegmentStart')}
+			</PopupItem>
+			<PopupItem
+				icon="stop"
+				value={formatTime(segments[selectedSegmentIndex].endTime)}
+				onclick={updateSelectedSegmentEnd}
+			>
+				{$_('layout.sponsors.setSegmentEnd')}
+			</PopupItem>
+			<PopupItem icon="delete" onclick={deleteSelectedSegment}>{$_('delete')}</PopupItem>
 		{:else if menuState === 'category' && selectedSegmentIndex !== undefined}
-			<li role="presentation" onclick={() => (menuState = 'segment')}>
-				<i>arrow_back</i>
-				{$_('layout.sponsors.back')}
-			</li>
-
 			{#each sponsorBlockCategories as sponsorCategory (sponsorCategory.category)}
-				<li
-					role="presentation"
+				<PopupItem
+					selected={segments[selectedSegmentIndex].category === sponsorCategory.category}
 					onclick={() => {
 						updateSelectedSegmentCategory(sponsorCategory.category);
 						menuState = 'segment';
 					}}
 				>
-					<nav class="no-wrap" style="width: 100%;">
-						{$_(sponsorCategory.labelKey)}
-					</nav>
-				</li>
+					{$_(sponsorCategory.labelKey)}
+				</PopupItem>
 			{/each}
 		{:else}
-			<li
-				role="presentation"
-				class:disabled={segments.length === 0}
-				onclick={() => {
-					if (segments.length > 0) {
-						openSubmissionMenu();
-					}
-				}}
+			<PopupItem
+				icon="send"
+				value={segments.length.toString()}
+				disabled={segments.length === 0}
+				opensView
+				onclick={openSubmissionMenu}
 			>
-				<nav class="no-wrap" style="width: 100%;">
-					<i>send</i>
-					{$_('layout.sponsors.openSubmissionMenu')}
-
-					<div class="max"></div>
-
-					<span class="chip">
-						{segments.length}
-					</span>
-				</nav>
-			</li>
-
-			<li
-				role="presentation"
-				class:disabled={segments.length === 0}
-				onclick={() => {
-					if (segments.length > 0) {
-						clearSegments();
-					}
-				}}
-			>
-				<nav class="no-wrap" style="width: 100%;">
-					<i>delete</i>
-					{$_('layout.sponsors.clearSegments')}
-
-					<div class="max"></div>
-				</nav>
-			</li>
-
-			<li
-				role="presentation"
-				class:disabled={!isCreatingSegment}
-				onclick={() => {
-					if (isCreatingSegment) {
-						cancelSegmentCreation();
-					}
-				}}
-			>
-				<nav class="no-wrap" style="width: 100%;">
-					<i>cancel</i>
-					{$_('layout.sponsors.cancelSegmentCreation')}
-				</nav>
-			</li>
-
+				{$_('layout.sponsors.openSubmissionMenu')}
+			</PopupItem>
+			<PopupItem icon="delete" disabled={segments.length === 0} onclick={clearSegments}>
+				{$_('layout.sponsors.clearSegments')}
+			</PopupItem>
+			<PopupItem icon="cancel" disabled={!isCreatingSegment} onclick={cancelSegmentCreation}>
+				{$_('layout.sponsors.cancelSegmentCreation')}
+			</PopupItem>
 			{#if isCreatingSegment}
-				<li role="presentation" onclick={stopSegment}>
-					<nav class="no-wrap" style="width: 100%;">
-						<i>stop</i>
-						{$_('layout.sponsors.stopSegmentNow')}
-
-						<div class="max"></div>
-
-						<span class="chip">
-							{formatTime(segmentStart ?? 0)}
-						</span>
-					</nav>
-				</li>
+				<PopupItem icon="stop" value={formatTime(segmentStart ?? 0)} onclick={stopSegment}>
+					{$_('layout.sponsors.stopSegmentNow')}
+				</PopupItem>
 			{:else}
-				<li role="presentation" onclick={startSegment}>
-					<nav class="no-wrap" style="width: 100%;">
-						<i>play_arrow</i>
-						{$_('layout.sponsors.startSegmentNow')}
-					</nav>
-				</li>
+				<PopupItem icon="play_arrow" onclick={startSegment}>
+					{$_('layout.sponsors.startSegmentNow')}
+				</PopupItem>
 			{/if}
 		{/if}
-	</menu>
-</button>
-
-<style>
-	.disabled {
-		opacity: 0.5;
-		pointer-events: none;
-	}
-
-	@media screen and (min-width: 1001px) {
-		.sponsorblock-menu {
-			width: max-content !important;
-			min-width: 300px;
-			max-width: min(500px, calc(100vw - 2rem));
-		}
-	}
-</style>
+	</div>
+</Popup>

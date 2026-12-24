@@ -8,17 +8,19 @@
 		type AvailableFormats,
 		type DownloadSelection
 	} from '#lib/api/index';
-	import { _ } from '#lib/i18n/index';
+	import { _, locale } from '#lib/i18n/index';
 	import { isOwnBackend } from '#lib/shared/index';
 	import type { VideoPlay } from '#lib/api/model';
 	import { Progress } from 'melt/builders';
 	import { SvelteSet } from 'svelte/reactivity';
-	import ui from 'beercss';
-	import ISO6391 from 'iso-639-1';
+	import { audioTrackName } from '#lib/languages';
+	import Popup from '#lib/components/popup/Popup.svelte';
+	import Segmented from '#lib/components/popup/Segmented.svelte';
 	import { PUBLIC_DOWNLOAD_DISABLED, PUBLIC_REQUIRE_BROWSER_COMPANION } from '$app/env/public';
 
 	let { video }: { video: VideoPlay } = $props();
 
+	let popup: Popup | undefined = $state();
 	let formats: AvailableFormats | null = $state(null);
 	let loading = $state(false);
 	let loadError = $state(false);
@@ -138,11 +140,11 @@
 	function audioLabel(format: AvailableFormats['formats'][number]): string {
 		const parts: string[] = [];
 
-		if (format.audioTrackName) {
-			parts.push(format.audioTrackName);
-		} else if (format.language) {
-			parts.push(ISO6391.getName(format.language) || format.language);
-		}
+		const name = audioTrackName(
+			{ language: format.language, label: format.audioTrackName },
+			$locale
+		);
+		if (name) parts.push(name);
 		if (format.bitrate) parts.push(`${Math.round(format.bitrate / 1000)} kbps`);
 		if (format.container && format.container !== 'unknown') {
 			parts.push(format.container.toUpperCase());
@@ -192,19 +194,20 @@
 		};
 	}
 
-	async function onDownloadButtonClick() {
-		await loadFormats();
-
+	async function openDownloads() {
 		downloadType = 'merged';
 		selectedQuality = undefined;
 		selectedContainer = 'mp4';
 		selectedAudioKey = undefined;
+
+		popup?.show();
+		await loadFormats();
 	}
 
 	async function startDialogDownload() {
 		if (downloading || !formats) return;
 
-		ui('#download-dialog');
+		popup?.close();
 
 		await download(buildSelection());
 	}
@@ -250,8 +253,8 @@
 {#if PUBLIC_DOWNLOAD_DISABLED !== 'true' && PUBLIC_REQUIRE_BROWSER_COMPANION !== 'true' && isDownloadSupported() && !video.liveNow}
 	<button
 		class="surface-container-highest"
-		onclick={onDownloadButtonClick}
-		data-ui="#download-dialog"
+		onclick={openDownloads}
+		aria-haspopup="dialog"
 		disabled={downloading}
 	>
 		{#if downloading}
@@ -269,129 +272,104 @@
 		{/if}
 	</button>
 
-	<dialog class="surface-container-high" id="download-dialog">
-		<nav class="no-wrap dialog-header">
-			<h6 class="max no-margin">{$_('player.download')}</h6>
-			<button class="circle transparent" data-ui="#download-dialog"><i>close</i></button>
-		</nav>
-
+	<Popup bind:this={popup} title={$_('player.download')} footer={formats ? footer : undefined}>
 		{#if loading}
-			<div class="center-align middle-align">
-				<progress class="circle indeterminate"></progress>
+			<div class="center-align padding">
+				<progress class="circle" aria-label={$_('player.downloadLoading')}></progress>
 			</div>
 		{:else if loadError}
-			<div class="row middle-align">
-				<i class="large">error_outline</i>
-				<div class="max">{$_('player.downloadFailed')}</div>
-				<button class="small border" onclick={loadFormats}>
+			<nav>
+				<i>error</i>
+				<span class="max">{$_('player.downloadFailed')}</span>
+				<button type="button" class="border" onclick={loadFormats}>
 					<i>refresh</i>
+					<span>{$_('player.retry')}</span>
 				</button>
-			</div>
+			</nav>
 		{:else if formats}
-			<div class="download-body">
-				<section class="download-section">
-					<h6 class="no-margin">{$_('player.downloadType')}</h6>
-					<div class="field middle-align">
-						<nav>
-							<label class="radio">
-								<input
-									type="radio"
-									name="download-type"
-									checked={downloadType === 'merged'}
-									onchange={() => (downloadType = 'merged')}
-								/>
-								<span>{$_('player.downloadVideoAudio')}</span>
-							</label>
-							<label class="radio">
-								<input
-									type="radio"
-									name="download-type"
-									checked={downloadType === 'audio'}
-									onchange={() => (downloadType = 'audio')}
-								/>
-								<span>{$_('player.downloadAudio')}</span>
-							</label>
-						</nav>
-					</div>
-				</section>
-
-				<div class="divider"></div>
+			<div class="options">
+				<Segmented
+					label={$_('player.downloadType')}
+					options={[
+						{ value: 'merged', label: $_('player.downloadVideoAudio'), icon: 'movie' },
+						{ value: 'audio', label: $_('player.downloadAudio'), icon: 'music_note' }
+					]}
+					bind:value={downloadType}
+				/>
 
 				{#if downloadType === 'merged' && qualityOptions.length > 0}
-					<section class="download-section">
-						<h6 class="no-margin">{$_('player.controls.quality')}</h6>
-						<nav class="chips wrap no-margin">
-							<button
-								class:primary={selectedQuality === undefined}
-								class:surface-container-highest={selectedQuality !== undefined}
-								onclick={() => (selectedQuality = undefined)}
-							>
-								{$_('player.downloadBest')}
-							</button>
+					<section>
+						<span class="option-label">{$_('player.controls.quality')}</span>
+						<div class="qualities">
+							{@render qualityButton(undefined, $_('player.downloadBest'))}
 							{#each qualityOptions as quality (quality)}
-								<button
-									class:primary={selectedQuality === quality}
-									class:surface-container-highest={selectedQuality !== quality}
-									onclick={() => (selectedQuality = quality)}
-								>
-									{quality}
-								</button>
+								{@render qualityButton(quality, quality)}
 							{/each}
-						</nav>
+						</div>
 					</section>
+				{/if}
 
-					<div class="divider"></div>
+				{#if containerOptions.length > 1}
+					<section>
+						<span class="option-label">{$_('player.downloadFormat')}</span>
+						<Segmented
+							label={$_('player.downloadFormat')}
+							options={containerOptions.map((container) => ({
+								value: container,
+								label: container.toUpperCase()
+							}))}
+							bind:value={selectedContainer}
+						/>
+					</section>
 				{/if}
 
 				{#if audioOptions.length > 0}
-					<section class="download-section">
-						<h6 class="no-margin">{$_('player.controls.language')}</h6>
-						<nav class="chips wrap no-margin">
-							<button
-								class:primary={selectedAudioKey === undefined}
-								class:surface-container-highest={selectedAudioKey !== undefined}
-								onclick={() => (selectedAudioKey = undefined)}
-							>
-								{$_('player.downloadBest')}
-							</button>
-							{#each audioOptions as format (audioFormatKey(format))}
-								<button
-									class:primary={selectedAudioKey === audioFormatKey(format)}
-									class:surface-container-highest={selectedAudioKey !== audioFormatKey(format)}
-									onclick={() => (selectedAudioKey = audioFormatKey(format))}
-								>
-									{audioLabel(format)}
-								</button>
-							{/each}
-						</nav>
+					<section>
+						<label class="option-label" for="download-language">
+							{$_('player.controls.language')}
+						</label>
+						<div class="field suffix border no-margin">
+							<select id="download-language" bind:value={selectedAudioKey}>
+								<option value={undefined}>{$_('player.downloadBest')}</option>
+								{#each audioOptions as format (audioFormatKey(format))}
+									<option value={audioFormatKey(format)}>{audioLabel(format)}</option>
+								{/each}
+							</select>
+							<i>arrow_drop_down</i>
+						</div>
 					</section>
-
-					<div class="divider"></div>
 				{/if}
-
-				<section class="download-section">
-					<h6 class="no-margin">{$_('player.downloadFormat')}</h6>
-					<div class="field suffix label surface-container-highest">
-						<select id="download-format" bind:value={selectedContainer}>
-							{#each containerOptions as container (container)}
-								<option value={container}>{container.toUpperCase()}</option>
-							{/each}
-						</select>
-						<label for="download-format">{$_('player.downloadFormat')}</label>
-						<i>arrow_drop_down</i>
-					</div>
-				</section>
 			</div>
-
-			<footer>
-				<button class="primary large" onclick={startDialogDownload} disabled={downloading}>
-					<i>download</i>
-					<span>{$_('player.download')}</span>
-				</button>
-			</footer>
 		{/if}
-	</dialog>
+	</Popup>
 {/if}
+
+{#snippet qualityButton(quality: string | undefined, label: string)}
+	<button
+		type="button"
+		class={[
+			'no-margin',
+			selectedQuality === quality ? 'primary' : 'surface-container-highest',
+			{ best: quality === undefined }
+		]}
+		aria-pressed={selectedQuality === quality}
+		onclick={() => (selectedQuality = quality)}
+	>
+		{label}
+	</button>
+{/snippet}
+
+{#snippet footer()}
+	<button
+		type="button"
+		class="responsive large no-margin"
+		onclick={startDialogDownload}
+		disabled={downloading}
+	>
+		<i>download</i>
+		<span>{$_('player.download')}</span>
+	</button>
+{/snippet}
 
 <style>
 	.download-progress {
@@ -415,68 +393,30 @@
 		animation: to-rotate 1s infinite linear;
 	}
 
-	#download-dialog {
-		display: flex;
-		flex-direction: column;
-		max-inline-size: min(28rem, calc(100vw - 2rem));
-		max-block-size: min(calc(100dvh - 4rem), 80vh);
-		padding: 0.75rem 1rem;
+	.options {
+		display: grid;
+		gap: 1.25rem;
 	}
 
-	#download-dialog > .dialog-header {
-		margin-block-end: 0.25rem;
-	}
-
-	.download-body {
-		display: flex;
-		flex-direction: column;
-		gap: 0;
-		min-block-size: 0;
-		overflow-y: auto;
-		overscroll-behavior: contain;
-	}
-
-	.download-section {
-		padding: 0.5rem 0;
-	}
-
-	.download-section h6 {
-		margin: 0;
+	.option-label {
+		display: block;
 		margin-block-end: 0.5rem;
-		padding: 0;
-		line-height: 1.5;
+		font-size: 0.875rem;
+		font-weight: 500;
 	}
 
-	#download-dialog .field {
-		margin: 0;
+	.qualities {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+		gap: 0.5rem;
 	}
 
-	:global(#download-dialog nav.chips) {
-		gap: 0.25rem;
+	.qualities button {
+		min-inline-size: 0;
+		padding-inline: 0.5rem;
 	}
 
-	:global(#download-dialog nav.chips button) {
-		min-block-size: 2rem;
-		min-inline-size: 2rem;
-		padding: 0.25rem 0.625rem;
-		font-size: 0.8rem;
-	}
-
-	#download-dialog footer {
-		margin-block-start: 0.5rem;
-		padding-block-start: 0.5rem;
-		border-block-start: 1px solid var(--active);
-		text-align: center;
-	}
-
-	#download-dialog footer button {
-		min-block-size: 3rem;
-		padding-inline: 2rem;
-	}
-
-	@media only screen and (max-width: 993px) {
-		#download-dialog {
-			width: 100%;
-		}
+	.qualities .best {
+		grid-column: span 2;
 	}
 </style>

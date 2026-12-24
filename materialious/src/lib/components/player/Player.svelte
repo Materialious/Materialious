@@ -2312,14 +2312,6 @@
 		z-index: 10;
 	}
 
-	@media screen and (min-width: 1001px) {
-		.audio-only :global(menu.player-settings) {
-			top: 100%;
-			bottom: auto;
-			transform: none !important;
-		}
-	}
-
 	video[poster] {
 		height: 100%;
 		width: 100%;

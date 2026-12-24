@@ -47,6 +47,8 @@
 	import PageLoading from '#lib/components/PageLoading.svelte';
 	import ErrorMsg from '#lib/components/ErrorMsg.svelte';
 	import Download from '#lib/components/watch/Download.svelte';
+	import Popup from '#lib/components/popup/Popup.svelte';
+	import PopupItem from '#lib/components/popup/PopupItem.svelte';
 	import SleepTimer from '#lib/components/watch/SleepTimer.svelte';
 	import { sleepTimerShakeToReset, sleepTimerVibrateBeforeEnd } from '#lib/stores/player';
 	import { getPlatform } from '#lib/platform.ts';
@@ -91,7 +93,8 @@
 	let pauseTimerWarningVibrated = false;
 	let pauseTimerInterval: ReturnType<typeof setInterval> | undefined;
 	let pauseTimeout: ReturnType<typeof setTimeout> | undefined;
-	let pauseTimerDialog: HTMLDialogElement | undefined = $state();
+	let sleepTimer: SleepTimer | undefined = $state();
+	let commentSortPopup: Popup | undefined = $state();
 
 	const pauseTimerActive = $derived(pauseTimerEndsAt > 0);
 	const canSetPauseTimer = $derived(
@@ -533,7 +536,7 @@
 							</button>
 							{#if canSetPauseTimer || pauseTimerRemaining > 0}
 								<button
-									onclick={() => pauseTimerDialog?.showModal()}
+									onclick={(event) => sleepTimer?.show(event.currentTarget)}
 									aria-label={$_('player.pauseTimer')}
 									aria-haspopup="dialog"
 									class:primary={pauseTimerRemaining > 0}
@@ -704,30 +707,32 @@
 
 						<div class="space"></div>
 
-						<button class="surface-container-highest small" style="margin-bottom: 12px;">
+						<button
+							class="surface-container-highest small"
+							style="margin-bottom: 12px;"
+							aria-haspopup="dialog"
+							onclick={(event) => commentSortPopup?.show(event.currentTarget)}
+						>
 							<i>sort</i>
 							<span
 								>{$_('commentSortBy')}: {commentSort === 'top'
 									? $_('commentSortTop')
 									: $_('commentSortNewest')}</span
 							>
-							<menu class="no-wrap" id="comment-sort" data-ui="#comment-sort">
-								<li
-									role="presentation"
-									data-ui="#comment-sort"
-									onclick={() => reloadComments('top')}
-								>
-									{$_('commentSortTop')}
-								</li>
-								<li
-									role="presentation"
-									data-ui="#comment-sort"
-									onclick={() => reloadComments('new')}
-								>
-									{$_('commentSortNewest')}
-								</li>
-							</menu>
 						</button>
+						<Popup bind:this={commentSortPopup} title={$_('commentSortBy')} width="16rem">
+							{#each [{ sort: 'top', label: $_('commentSortTop') }, { sort: 'new', label: $_('commentSortNewest') }] as const as option (option.sort)}
+								<PopupItem
+									selected={commentSort === option.sort}
+									onclick={() => {
+										commentSortPopup?.close();
+										reloadComments(option.sort);
+									}}
+								>
+									{option.label}
+								</PopupItem>
+							{/each}
+						</Popup>
 
 						<div class="comment-list">
 							{#each comments.comments as comment (comment)}
@@ -785,7 +790,7 @@
 
 	{#if canSetPauseTimer || pauseTimerRemaining > 0}
 		<SleepTimer
-			bind:dialog={pauseTimerDialog}
+			bind:this={sleepTimer}
 			showAndroidOptions={showAndroidSleepTimerOptions}
 			videoDuration={data.video.lengthSeconds}
 			{pauseTimerRemaining}

@@ -36,7 +36,7 @@
 		loadSettingsFromEnv,
 		syncSettingsToBackend
 	} from '#lib/externalSettings/index';
-	import { configBackend } from '#lib/api/backend/index';
+	import { configBackend, loadTvBackendConfig } from '#lib/api/backend/index';
 	import { configBackendCache } from '#lib/stores/backend';
 	import { isOwnBackend } from '#lib/shared/index';
 	import Update from '#lib/components/settings/Update.svelte';
@@ -46,6 +46,11 @@
 	let { children } = $props();
 
 	materialiousBackendStore.subscribe(async () => {
+		if (isAndroidTv()) {
+			await loadTvBackendConfig();
+			return;
+		}
+
 		let config;
 		try {
 			config = await configBackend();

@@ -5,6 +5,7 @@ import type { Solution, Challenge } from 'altcha-lib/types';
 import { backendFetch } from './request';
 import type { IsOwnBackend } from '#lib/shared/index';
 import { USERNAME_TAKEN } from '#lib/auth/userCreateError';
+import { configBackendCache, materialiousBackendStore } from '#lib/stores/backend';
 
 export type DerivePassword = (rawPassword: string, passwordSalt: Uint8Array) => Promise<Uint8Array>;
 type captchaPayload = { solution: Solution; challenge: Challenge };
@@ -246,4 +247,35 @@ export async function configBackend(): Promise<IsOwnBackend | null> {
 	if (!configJson) return null;
 
 	return configJson;
+}
+
+let tvBackendConfig:
+	{ url: string; config?: IsOwnBackend; request?: Promise<IsOwnBackend | null> } | undefined;
+
+export async function loadTvBackendConfig({ refresh = false } = {}): Promise<IsOwnBackend | null> {
+	const url = get(materialiousBackendStore);
+	if (tvBackendConfig?.url !== url) {
+		tvBackendConfig = url ? { url } : undefined;
+		configBackendCache.set(undefined);
+	}
+
+	const backend = tvBackendConfig;
+	if (!backend) return null;
+	if (backend.config && !refresh) return backend.config;
+
+	backend.request ??= configBackend()
+		.then((config) => {
+			if (backend !== tvBackendConfig || url !== get(materialiousBackendStore)) return null;
+			if (config) {
+				backend.config = config;
+				configBackendCache.set(config);
+			}
+			return config;
+		})
+		.finally(() => {
+			backend.request = undefined;
+		});
+
+	// First use of an instance waits for its config. A refresh can reuse the current config.
+	return backend.config ?? backend.request;
 }

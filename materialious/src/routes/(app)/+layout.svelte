@@ -673,8 +673,8 @@
 		<header class="row">
 			<h4 class="max">{$_('layout.notifications')}</h4>
 			{#if newNotifications.length > 0}
-				<button class="transparent" onclick={clearNotifications}>
-					<i>clear_all</i>
+				<button class="surface-container-highest" onclick={clearNotifications}>
+					<i>done_all</i>
 					<span>{$_('layout.clearNotifications')}</span>
 				</button>
 			{/if}

@@ -143,7 +143,6 @@
 		</PopupItem>
 	{:else if playerSettings === 'quality'}
 		<PopupItem
-			icon="hdr_auto"
 			selected={playerCurrentVideoTrack === undefined}
 			onclick={() => {
 				backToRoot();
@@ -161,7 +160,6 @@
 			return heightB - heightA || widthB - widthA;
 		}) as track (track)}
 			<PopupItem
-				icon="high_quality"
 				selected={playerCurrentVideoTrack?.height === track.height &&
 					playerCurrentVideoTrack?.width === track.width}
 				onclick={() => {
@@ -176,7 +174,6 @@
 	{:else if playerSettings === 'speed'}
 		{#each playbackRates as playbackRate (playbackRate)}
 			<PopupItem
-				icon="speed"
 				selected={playerElement?.playbackRate === playbackRate}
 				onclick={() => {
 					backToRoot();
@@ -189,7 +186,6 @@
 	{:else if playerSettings === 'language'}
 		{#each filterUniqueAudioTracks(player.getAudioTracks()) as track (track)}
 			<PopupItem
-				icon="language"
 				selected={playerCurrentAudioTrack?.language === track.language &&
 					playerCurrentAudioTrack?.label === track.label}
 				onclick={() => {

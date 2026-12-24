@@ -168,16 +168,11 @@
 	<Popup bind:this={trackPopup} title={$_('player.controls.subtitles')} width="22rem">
 		<PopupItem icon="tune" opensView onclick={openCustomize}>{$_('layout.customize')}</PopupItem>
 		<hr class="small" />
-		<PopupItem
-			icon="closed_caption_off"
-			selected={$activeCaptionTrack === null}
-			onclick={() => selectTrack(null)}
-		>
+		<PopupItem selected={$activeCaptionTrack === null} onclick={() => selectTrack(null)}>
 			{$_('player.controls.off')}
 		</PopupItem>
 		{#each video.captions as track (track)}
 			<PopupItem
-				icon="subtitles"
 				loading={$loadingCaptionTrack === track.url}
 				selected={$activeCaptionTrack === track.url}
 				onclick={() => selectTrack(track.url)}

@@ -3,6 +3,7 @@
 	import { PinInput } from 'melt/builders';
 	import { onDestroy } from 'svelte';
 	import { backendFetch } from '#lib/api/backend/request';
+	import { normalizeCode } from '#lib/shared/code.ts';
 	import { isOwnBackend } from '#lib/shared/index';
 	import { solveChallenge } from 'altcha-lib';
 	import { deriveKey } from 'altcha-lib/algorithms/web/pbkdf2';
@@ -10,7 +11,6 @@
 		cancelQuickConnectSession,
 		fetchQuickConnectCredentials,
 		getQuickConnectStatus,
-		normalizeQuickConnectCode,
 		openQuickConnectCredentials,
 		registerQuickConnectReceiver,
 		applyQuickConnectCredentials,
@@ -59,7 +59,7 @@
 		maxLength: 8,
 		type: 'alphanumeric',
 		onComplete: (value) => {
-			void submit(normalizeQuickConnectCode(value));
+			void submit(normalizeCode(value));
 		}
 	});
 
@@ -153,13 +153,13 @@
 			return;
 		}
 
-		const value = normalizeQuickConnectCode(tvInputEl?.value ?? '');
+		const value = normalizeCode(tvInputEl?.value ?? '');
 		if (value.length === 8) void submit(value);
 	}
 
 	function onTvInput(event: Event) {
 		const el = event.target as HTMLInputElement;
-		const normalized = normalizeQuickConnectCode(el.value).slice(0, 8);
+		const normalized = normalizeCode(el.value).slice(0, 8);
 
 		if (el.value !== normalized) el.value = normalized;
 		if (normalized.length === 8) void submit(normalized);

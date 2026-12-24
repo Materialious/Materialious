@@ -83,7 +83,14 @@ test('reads codes however they are typed or linked', () => {
 });
 
 test('rejects anything that is not a code', () => {
-	for (const input of ['', '7K3M', code + 'A', 'https://example.com/link', 'U'.repeat(16)]) {
+	for (const input of [
+		'',
+		'7K3M',
+		code + 'A',
+		'https://example.com/link',
+		'https://a.bc/defghjkm',
+		'U'.repeat(16)
+	]) {
 		assert.equal(parseTransferInput(input), null, input);
 	}
 });

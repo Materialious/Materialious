@@ -1,31 +1,13 @@
 import { getSequelize, type QuickConnectModel } from './database';
 import crypto from 'crypto';
 import { Op } from 'sequelize';
+import { generateCode, normalizeCode } from '#lib/shared/code.ts';
 
-// Crockford base32 style alphabet, ambiguity free (no I, L, O, U).
-export const quickConnectCodeAlphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 export const quickConnectCodeLength = 8;
 export const quickConnectTtlMs = 5 * 60 * 1000;
 
-export function normalizeQuickConnectCode(code: string): string {
-	return code
-		.toUpperCase()
-		.replace(/[^0-9A-Z]/g, '')
-		.replace(/[IL]/g, '1')
-		.replace(/O/g, '0');
-}
-
-export function generateQuickConnectCode(): string {
-	const bytes = crypto.randomBytes(quickConnectCodeLength);
-	let code = '';
-	for (let i = 0; i < quickConnectCodeLength; i++) {
-		code += quickConnectCodeAlphabet[bytes[i] % quickConnectCodeAlphabet.length];
-	}
-	return code;
-}
-
 function hashQuickConnectCode(code: string): string {
-	return crypto.createHash('sha256').update(normalizeQuickConnectCode(code)).digest('hex');
+	return crypto.createHash('sha256').update(normalizeCode(code)).digest('hex');
 }
 
 async function purgeExpired(): Promise<void> {
@@ -45,7 +27,7 @@ export async function createQuickConnectSession(): Promise<{
 	const expires = new Date(Date.now() + quickConnectTtlMs);
 
 	for (let attempt = 0; attempt < 5; attempt++) {
-		const code = generateQuickConnectCode();
+		const code = generateCode(quickConnectCodeLength);
 
 		try {
 			await getSequelize().QuickConnectTable.create({

@@ -5,11 +5,11 @@
 	import {
 		interfaceSearchHistoryEnabled,
 		interfaceSearchSuggestionsStore,
-		searchHistoryStore
+		searchHistoryStore,
+		searchQueryStore
 	} from '#lib/store';
 
 	let suggestionsForSearch: string[] = $state([]);
-	let search = $state('');
 
 	let debounceTimer: ReturnType<typeof setTimeout>;
 	function debouncedSearch(event: any) {
@@ -38,10 +38,10 @@
 			id="search"
 			autofocus
 			required
-			bind:value={search}
+			bind:value={$searchQueryStore}
 			onkeyup={(event) => {
 				if (event.key === 'Enter') {
-					goToSearch(search);
+					goToSearch($searchQueryStore);
 				} else {
 					debouncedSearch(event);
 				}

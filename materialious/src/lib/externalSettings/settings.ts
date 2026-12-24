@@ -20,6 +20,7 @@ import {
 	playerAutoPlayStore,
 	playerAutoplayNextByDefaultStore,
 	playerDefaultLanguage,
+	playerDefaultSubtitleLanguage,
 	playerDefaultQualityStore,
 	playerProxyVideosStore,
 	playerSavePlaybackPositionStore,
@@ -253,6 +254,11 @@ export const persistedStores: PersistedStore<any>[] = [
 	{
 		name: 'defaultLanguage',
 		store: playerDefaultLanguage,
+		schema: zString
+	},
+	{
+		name: 'defaultSubtitleLanguage',
+		store: playerDefaultSubtitleLanguage,
 		schema: zString
 	},
 	{

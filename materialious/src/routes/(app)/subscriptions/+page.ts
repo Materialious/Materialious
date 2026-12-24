@@ -3,6 +3,7 @@ import type { PlaylistPageVideo, Video, VideoBase } from '#lib/api/model';
 import { localDb } from '#lib/dexie';
 import { authProtected } from '#lib/auth';
 import { feedCacheStore, feedLoadingStore } from '#lib/store';
+import { isAndroidTv } from '#lib/utils';
 import { error } from '@sveltejs/kit';
 import { get } from 'svelte/store';
 
@@ -34,18 +35,28 @@ export async function _sortVideosByFavourites(videos: supportedVideos): Promise<
 	return [...favouriteVideos, ...regularVideos];
 }
 
+export async function _fetchSubscriptionVideos(maxResults: number, fetchOptions?: RequestInit) {
+	const feed = await getFeed(maxResults, 1, fetchOptions);
+	return _sortVideosByFavourites([...feed.notifications, ...feed.videos]);
+}
+
 export async function load() {
 	authProtected();
+
+	if (isAndroidTv() && get(feedCacheStore).subscription !== undefined) {
+		return { refreshCachedFeed: true };
+	}
 
 	feedLoadingStore.set(true);
 
 	try {
-		const feed = await getFeed(100, 1);
-		const videos = await _sortVideosByFavourites([...feed.notifications, ...feed.videos]);
-		feedCacheStore.set({ ...get(feedCacheStore), subscription: videos });
+		const videos = await _fetchSubscriptionVideos(100);
+		feedCacheStore.update((cache) => ({ ...cache, subscription: videos }));
 	} catch (e) {
 		error(500, e instanceof Error ? e.message : String(e));
 	} finally {
 		feedLoadingStore.set(false);
 	}
+
+	return { refreshCachedFeed: false };
 }

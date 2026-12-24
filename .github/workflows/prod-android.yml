@@ -45,7 +45,19 @@ jobs:
         with:
           distribution: "zulu"
           java-version: "21"
-          cache: "gradle"
+
+      # Only "Check Android" on main saves this cache. Caches saved by a pull request
+      # can't be read by other pull requests, so each one would start cold.
+      - name: Restore Gradle cache
+        id: gradle-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ matrix.edition }}-${{ hashFiles('materialious/package-lock.json', 'materialious/android/**/*.gradle', 'materialious/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ matrix.edition }}-
 
       - name: Install Android NDK
         env:
@@ -63,8 +75,8 @@ jobs:
 
       - name: Build App
         run: |
-          bash gradlew assembleRelease
-          bash gradlew bundleRelease
+          "$GITHUB_WORKSPACE/.github/scripts/gradle-retry.sh" assembleRelease
+          "$GITHUB_WORKSPACE/.github/scripts/gradle-retry.sh" bundleRelease
 
       - name: Sign App
         env:

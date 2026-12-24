@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Popup from '#lib/components/popup/Popup.svelte';
+	import PopupItem from '#lib/components/popup/PopupItem.svelte';
 	import {
 		addPlaylistVideo,
 		ensurePersonalPlaylists,
@@ -23,8 +25,8 @@
 		buttonText?: string;
 		buttonIcon?: string;
 		buttonClasses?: string;
-		menuClasses?: string;
-		inline?: boolean;
+		/** Renders as rows of the caller's popup, instead of a button with its own. */
+		inline?: { showOptions: boolean; onOpen: () => void };
 		onComplete?: () => void;
 	}
 
@@ -35,19 +37,17 @@
 		buttonText,
 		buttonIcon = 'add',
 		buttonClasses = 'surface-container-highest',
-		menuClasses = '',
-		inline = false,
+		inline,
 		onComplete
 	}: Props = $props();
-
-	const dialogId = `playlist-manager-${Math.random().toString(36).slice(2, 8)}`;
 
 	let searchQuery = $state('');
 	let working = $state(false);
 	let failure = $state('');
 	let usingYouTube = $derived($backendInUseStore === 'yt' && isYTBackend());
 	let workingPlaylistId = $state<string | null>(null);
-	let dialogEl: HTMLDialogElement | undefined = $state();
+	let popup: Popup | undefined = $state();
+	let openButton: HTMLButtonElement | undefined = $state();
 	let canManage = $derived(
 		($rawMasterKeyStore && isMaterialiousAccountActive()) || ($invidiousAuthStore && !usingYouTube)
 	);
@@ -56,16 +56,12 @@
 		if (canManage) ensurePersonalPlaylists();
 	});
 
-	let filteredPlaylists = $derived.by(() => {
+	let displayPlaylists = $derived.by(() => {
 		const playlists = $personalPlaylistsCacheStore ?? [];
-		if (!searchQuery.trim()) return playlists;
+		if (inline || !searchQuery.trim()) return playlists;
 		const q = searchQuery.toLowerCase();
 		return playlists.filter((p) => p.title.toLowerCase().includes(q));
 	});
-
-	let displayPlaylists = $derived(
-		inline ? ($personalPlaylistsCacheStore ?? []) : filteredPlaylists
-	);
 
 	// Membership for videos the playlist list doesn't embed (Invidious only
 	// returns the first 100 per playlist), keyed by `${playlistId}:${videoId}`.
@@ -107,15 +103,8 @@
 		if (!canManage) return;
 		searchQuery = '';
 		resolveMembership();
-		dialogEl?.showModal();
-	}
-
-	function close() {
-		dialogEl?.close();
-	}
-
-	function onBackdropClick(e: MouseEvent) {
-		if (e.target === dialogEl) close();
+		if (inline) inline.onOpen();
+		else popup?.show(openButton);
 	}
 
 	async function handleToggle(playlist: PlaylistPage) {
@@ -159,133 +148,61 @@
 	}
 </script>
 
-{#if failure}<p role="alert" class="error-text">{failure}</p>{/if}
+{#snippet options()}
+	{#if failure}<p role="alert" class="error-text">{failure}</p>{/if}
+
+	{#each displayPlaylists as playlist (playlist.playlistId)}
+		{@const isMember = mode === 'toggle' && videoInPlaylist(playlist)}
+		<PopupItem
+			icon={mode === 'clone' ? 'content_copy' : isMember ? 'playlist_add_check' : 'playlist_add'}
+			value={playlist.playlistId.startsWith('materialious-') ? 'Materialious' : 'Invidious'}
+			selected={isMember}
+			loading={workingPlaylistId === playlist.playlistId ||
+				(mode === 'toggle' && checkingPlaylist(playlist))}
+			disabled={working && workingPlaylistId !== playlist.playlistId}
+			onclick={() => (mode === 'toggle' ? handleToggle(playlist) : handleClone(playlist))}
+		>
+			{playlist.title}
+		</PopupItem>
+	{:else}
+		<p class="center-align small-text">{$_('player.noPlaylists')}</p>
+	{/each}
+{/snippet}
 
 {#if inline}
-	{#if canManage}
-		<button class={buttonClasses} onclick={resolveMembership}>
-			<i>{buttonIcon}</i>
-			{#if buttonText}
-				<span>{buttonText}</span>
-			{/if}
-			<menu class={menuClasses}>
-				{#if displayPlaylists.length > 0}
-					{#each displayPlaylists as personalPlaylist (personalPlaylist.playlistId)}
-						<li
-							role="presentation"
-							class="row"
-							onclick={() =>
-								mode === 'toggle' ? handleToggle(personalPlaylist) : handleClone(personalPlaylist)}
-						>
-							<span class="max">{personalPlaylist.title}</span>
-							<small
-								>{personalPlaylist.playlistId.startsWith('materialious-')
-									? 'Materialious'
-									: 'Invidious'}</small
-							>
-							{#if (working && workingPlaylistId === personalPlaylist.playlistId) || (mode === 'toggle' && checkingPlaylist(personalPlaylist))}
-								<i>hourglass_empty</i>
-							{:else if mode === 'toggle'}
-								{#if videoInPlaylist(personalPlaylist)}
-									<i>close</i>
-								{:else}
-									<i>add</i>
-								{/if}
-							{:else}
-								<i>content_copy</i>
-							{/if}
-						</li>
-					{/each}
-				{:else}
-					<li class="row">
-						<span>{$_('player.noPlaylists')}</span>
-					</li>
-				{/if}
-			</menu>
-		</button>
+	{#if inline.showOptions}
+		{@render options()}
 	{:else}
-		<button disabled class={buttonClasses}>
-			<i>{buttonIcon}</i>
-			{#if buttonText}
-				<span>{buttonText}</span>
-			{/if}
-		</button>
+		<PopupItem icon={buttonIcon} disabled={!canManage} opensView onclick={open}>
+			{buttonText}
+		</PopupItem>
 	{/if}
 {:else}
-	<button class={buttonClasses} disabled={!canManage} onclick={open}>
+	{#if failure}<p role="alert" class="error-text">{failure}</p>{/if}
+
+	<button
+		bind:this={openButton}
+		class={buttonClasses}
+		disabled={!canManage}
+		aria-haspopup="dialog"
+		onclick={open}
+	>
 		<i>{buttonIcon}</i>
 		{#if buttonText}
 			<span>{buttonText}</span>
 		{/if}
 	</button>
 
-	<dialog id={dialogId} bind:this={dialogEl} onclick={onBackdropClick} class="padding">
-		<nav class="no-space">
-			<h6 class="max">
-				{mode === 'toggle' ? $_('player.addToPlaylist') : $_('playlist.cloneToPlaylist')}
-			</h6>
-			<button onclick={close} class="circle transparent">
-				<i>close</i>
-			</button>
-		</nav>
-
-		<div class="space"></div>
-
-		<div class="field prefix fill no-margin round">
+	<Popup
+		bind:this={popup}
+		title={mode === 'toggle' ? $_('player.addToPlaylist') : $_('playlist.cloneToPlaylist')}
+		width="24rem"
+	>
+		<div class="field prefix fill small round">
 			<i class="front">search</i>
 			<input placeholder={$_('searchPlaceholder')} bind:value={searchQuery} />
 		</div>
 
-		<div class="space"></div>
-
-		{#if failure}<p role="alert" class="error-text">{failure}</p>{/if}
-		<div class="playlist-list">
-			{#if displayPlaylists.length > 0}
-				{#each displayPlaylists as personalPlaylist (personalPlaylist.playlistId)}
-					<button
-						class="transparent row max"
-						disabled={working && workingPlaylistId !== personalPlaylist.playlistId}
-						onclick={() =>
-							mode === 'toggle' ? handleToggle(personalPlaylist) : handleClone(personalPlaylist)}
-					>
-						<nav class="max">
-							<span class="max">{personalPlaylist.title}</span>
-							<small
-								>{personalPlaylist.playlistId.startsWith('materialious-')
-									? 'Materialious'
-									: 'Invidious'}</small
-							>
-							{#if (working && workingPlaylistId === personalPlaylist.playlistId) || (mode === 'toggle' && checkingPlaylist(personalPlaylist))}
-								<i>hourglass_empty</i>
-							{:else if mode === 'toggle'}
-								{#if videoInPlaylist(personalPlaylist)}
-									<i>close</i>
-								{:else}
-									<i>add</i>
-								{/if}
-							{:else}
-								<i>content_copy</i>
-							{/if}
-						</nav>
-					</button>
-				{/each}
-			{:else}
-				<p class="center-align small-text">{$_('player.noPlaylists')}</p>
-			{/if}
-		</div>
-	</dialog>
+		{@render options()}
+	</Popup>
 {/if}
-
-<style>
-	.playlist-list {
-		display: flex;
-		flex-direction: column;
-		max-height: 300px;
-		overflow-y: auto;
-	}
-
-	.playlist-list button {
-		justify-content: space-between;
-		text-align: left;
-	}
-</style>

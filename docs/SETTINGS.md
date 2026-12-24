@@ -1,64 +1,78 @@
 # Materialious Settings
 
-Materialious allows you to customize various settings by overwriting the default values using the environmental variable `VITE_DEFAULT_SETTINGS`.
+Set the environment variable for your deployment to a JSON object containing the defaults you want to override.
 
----
+| Environment variable | Deployment |
+| --- | --- |
+| `PUBLIC_DEFAULT_SETTINGS` | [Materialious Full](./DOCKER-FULL.md#overwriting-materialious-defaults) |
+| `VITE_DEFAULT_SETTINGS` | [Static Docker image](./DOCKER.md#overwriting-materialious-defaults) |
+
+```json
+{"themeColor": "#2596be", "region": "US", "autoPlay": false}
+```
+
+Keep the JSON on one line for the static Docker image. Use JSON booleans (`true` and `false`) for
+switches. If both variables are set, `PUBLIC_DEFAULT_SETTINGS` takes precedence. To generate a
+starting point, open **Settings → Export/Import** and select **Export to clipboard** under **Settings**.
+
+Materialious applies these overrides when it first initializes instance defaults for a local
+profile. After that, the profile uses its saved preferences. Use a fresh browser profile to try a
+change to the defaults.
 
 ## TOC
 
-* [Materialious Settings](#materialious-settings)
-
-  * [Show Warning](#show-warning)
-  * [Theme](#theme)
-    * [Dark mode / Light mode](#dark-mode--light-mode)
-    * [Color](#color)
-    * [Amoled](#amoled)
-  * [Interface](#interface)
-    * [Search suggestions](#search-suggestions)
-    * [Region](#region)
-    * [Letter case for titles](#letter-case-for-titles)
-    * [Auto expand comments](#auto-expand-comments)
-    * [Auto expand description](#auto-expand-description)
-    * [Auto expand chapters](#auto-expand-chapters)
-    * [Low bandwidth mode](#low-bandwidth-mode)
-    * [Display thumbnail avatars](#display-thumbnail-avatars)
-    * [Default page](#default-page)
-  * [Player](#player)
-    * [Autoplay video](#autoplay-video)
-    * [Always loop video](#always-loop-video)
-    * [Proxy videos](#proxy-videos)
-    * [Save playback position](#save-playback-position)
-    * [Theatre mode by default](#theatre-mode-by-default)
-    * [Fit screen by default](#fit-screen-by-default)
-    * [Autoplay next by default](#autoplay-next-by-default)
-    * [Default video quality](#default-video-quality)
-    * [Default playback speed](#default-playback-speed)
-    * [Default language](#default-language)
-    * [Default subtitle language](#default-subtitle-language)
-    * [Subtitle settings](#subtitle-settings)
-    * [Captions enabled by default](#captions-enabled-by-default)
-    * [Miniplayer enabled](#miniplayer-enabled)
-  * [Return YouTube Dislikes](#return-youtube-dislikes)
-  * [SponsorBlock](#sponsorblock)
-    * [SponsorBlock enabled](#sponsorblock-enabled)
-    * [SponsorBlock instance](#sponsorblock-instance)
-    * [SponsorBlock categories](#sponsorblock-categories)
-    * [Display toast](#display-toast)
-  * [DeArrow](#dearrow)
-    * [DeArrow enabled](#dearrow-enabled)
-    * [DeArrow instance](#dearrow-instance)
-    * [DeArrow thumbnail instance](#dearrow-thumbnail-instance)
-    * [DeArrow titles only](#dearrow-titles-only)
-
----
-
-## Show Warning
-
-Show a warning about Invidious being blocked.
-
-```json
-"showWarning": true
-```
+- [Theme](#theme)
+  - [Dark mode / Light mode](#dark-mode--light-mode)
+  - [Color](#color)
+  - [AMOLED](#amoled)
+  - [Advanced theming](#advanced-theming)
+  - [Border radius](#border-radius)
+- [Interface](#interface)
+  - [Search suggestions](#search-suggestions)
+  - [Search and watch history](#search-and-watch-history)
+  - [Region](#region)
+  - [Letter case for titles](#letter-case-for-titles)
+  - [Auto expand comments](#auto-expand-comments)
+  - [Auto expand description](#auto-expand-description)
+  - [Auto expand chapters](#auto-expand-chapters)
+  - [Watch on YouTube button](#watch-on-youtube-button)
+  - [Hide Shorts](#hide-shorts)
+  - [Default page](#default-page)
+  - [Translation and navigation](#translation-and-navigation)
+- [Player](#player)
+  - [Autoplay video](#autoplay-video)
+  - [Always loop video](#always-loop-video)
+  - [Proxy videos](#proxy-videos)
+  - [Save playback position](#save-playback-position)
+  - [Theatre mode by default](#theatre-mode-by-default)
+  - [Fit screen by default](#fit-screen-by-default)
+  - [Autoplay next by default](#autoplay-next-by-default)
+  - [Default video quality](#default-video-quality)
+  - [Default playback speed](#default-playback-speed)
+  - [Default language](#default-language)
+  - [Default subtitle language](#default-subtitle-language)
+  - [Subtitle settings](#subtitle-settings)
+  - [Captions enabled by default](#captions-enabled-by-default)
+  - [Miniplayer enabled](#miniplayer-enabled)
+  - [Preferred volume](#preferred-volume)
+- [Content filters](#content-filters)
+- [Return YouTube Dislikes](#return-youtube-dislikes)
+  - [Return YouTube Dislikes instance](#return-youtube-dislikes-instance)
+- [SponsorBlock](#sponsorblock)
+  - [SponsorBlock enabled](#sponsorblock-enabled)
+  - [SponsorBlock instance](#sponsorblock-instance)
+  - [SponsorBlock categories](#sponsorblock-categories)
+  - [Display toast](#display-toast)
+- [DeArrow](#dearrow)
+  - [DeArrow enabled](#dearrow-enabled)
+  - [DeArrow instance](#dearrow-instance)
+  - [DeArrow thumbnail instance](#dearrow-thumbnail-instance)
+  - [DeArrow titles only](#dearrow-titles-only)
+- [Settings that require a Materialious backend](#settings-that-require-a-materialious-backend)
+  - [Backend and subscriptions feed](#backend-and-subscriptions-feed)
+  - [Playback fallback](#playback-fallback)
+  - [Android](#android)
+- [Legacy settings](#legacy-settings)
 
 ---
 
@@ -66,10 +80,11 @@ Show a warning about Invidious being blocked.
 
 ### Dark mode / Light mode
 
-Controls the background mode of the application.
+Set `true` for dark mode or `false` for light mode. Materialious starts with the system color scheme
+when no preference is set.
 
 ```json
-"darkMode": true
+{"darkMode": true}
 ```
 
 ### Color
@@ -77,15 +92,37 @@ Controls the background mode of the application.
 Sets the theme color using a hexadecimal value.
 
 ```json
-"themeColor": "#ff0000"
+{"themeColor": "#ff0000"}
 ```
 
-### Amoled
+### AMOLED
 
-Use a pure black theme. Dark mode must be enabled.
+Uses a pure black theme in dark mode. Disabled by default.
 
 ```json
-"amoledTheme": true
+{"amoledTheme": true}
+```
+
+### Advanced theming
+
+Overrides individual theme colors with hex values. See the
+[supported CSS properties](../materialious/src/lib/shared/theme.ts).
+
+```json
+{
+  "advancedTheming": {
+    "--primary": "#2596be",
+    "--on-primary": "#ffffff"
+  }
+}
+```
+
+### Border radius
+
+Sets the corner radius in `rem`. The options in Settings are `0`, `0.25`, `0.5`, and `1`. The default is `0.5`.
+
+```json
+{"borderRadius": 0.25}
 ```
 
 ---
@@ -94,57 +131,59 @@ Use a pure black theme. Dark mode must be enabled.
 
 ### Search suggestions
 
-Enables or disables search suggestions.
+Shows search suggestions as you type. Enabled by default.
 
 ```json
-"searchSuggestions": true
+{"searchSuggestions": true}
 ```
+
+### Search and watch history
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `searchHistoryEnabled` | `false` | Saves past queries and suggests them while searching. |
+| `watchHistoryEnabled` | `true` | Records watched videos and shows them in History. |
 
 ### Region
 
-Specifies the region using an ISO 3166 country code.
+Specifies the YouTube content region using a supported two-letter country code. Unsupported codes
+fall back to `US`. See the [supported regions](../materialious/src/lib/regions.ts).
 
 ```json
-"region": "US"
+{"region": "US"}
 ```
 
 ### Letter case for titles
 
-Controls the letter case for video titles.
-
-Possible values:
-
-* `uppercase`
-* `lowercase`
-* `sentence case`
-* `title case`
+Controls the letter case for video titles. Use `original`, `uppercase`, `lowercase`,
+`sentence case`, or `title case`. The default is `original`.
 
 ```json
-"forceCase": "uppercase"
+{"forceCase": "uppercase"}
 ```
 
 ### Auto expand comments
 
-Automatically expands the comments section.
+Automatically expands the comments section. Enabled by default.
 
 ```json
-"autoExpandComments": true
+{"autoExpandComments": true}
 ```
 
 ### Auto expand description
 
-Automatically expands the video description.
+Automatically expands the video description. Disabled by default.
 
 ```json
-"autoExpandDesc": true
+{"autoExpandDesc": true}
 ```
 
 ### Auto expand chapters
 
-Automatically expands the chapters list.
+Automatically expands the chapters list. Disabled by default.
 
 ```json
-"autoExpandChapters": true
+{"autoExpandChapters": true}
 ```
 
 ### Watch on YouTube button
@@ -152,32 +191,34 @@ Automatically expands the chapters list.
 Shows a "Watch on YouTube" button on the watch page. Disabled by default.
 
 ```json
-"watchOnYouTubeButton": true
+{"watchOnYouTubeButton": true}
 ```
 
-### Low bandwidth mode
+### Hide Shorts
 
-Avoids loading images to reduce bandwidth usage.
-
-```json
-"lowBandwidthMode": true
-```
-
-### Display thumbnail avatars
-
-Shows channel avatars on video thumbnails.
+Hides Shorts from Invidious video lists. Disabled by default.
 
 ```json
-"displayThumbnailAvatars": true
+{"hideShorts": true}
 ```
 
 ### Default page
 
-Sets the default landing page when opening Materialious.
+Sets the default landing page when opening Materialious. Use `/` for Home or `/history` for History.
+On Invidious, `/subscriptions` and `/playlists` require sign-in. With the YouTube backend, Home opens
+`/subscriptions`.
 
 ```json
-"defaultPage": "home"
+{"defaultPage": "/history"}
 ```
+
+### Translation and navigation
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `preserveTranslation` | `false` | Lets Invidious choose the response language by omitting the app's language hint. |
+| `showMobileBackButton` | `false` | Shows back and forward buttons in the mobile toolbar. |
+| `customTitleBar` | `true` | Uses Materialious's title bar on supported Electron builds. Set to `false` for the system title bar. |
 
 ---
 
@@ -185,164 +226,189 @@ Sets the default landing page when opening Materialious.
 
 ### Autoplay video
 
-Controls whether videos autoplay.
+Starts playback when a video opens. Enabled by default.
 
 ```json
-"autoPlay": false
+{"autoPlay": false}
 ```
 
 ### Always loop video
 
-Determines if videos should loop automatically.
+Loops the current video automatically. Disabled by default.
 
 ```json
-"alwaysLoop": false
+{"alwaysLoop": false}
 ```
 
 ### Proxy videos
 
-Enables video proxying to avoid rate limiting by rotating IPs.
+Requests proxied video streams from Invidious or Invidious Companion. Enabled by default. Client and
+instance support determine whether direct playback is available.
 
 ```json
-"proxyVideos": true
+{"proxyVideos": true}
 ```
 
 ### Save playback position
 
-Saves the playback position of videos.
+Saves the playback position of videos. Enabled by default.
 
 ```json
-"savePlaybackPosition": true
+{"savePlaybackPosition": true}
 ```
 
 ### Theatre mode by default
 
-Enables theatre mode automatically when starting a video.
+Enables theatre mode automatically when opening a video on the web or desktop app. Disabled by default.
 
 ```json
-"theatreModeByDefault": true
+{"theatreModeByDefault": true}
 ```
 
 ### Fit screen by default
 
-Enables in-window fullscreen automatically when starting a video.
+Enables in-window fullscreen automatically when opening a video on the web or desktop app. Disabled by
+default.
 
 ```json
-"fitScreenByDefault": false
+{"fitScreenByDefault": false}
 ```
 
 ### Autoplay next by default
 
-Automatically plays the next video.
+Automatically plays the next recommended video when the current video ends outside a playlist and the
+queue is empty. Disabled by default.
 
 ```json
-"autoplayNextByDefault": true
+{"autoplayNextByDefault": true}
 ```
 
 ### Default video quality
 
-Sets the default video quality.
-
-Available values include:
-
-* `auto`
-* `144`
-* `240`
-* `360`
-* `480`
-* `720`
-* `1080`
-* `1440`
-* `2160`
+Sets the preferred video quality. The default, `"auto"`, uses adaptive quality. The fixed resolution
+options are `"144"`, `"240"`, `"360"`, `"480"`, `"720"`, `"1080"`, `"1440"`, and `"2160"`.
 
 ```json
-"defaultQuality": "1440"
+{"defaultQuality": "1440"}
 ```
 
 ### Default playback speed
 
-Sets the default playback speed.
+Sets the default playback speed as a number. The player offers speeds from `0.25` to `4` in steps of
+`0.25`. Normal speed (`1`) is the default.
 
 ```json
-"defaultPlaybackSpeed": 1
+{"defaultPlaybackSpeed": 1}
 ```
 
 ### Default language
 
-Sets the preferred audio language for videos.
+Sets the preferred audio language as a lowercase English name such as `"german"`. The default,
+`"original"`, selects the video's original audio when the player can identify it. The player also
+falls back to original audio when the preferred language is unavailable.
 
 ```json
-"defaultLanguage": true
+{"defaultLanguage": "original"}
 ```
 
 ### Default subtitle language
 
-Sets the preferred language for subtitles, independently of the audio language. When
-subtitles are enabled (e.g. via "Captions enabled by default" or the CC button), this
-language is selected automatically.
+Sets the preferred subtitle language independently of the audio language. Use a lowercase English
+name such as `"german"`. When captions are enabled, a named preference selects a matching track if
+available. The default, `"original"`, prefers captions in the video's original language and falls back
+to an available track.
 
 ```json
-"defaultSubtitleLanguage": "original"
+{"defaultSubtitleLanguage": "original"}
 ```
 
 ### Subtitle settings
 
-Controls the on-video caption styling and timing. `subtitleSettings` includes:
+Controls the on-video caption styling and timing. Include `fontSize`, `color`, `backgroundColor`, and
+`textShadow` when supplying a `subtitleSettings` object. The remaining fields are optional.
 
-- `fontSize` (number): caption size (1-6)
-- `color` (hex): caption text color
-- `backgroundColor` (rgba/hex): caption background color
-- `backgroundOpacity` (0-1): opacity of the caption background
-- `textShadow` (string): caption text shadow
-- `fontFamily` (string): caption font family (e.g. `sans-serif`)
-- `alignment` (`start`|`center`|`end`): caption text alignment
-- `offset` (number, seconds): subtitle timing offset. Positive values delay subtitles.
+| Field | Value |
+| --- | --- |
+| `fontSize` | Caption size as a percentage of the video height. The player offers sizes `1` through `6`. |
+| `color` | Text color in hex. |
+| `backgroundColor` | Background color in hex, `rgb(...)`, or `rgba(...)`. The alpha in `rgba(...)` controls the rendered opacity. |
+| `backgroundOpacity` | Opacity slider value from `0` to `1`. Match it to the background alpha when supplying both. |
+| `textShadow` | `"none"` or a shadow with pixel offsets, pixel blur, and an `rgba(...)` color. |
+| `fontFamily` | A CSS font family. Use `"var(--font)"` for the app font. |
+| `alignment` | `"start"`, `"center"`, or `"end"`. |
+| `offset` | Timing offset in seconds. Positive values delay subtitles. |
 
 ```json
-"subtitleSettings": {
-	"fontSize": 3,
-	"color": "#ffffff",
-	"backgroundColor": "rgba(0, 0, 0, 0.8)",
-	"backgroundOpacity": 0.8,
-	"textShadow": "2px 2px 2px rgba(0,0,0,0.8)",
-	"fontFamily": "inherit",
-	"alignment": "center",
-	"offset": 0
+{
+  "subtitleSettings": {
+    "fontSize": 3,
+    "color": "#ffffff",
+    "backgroundColor": "rgba(0, 0, 0, 0.8)",
+    "backgroundOpacity": 0.8,
+    "textShadow": "2px 2px 2px rgba(0,0,0,0.8)",
+    "fontFamily": "var(--font)",
+    "alignment": "center",
+    "offset": 0
+  }
 }
 ```
 
 ### Captions enabled by default
 
-Automatically enables captions when available.
+Automatically turns captions on using the default subtitle language. Disabled by default.
 
 ```json
-"CCByDefault": true
+{"CCByDefault": true}
 ```
 
 ### Miniplayer enabled
 
-Enables the miniplayer feature.
+Keeps playback in the miniplayer when you leave the watch page. Enabled by default.
 
 ```json
-"miniplayerEnabled": true
+{"miniplayerEnabled": true}
+```
+
+### Preferred volume
+
+Sets the initial player volume from `0` (muted) to `1` (full volume). The default is `0.5`.
+
+```json
+{"preferredVolume": 0.5}
+```
+
+---
+
+## Content filters
+
+Use `filterContentUrl` to point to a hosted [content filter list](./CONTENT-FILTERS.md). Once these
+preferences are saved, `filterContentUrlAutoUpdate` set to `true` makes Materialious fetch the list on
+startup.
+
+```json
+{
+  "filterContentUrl": "https://example.com/materialious-filters.json",
+  "filterContentUrlAutoUpdate": true
+}
 ```
 
 ---
 
 ## Return YouTube Dislikes
 
-Enables the Return YouTube Dislike integration.
+Enables the Return YouTube Dislike integration. Disabled by default.
 
 ```json
-"returnYtDislikes": true
+{"returnYtDislikes": true}
 ```
 
 ### Return YouTube Dislikes instance
 
-Specifies the API instance used for fetching dislike counts.
+Specifies the API instance used for fetching dislike counts. For custom service URLs on Materialious
+Full, see the [proxy configuration](./DOCKER-FULL.md#requests-to-invidiousryddearrow-are-blocked-at-the-proxy-level).
 
 ```json
-"returnYTDislikesInstance": "https://ryd-proxy.materialio.us"
+{"returnYTDislikesInstance": "https://returnyoutubedislikeapi.com"}
 ```
 
 ---
@@ -351,10 +417,11 @@ Specifies the API instance used for fetching dislike counts.
 
 ### SponsorBlock enabled
 
-Enables SponsorBlock integration.
+Enables SponsorBlock integration. It is on by default. Configure at least one category to fetch
+segments.
 
 ```json
-"sponsorBlock": false
+{"sponsorBlock": false}
 ```
 
 ### SponsorBlock instance
@@ -362,34 +429,33 @@ Enables SponsorBlock integration.
 Specifies the SponsorBlock API instance.
 
 ```json
-"sponsorBlockUrl": "https://sponsor.ajay.app"
+{"sponsorBlockUrl": "https://sponsor.ajay.app"}
 ```
 
 ### SponsorBlock categories
 
-Defines which SponsorBlock categories should be skipped.
+Maps each enabled category to a mode. Use `"automatic"` to skip the segment, `"manual"` to offer a Skip
+button, or `"timeline"` to mark the segment on the timeline. Omit a category to disable it.
 
-Available values include:
-
-* `sponsor`
-* `interaction`
-* `intro`
-* `outro`
-* `preview`
-* `filler`
-* `selfpromo`
-* `filler`
+The categories in Settings are `sponsor`, `selfpromo`, `interaction`, `intro`, `outro`, `preview`, and `filler`.
 
 ```json
-"sponsorBlockCategoriesv2": {"sponsor":"manual","selfpromo":"automatic","preview":"timeline",}
+{
+  "sponsorBlockCategoriesv2": {
+    "sponsor": "manual",
+    "selfpromo": "automatic",
+    "preview": "timeline"
+  }
+}
 ```
 
 ### Display toast
 
-Displays a toast notification when SponsorBlock skips a segment.
+Set `sponsorBlockDisplayToast` to `true` to hide the notification shown after skipping a segment. The
+default is `false`, which shows the notification.
 
 ```json
-"sponsorBlockDisplayToast": true
+{"sponsorBlockDisplayToast": true}
 ```
 
 ---
@@ -400,10 +466,10 @@ Controls the DeArrow extension for removing sensational elements from YouTube ti
 
 ### DeArrow enabled
 
-Enables or disables DeArrow.
+Enables DeArrow. Disabled by default.
 
 ```json
-"deArrowEnabled": true
+{"deArrowEnabled": true}
 ```
 
 ### DeArrow instance
@@ -411,7 +477,7 @@ Enables or disables DeArrow.
 Specifies the DeArrow API instance.
 
 ```json
-"deArrowInstance": "https://sponsor.ajay.app"
+{"deArrowInstance": "https://sponsor.ajay.app"}
 ```
 
 ### DeArrow thumbnail instance
@@ -419,13 +485,66 @@ Specifies the DeArrow API instance.
 Specifies the DeArrow thumbnail instance.
 
 ```json
-"deArrowThumbnailInstance": "https://dearrow-thumb.ajay.app"
+{"deArrowThumbnailInstance": "https://dearrow-thumb.ajay.app"}
 ```
 
 ### DeArrow titles only
 
-Only modifies titles and leaves thumbnails unchanged.
+Restricts DeArrow replacements to video titles. Enabled by default.
 
 ```json
-"deArrowTitlesOnly": true
+{"deArrowTitlesOnly": true}
 ```
+
+---
+
+## Settings that require a Materialious backend
+
+The settings loader registers these keys when it detects a Materialious backend, as in Materialious
+Full. Their effects depend on the selected backend and client platform.
+
+### Backend and subscriptions feed
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `backendInUse` | `"ivg"` | Selects Invidious (`"ivg"`) or the experimental YouTube backend (`"yt"`). |
+| `invidiousInstance` | Deployment's Invidious URL, if set | Sets the base URL of the Invidious instance. For the static image, use `VITE_DEFAULT_INVIDIOUS_INSTANCE`. |
+| `engineFallbacks` | `[]` | Selects operations to handle with YouTube.js when using Invidious on supported clients. |
+| `engineMaxConcurrentChannels` | `4` | Limits concurrent channel refreshes for the YouTube subscriptions feed, from `1` to `4`. |
+| `engineCooldownYT` | `6` | Sets how many hours to wait before refreshing a channel in the YouTube subscriptions feed. |
+| `engineCullYT` | `500` | Sets how many videos to retain in the YouTube subscriptions feed. |
+
+`engineFallbacks` takes an array containing any of `"Channel"`, `"ChannelContent"`, `"Comments"`,
+`"ResolveUrl"`, `"Search"`, `"SearchSuggestions"`, `"Video"`, and `"Playlist"`.
+
+```json
+{"backendInUse": "ivg", "engineFallbacks": ["Search", "Video"]}
+```
+
+Use the sign-in flow to set the Invidious `authToken`. Environment defaults are sent to every client.
+
+### Playback fallback
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `youTubeJsFallback` | `true` | Lets supported clients use YouTube.js for playback when Invidious fails. |
+| `youTubeJsAlways` | `false` | Uses YouTube.js first for video playback on supported clients. |
+| `youTubeEmbedFallback` | `false` | Enables the embedded YouTube player as a playback fallback. |
+
+### Android
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `androidUseNativeShare` | `true` | Opens Android's share sheet for links when available. Set to `false` to copy the link to the clipboard. |
+| `pauseOnNetworkChange` | `true` | Pauses playback when the network connection type changes. |
+| `androidAutoFullscreen` | `false` | Enters fullscreen automatically when opening a video. |
+| `androidRotateOnTilt` | `true` | Rotates fullscreen playback when the device is tilted. |
+| `androidLockOrientation` | `true` | Locks fullscreen orientation to match the video's aspect ratio. |
+| `androidAutoPip` | `true` | Enters picture-in-picture automatically when leaving the app during playback on supported devices. |
+
+---
+
+## Legacy settings
+
+`showWarning` and `displayThumbnailAvatars` are legacy booleans retained in the settings registry.
+The loader ignores `lowBandwidthMode`.

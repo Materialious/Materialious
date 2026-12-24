@@ -153,23 +153,6 @@ menu {
 	border: none !important;
 }
 
-menu.player-settings {
-	transform: scale(1) translateY(-40%) translateX(0) !important;
-	width: 300px !important;
-	max-height: 320px !important;
-	height: auto !important;
-	overflow-y: auto;
-}
-
-menu.player-settings li.selected {
-	background-color: var(--secondary-container);
-	color: var(--on-secondary-container);
-}
-
-menu.player-settings li.selected i {
-	color: var(--on-secondary-container);
-}
-
 .player-slider {
 	height: var(--player-timeline-height);
 	margin: 0 auto;
@@ -246,15 +229,6 @@ menu.player-settings li.selected i {
 }
 
 @media screen and (max-width: 1000px) {
-	menu.mobile {
-		position: fixed !important;
-		bottom: 0% !important;
-		height: 100vh !important;
-		width: 100% !important;
-		z-index: 99999;
-		transform: unset !important;
-	}
-
 	main.root {
 		scrollbar-width: none !important;
 	}

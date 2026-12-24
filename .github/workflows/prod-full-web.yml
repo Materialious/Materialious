@@ -13,16 +13,27 @@ on:
 
   workflow_dispatch:
 
+env:
+  IMAGE: wardpearce/materialious-full
+
 jobs:
+  # Each architecture builds on its own native runner. Node crashes or hangs under
+  # QEMU emulation, and sqlite3 needs a binary matching the target architecture.
   web-build:
     if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.merged == true && contains(github.event.pull_request.labels.*.name, 'release'))
-    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            os: ubuntu-24.04
+          - arch: arm64
+            os: ubuntu-24.04-arm
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
 
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v4
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
       - name: Login to DockerHub
@@ -30,18 +41,61 @@ jobs:
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-      - name: Extract version from package.json
-        id: extract_version
-        run: |
-          VERSION=$(jq -r .version ./materialious/package.json)
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-      - name: Build and push
+      - name: Build and push by digest
+        id: build
         uses: docker/build-push-action@v7
         with:
           context: ./materialious
           file: ./materialious/FullDockerfile
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: |
-            wardpearce/materialious-full:latest
-            wardpearce/materialious-full:${{ steps.extract_version.outputs.version }}
+          platforms: linux/${{ matrix.arch }}
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+      - name: Export digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/digests"
+          touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
+      - name: Upload digest
+        uses: actions/upload-artifact@v7
+        with:
+          name: digest-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
+  # Tags are only moved once both architectures have built.
+  web-publish:
+    needs: web-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Download digests
+        uses: actions/download-artifact@v8
+        with:
+          path: ${{ runner.temp }}/digests
+          pattern: digest-*
+          merge-multiple: true
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+      - name: Login to DockerHub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Create multi-arch tags
+        run: |
+          set -euo pipefail
+          version=$(jq -er .version materialious/package.json)
+          cd "$RUNNER_TEMP/digests"
+          digests=(*)
+          if (( ${#digests[@]} != 2 )); then
+            echo "::error::Expected 2 image digests, found ${#digests[@]}"
+            exit 1
+          fi
+          docker buildx imagetools create \
+            -t "$IMAGE:latest" -t "$IMAGE:$version" \
+            "${digests[@]/#/$IMAGE@sha256:}"

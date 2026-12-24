@@ -5,7 +5,7 @@
 		filterContentUrlAutoUpdateStore
 	} from '#lib/store';
 	import ContentColumn from '#lib/components/layout/ContentColumn.svelte';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import Thumbnail from '#lib/components/thumbnail/VideoThumbnail.svelte';
 	import { extractUniqueId, type FeedItems } from '#lib/feed';
 	import { isAndroidTv, isMobile, keyCodeMap, timeout } from '#lib/utils';
@@ -34,9 +34,19 @@
 		showActionButton = true
 	}: Props = $props();
 
-	let gridElement: HTMLElement;
+	let gridElement: HTMLElement | undefined = $state();
 	let selectedIds = $state(new Set<string>());
 	let visibleItems = $derived(items.filter((item) => !isItemFiltered(item)));
+	let tvItemKeys = $derived.by(() => {
+		if (!isAndroidTv()) return;
+		const occurrences: Record<string, number | undefined> = Object.create(null);
+		return items.map((item) => {
+			const id = extractUniqueId(item);
+			const occurrence = occurrences[id] ?? 0;
+			occurrences[id] = occurrence + 1;
+			return `${id}:${occurrence}`;
+		});
+	});
 	let selectedItems = $derived(
 		visibleItems.filter((item) => selectedIds.has(extractUniqueId(item)))
 	);
@@ -94,6 +104,22 @@
 
 	const cardOf = (el: Element | null) => el?.closest<HTMLElement>('article.item-select') ?? null;
 
+	function focusCard(card: HTMLElement, block: ScrollLogicalPosition = 'nearest') {
+		card.focus({ preventScroll: true });
+		card.scrollIntoView({ block, inline: 'nearest' });
+	}
+
+	$effect.pre(() => {
+		if (!tvItemKeys) return;
+		const card = cardOf(document.activeElement);
+		if (!card || !gridElement?.contains(card)) return;
+
+		// Moving a keyed card can blur it when the feed is reordered.
+		void tick().then(() => {
+			if (card.isConnected && document.activeElement === document.body) focusCard(card);
+		});
+	});
+
 	function handleKeyDown(event: KeyboardEvent) {
 		const card = cardOf(event.target as Element);
 
@@ -112,8 +138,7 @@
 
 		if (next && next !== card) {
 			event.preventDefault();
-			next.focus({ preventScroll: true });
-			next.scrollIntoView({ block: 'center', inline: 'nearest' });
+			focusCard(next, 'center');
 			return;
 		}
 
@@ -153,6 +178,20 @@
 	onMount(async () => {
 		if ($feedLastItemId) {
 			const element = document.getElementById($feedLastItemId);
+
+			if (isAndroidTv()) {
+				feedLastItemId.set(undefined);
+				if (!element || !gridElement?.contains(element)) return;
+
+				await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+				const active = document.activeElement;
+				if (!element.isConnected || (active !== document.body && active?.id !== 'main-content')) {
+					return;
+				}
+
+				focusCard(element);
+				return;
+			}
 
 			if (element) {
 				await timeout(100);
@@ -240,7 +279,7 @@
 	{/if}
 	<div class="grid" bind:this={gridElement} role="navigation" tabindex="-1">
 		{#key $filterContentListStore?.length}
-			{#each items as item, index (index)}
+			{#each items as item, index (tvItemKeys?.[index] ?? index)}
 				{#if !isItemFiltered(item)}
 					{@const uniqueItemId = extractUniqueId(item)}
 					<ContentColumn>

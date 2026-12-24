@@ -16,9 +16,11 @@
 </script>
 
 <script lang="ts">
-	import { _ } from '#lib/i18n/index';
+	import Popup from '#lib/components/popup/Popup.svelte';
+	import PopupItem from '#lib/components/popup/PopupItem.svelte';
+	import { _, locale } from '#lib/i18n/index';
+	import { audioTrackName } from '#lib/languages';
 	import { SvelteSet } from 'svelte/reactivity';
-	import ISO6391 from 'iso-639-1';
 	import { playerAlwaysLoopStore } from '#lib/store';
 	import { playbackRates } from '#lib/player/index';
 
@@ -36,19 +38,27 @@
 
 	let playerSettings: 'quality' | 'speed' | 'language' | 'root' = $state('root');
 	let playerLoop = $state($playerAlwaysLoopStore);
-	let settingsOpen = $state(false);
 	let settingsButton: HTMLButtonElement | undefined = $state();
+	let popup: Popup | undefined = $state();
 
-	function onSettingsClick(e: MouseEvent) {
-		if ((e.target as HTMLElement).closest('menu')) return;
-		settingsOpen = !settingsOpen;
-		if (!settingsOpen) {
-			settingsButton?.blur();
-		}
+	const currentAudioName = $derived(
+		playerCurrentAudioTrack ? audioTrackName(playerCurrentAudioTrack, $locale) : ''
+	);
+
+	const titles = $derived({
+		root: $_('layout.settings'),
+		quality: $_('player.controls.quality'),
+		speed: $_('player.controls.playbackSpeed'),
+		language: $_('player.controls.language')
+	});
+
+	function openSettings() {
+		playerSettings = 'root';
+		popup?.show(settingsButton);
 	}
 
-	function onSettingsBlur() {
-		settingsOpen = false;
+	function backToRoot() {
+		playerSettings = 'root';
 	}
 
 	function filterUniqueAudioTracks(tracks: shaka.extern.AudioTrack[]): shaka.extern.AudioTrack[] {
@@ -70,162 +80,122 @@
 <button
 	bind:this={settingsButton}
 	class="surface-container-highest"
-	onclick={onSettingsClick}
-	onblur={onSettingsBlur}
+	aria-label={$_('layout.settings')}
+	aria-haspopup="dialog"
+	onclick={openSettings}
 >
 	<i>settings</i>
-	<menu class="no-wrap mobile player-settings">
-		{#if playerSettings !== 'root'}
-			<li role="presentation" onclick={() => (playerSettings = 'root')}>
-				<i>arrow_back</i>
-				{$_('player.controls.back')}
-			</li>
-		{/if}
-		{#if playerSettings === 'root'}
-			<li
-				role="presentation"
-				class:selected={audioOnly}
-				onclick={() => onAudioOnlyChange(!audioOnly)}
-			>
-				<nav class="no-wrap" style="width: 100%;">
-					<i>headphones</i>{$_('player.audioOnly')}
-					<div class="max"></div>
-					<span class="chip"
-						>{audioOnly ? $_('player.controls.on') : $_('player.controls.off')}</span
-					>
-				</nav>
-			</li>
-			<li role="presentation" onclick={() => (playerSettings = 'quality')}>
-				<nav class="no-wrap" style="width: 100%;">
-					<i>high_quality</i>
-					{$_('player.controls.quality')}
-
-					<div class="max"></div>
-
-					<span class="chip">
-						{#if playerCurrentVideoTrack}
-							{playerCurrentVideoTrack.height}p
-						{:else}
-							{$_('player.controls.auto')}
-						{/if}
-					</span>
-				</nav>
-			</li>
-			<li role="presentation" onclick={() => (playerSettings = 'speed')}>
-				<nav class="no-wrap" style="width: 100%;">
-					<i>speed</i>
-					{$_('player.controls.playbackSpeed')}
-
-					<div class="max"></div>
-
-					<span class="chip">
-						{playerElement?.playbackRate}x
-					</span>
-				</nav>
-			</li>
-			{#if playerCurrentAudioTrack && playerCurrentAudioTrack.label !== null}
-				<li role="presentation" onclick={() => (playerSettings = 'language')}>
-					<nav class="no-wrap" style="width: 100%;">
-						<i>language</i>
-						{$_('player.controls.language')}
-
-						<div class="max"></div>
-
-						<span class="chip">
-							{#if playerCurrentAudioTrack}
-								{playerCurrentAudioTrack.language !== 'und'
-									? ISO6391.getName(playerCurrentAudioTrack.language)
-									: playerCurrentAudioTrack.label}
-							{/if}
-						</span>
-					</nav>
-				</li>
-			{/if}
-			<li
-				role="presentation"
-				class:selected={playerLoop}
-				onclick={() => {
-					if (playerElement) playerElement.loop = !playerLoop;
-					playerLoop = !playerLoop;
-				}}
-			>
-				<nav class="no-wrap" style="width: 100%;">
-					<i>all_inclusive</i>
-					{$_('player.controls.loop')}
-
-					<div class="max"></div>
-
-					<span class="chip">
-						{playerLoop ? $_('player.controls.on') : $_('player.controls.off')}
-					</span>
-				</nav>
-			</li>
-		{:else if playerSettings === 'quality'}
-			<li
-				role="presentation"
-				class:selected={playerCurrentVideoTrack === undefined}
-				onclick={() => {
-					playerSettings = 'root';
-					player.configure({ abr: true });
-					playerCurrentVideoTrack = undefined;
-				}}
-			>
-				{$_('player.controls.auto')}
-			</li>
-			{#each player.getVideoTracks().sort((a, b) => {
-				const heightA = a.height || 0;
-				const heightB = b.height || 0;
-				const widthA = a.width || 0;
-				const widthB = b.width || 0;
-				return heightB - heightA || widthB - widthA;
-			}) as track (track)}
-				<li
-					role="presentation"
-					class:selected={playerCurrentVideoTrack?.height === track.height &&
-						playerCurrentVideoTrack?.width === track.width}
-					onclick={() => {
-						playerSettings = 'root';
-						player.selectVideoTrack(track, true);
-						setActiveVideoTrack(player);
-					}}
-				>
-					<i>high_quality</i>
-					{track.height}p
-				</li>
-			{/each}
-		{:else if playerSettings === 'speed'}
-			{#each playbackRates as playbackRate (playbackRate)}
-				<li
-					role="presentation"
-					class:selected={playerElement?.playbackRate === playbackRate}
-					onclick={() => {
-						playerSettings = 'root';
-						if (playerElement) playerElement.playbackRate = playbackRate;
-					}}
-				>
-					<i>speed</i>
-					{playbackRate}x
-				</li>
-			{/each}
-		{:else if playerSettings === 'language'}
-			{#each filterUniqueAudioTracks(player.getAudioTracks()) as track (track)}
-				<li
-					role="presentation"
-					class:selected={playerCurrentAudioTrack?.language === track.language &&
-						playerCurrentAudioTrack?.label === track.label}
-					onclick={() => {
-						playerSettings = 'root';
-						player.selectAudioTrack(track);
-						setActiveAudioTrack(player);
-					}}
-				>
-					<i>language</i>
-					{#if track.language !== 'und'}
-						{ISO6391.getName(track.language)} -
-					{/if}
-					{track.label}
-				</li>
-			{/each}
-		{/if}
-	</menu>
 </button>
+
+<Popup
+	bind:this={popup}
+	title={titles[playerSettings]}
+	width="22rem"
+	onBack={playerSettings === 'root' ? undefined : backToRoot}
+>
+	{#if playerSettings === 'root'}
+		<PopupItem
+			icon="headphones"
+			value={audioOnly ? $_('player.controls.on') : $_('player.controls.off')}
+			selected={audioOnly}
+			onclick={() => onAudioOnlyChange(!audioOnly)}
+		>
+			{$_('player.audioOnly')}
+		</PopupItem>
+		<PopupItem
+			icon="high_quality"
+			value={playerCurrentVideoTrack
+				? `${playerCurrentVideoTrack.height}p`
+				: $_('player.controls.auto')}
+			opensView
+			onclick={() => (playerSettings = 'quality')}
+		>
+			{$_('player.controls.quality')}
+		</PopupItem>
+		<PopupItem
+			icon="speed"
+			value={`${playerElement?.playbackRate}x`}
+			opensView
+			onclick={() => (playerSettings = 'speed')}
+		>
+			{$_('player.controls.playbackSpeed')}
+		</PopupItem>
+		{#if currentAudioName}
+			<PopupItem
+				icon="language"
+				value={currentAudioName}
+				opensView
+				onclick={() => (playerSettings = 'language')}
+			>
+				{$_('player.controls.language')}
+			</PopupItem>
+		{/if}
+		<PopupItem
+			icon="all_inclusive"
+			value={playerLoop ? $_('player.controls.on') : $_('player.controls.off')}
+			selected={playerLoop}
+			onclick={() => {
+				if (playerElement) playerElement.loop = !playerLoop;
+				playerLoop = !playerLoop;
+			}}
+		>
+			{$_('player.controls.loop')}
+		</PopupItem>
+	{:else if playerSettings === 'quality'}
+		<PopupItem
+			selected={playerCurrentVideoTrack === undefined}
+			onclick={() => {
+				backToRoot();
+				player.configure({ abr: true });
+				playerCurrentVideoTrack = undefined;
+			}}
+		>
+			{$_('player.controls.auto')}
+		</PopupItem>
+		{#each player.getVideoTracks().sort((a, b) => {
+			const heightA = a.height || 0;
+			const heightB = b.height || 0;
+			const widthA = a.width || 0;
+			const widthB = b.width || 0;
+			return heightB - heightA || widthB - widthA;
+		}) as track (track)}
+			<PopupItem
+				selected={playerCurrentVideoTrack?.height === track.height &&
+					playerCurrentVideoTrack?.width === track.width}
+				onclick={() => {
+					backToRoot();
+					player.selectVideoTrack(track, true);
+					setActiveVideoTrack(player);
+				}}
+			>
+				{track.height}p
+			</PopupItem>
+		{/each}
+	{:else if playerSettings === 'speed'}
+		{#each playbackRates as playbackRate (playbackRate)}
+			<PopupItem
+				selected={playerElement?.playbackRate === playbackRate}
+				onclick={() => {
+					backToRoot();
+					if (playerElement) playerElement.playbackRate = playbackRate;
+				}}
+			>
+				{playbackRate}x
+			</PopupItem>
+		{/each}
+	{:else if playerSettings === 'language'}
+		{#each filterUniqueAudioTracks(player.getAudioTracks()) as track (track)}
+			<PopupItem
+				selected={playerCurrentAudioTrack?.language === track.language &&
+					playerCurrentAudioTrack?.label === track.label}
+				onclick={() => {
+					backToRoot();
+					player.selectAudioTrack(track);
+					setActiveAudioTrack(player);
+				}}
+			>
+				{audioTrackName(track, $locale) || $_('player.controls.language')}
+			</PopupItem>
+		{/each}
+	{/if}
+</Popup>

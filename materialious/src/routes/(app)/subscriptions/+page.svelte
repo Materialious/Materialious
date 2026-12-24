@@ -10,42 +10,79 @@
 	import { isAndroidTv } from '#lib/utils';
 	import { isYTBackend } from '#lib/backend';
 	import { onSubscriptionFeedUpdated } from '#lib/api/youtubejs/subscriptions';
-	import { _sortVideosByFavourites } from './+page';
+	import { _fetchSubscriptionVideos } from './+page';
 	import { onMount } from 'svelte';
 	import { get } from 'svelte/store';
 
+	let { data } = $props();
 	let currentPage = 1;
 	let multipleActions = $state(false);
-	let videos: (VideoBase | Video | PlaylistPageVideo)[] = $derived($feedCacheStore.subscription);
+	let videos: (VideoBase | Video | PlaylistPageVideo)[] = $derived(
+		$feedCacheStore.subscription ?? []
+	);
+	const feedController = new AbortController();
+	let cachedFeedRefresh: Promise<void> | undefined;
+	let refreshVersion = 0;
+
+	async function refreshFeed() {
+		const pageCount = currentPage;
+		const previousFeed = get(feedCacheStore).subscription;
+		const version = ++refreshVersion;
+		const { signal } = feedController;
+		try {
+			const refreshedVideos = await _fetchSubscriptionVideos(100 * pageCount, { signal });
+			if (
+				signal.aborted ||
+				version !== refreshVersion ||
+				pageCount !== currentPage ||
+				previousFeed !== get(feedCacheStore).subscription
+			) {
+				return;
+			}
+			if (pageCount === 1) {
+				feedCacheStore.update((cache) => ({ ...cache, subscription: refreshedVideos }));
+			} else {
+				videos = refreshedVideos;
+			}
+		} catch (error) {
+			if (!signal.aborted) console.error('Failed to update subscription feed', error);
+		}
+	}
 
 	onMount(() => {
-		let mounted = true;
+		if (data.refreshCachedFeed) cachedFeedRefresh = refreshFeed();
 		const unsubscribe = onSubscriptionFeedUpdated(() => {
-			if (!isYTBackend()) return;
-			void (async () => {
-				const feed = await getFeed(100 * currentPage, 1);
-				const updated = await _sortVideosByFavourites([...feed.notifications, ...feed.videos]);
-				if (mounted) feedCacheStore.set({ ...get(feedCacheStore), subscription: updated });
-			})().catch((error) => console.error('Failed to update subscription feed', error));
+			if (isYTBackend()) void refreshFeed();
 		});
 		return () => {
-			mounted = false;
+			feedController.abort();
 			unsubscribe();
 		};
 	});
 
 	async function loadMore(event: InfiniteEvent) {
-		currentPage++;
+		const { signal } = feedController;
+		await cachedFeedRefresh;
+		if (signal.aborted) return;
 
-		const feed = await getFeed(100, currentPage);
-		// Invidious puts unread videos in `notifications`, so a full page can have no `videos`.
-		const newVideos = [...feed.notifications, ...feed.videos];
-		if (newVideos.length === 0) {
-			event.detail.complete();
-		} else {
+		try {
+			const nextPage = currentPage + 1;
+			const feed = await getFeed(100, nextPage, { signal });
+			if (signal.aborted) return;
+			// Invidious puts unread videos in `notifications`, so a full page can have no `videos`.
+			const newVideos = [...feed.notifications, ...feed.videos];
+			if (newVideos.length === 0) {
+				event.detail.complete();
+				return;
+			}
+
+			currentPage = nextPage;
 			videos = [...videos, ...newVideos];
-			feedCacheStore.set({ ...get(feedCacheStore), subscription: videos });
 			event.detail.loaded();
+		} catch (error) {
+			if (signal.aborted) return;
+			console.error('Failed to load the next subscription page', error);
+			event.detail.error();
 		}
 	}
 </script>

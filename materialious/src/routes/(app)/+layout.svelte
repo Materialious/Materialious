@@ -2,7 +2,7 @@
 	import { invalidatePersonalPlaylists } from '#lib/api/index';
 	import { resolve } from '$app/paths';
 	import { resolvePath, resolveWatchPath } from '#lib/paths';
-	import { goto } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 
 	import { navigating, page } from '$app/state';
 	import { getFeed, notificationsMarkAsRead } from '#lib/api/index';
@@ -28,7 +28,7 @@
 		rawMasterKeyStore,
 		backendInUseStore,
 		hideSearchStore,
-		keybindStore,
+		searchQueryStore,
 		interfaceMobileBackButtonStore,
 		videoQueueStore,
 		notificationsClearedAtStore
@@ -37,7 +37,7 @@
 	import ui from 'beercss';
 	import { onDestroy, onMount } from 'svelte';
 	import { derived } from 'svelte/store';
-	import Mousetrap from 'mousetrap';
+	import { bindAction } from '#lib/keybinds';
 	import { _ } from '#lib/i18n/index';
 	import { isMaterialiousAccountActive, isYTBackend } from '#lib/backend';
 	import { isAndroidTv, isMobile, keyCodeMap } from '#lib/utils';
@@ -172,6 +172,12 @@
 		if (!isSmallScreen) mobileSearchShow = false;
 	});
 
+	// Other pages keep whatever was last typed.
+	afterNavigate(({ to }) => {
+		const query = to?.params?.searchQuery;
+		if (query) searchQueryStore.set(query);
+	});
+
 	async function login() {
 		if (isOwnBackend()?.internalAuth) {
 			goto(resolve('/(app)/login/internal'));
@@ -285,76 +291,50 @@
 		}
 	});
 
-	Mousetrap.bind($keybindStore.closePlayer, () => {
-		if (fullscreenExited) return false;
-
-		if ($playerIsInWindowFullscreen) {
-			playerIsInWindowFullscreen.set(false);
+	const unbindKeys = [
+		// Search bars take this over while mounted; small screens only show one on demand.
+		bindAction('search', () => {
+			if (isAndroidTv() || !isSmallScreen) return;
+			mobileSearchShow = true;
 			return false;
-		}
+		}),
+		bindAction('closePlayer', () => {
+			if (fullscreenExited) return false;
 
-		if (document.fullscreenElement) {
-			document.exitFullscreen();
-			return false;
-		}
+			if ($playerIsInWindowFullscreen) {
+				playerIsInWindowFullscreen.set(false);
+				return false;
+			}
 
-		if (page.url.pathname.includes('/watch')) {
+			if (document.fullscreenElement) {
+				document.exitFullscreen();
+				return false;
+			}
+
+			if (page.url.pathname.includes('/watch')) {
+				window.history.back();
+				return false;
+			}
+		}),
+		bindAction('pageBack', () => {
 			window.history.back();
 			return false;
-		}
-	});
-
-	Mousetrap.bind($keybindStore.pageBack, () => {
-		window.history.back();
-		return false;
-	});
-
-	Mousetrap.bind($keybindStore.pageForward, () => {
-		window.history.forward();
-		return false;
-	});
-
-	let tabBoundKeys: string[] = [];
-
-	$effect(() => {
-		const tabStoreKeys = [
-			$keybindStore.tab1,
-			$keybindStore.tab2,
-			$keybindStore.tab3,
-			$keybindStore.tab4
-		];
-
-		if (tabBoundKeys.length > 0) {
-			Mousetrap.unbind(tabBoundKeys);
-		}
-
-		tabBoundKeys = [];
-
-		tabStoreKeys.forEach((keyCombo, index) => {
-			if (!keyCombo) return;
-			if (index >= pages.length) return;
-
-			tabBoundKeys.push(keyCombo);
-			Mousetrap.bind(keyCombo, () => {
-				const p = getPages();
-				const tab = p[index];
-				if (tab) {
-					goto(resolvePath(tab.href));
-				}
+		}),
+		bindAction('pageForward', () => {
+			window.history.forward();
+			return false;
+		}),
+		...(['tab1', 'tab2', 'tab3', 'tab4'] as const).map((action, index) =>
+			bindAction(action, () => {
+				const tab = getPages()[index];
+				if (!tab) return;
+				goto(resolvePath(tab.href));
 				return false;
-			});
-		});
-	});
+			})
+		)
+	];
 
-	onDestroy(() => {
-		const unbindKeys = [
-			$keybindStore.closePlayer,
-			$keybindStore.pageBack,
-			$keybindStore.pageForward
-		];
-		if (tabBoundKeys.length > 0) unbindKeys.push(...tabBoundKeys);
-		Mousetrap.unbind(unbindKeys);
-	});
+	onDestroy(() => unbindKeys.forEach((unbind) => unbind()));
 
 	function handleLeftNavKeyDown(event: KeyboardEvent) {
 		if (!isAndroidTv()) return;
@@ -577,7 +557,7 @@
 
 			<div class="max m l"></div>
 
-			{#if !$hideSearchStore}
+			{#if !$hideSearchStore && !isSmallScreen}
 				<div class="m l">
 					<Search />
 				</div>
@@ -589,7 +569,7 @@
 			{#if mobileSearchShow && isSmallScreen}
 				<div class="mobile-search-container s">
 					<div style="width: 100%;">
-						<Search autoFocus on:searchCancelled={() => (mobileSearchShow = false)} />
+						<Search autoFocus onCancel={() => (mobileSearchShow = false)} />
 					</div>
 				</div>
 			{:else}
@@ -693,8 +673,8 @@
 		<header class="row">
 			<h4 class="max">{$_('layout.notifications')}</h4>
 			{#if newNotifications.length > 0}
-				<button class="transparent" onclick={clearNotifications}>
-					<i>clear_all</i>
+				<button class="surface-container-highest" onclick={clearNotifications}>
+					<i>done_all</i>
 					<span>{$_('layout.clearNotifications')}</span>
 				</button>
 			{/if}
@@ -818,7 +798,7 @@
 	 * clicks on overlays rendered above the nav. Disable dragging while a
 	 * dialog/overlay/menu is open so clicking the backdrop can close it.
 	 */
-	:global(body:has(dialog[open], .overlay.active, menu.active)) .electron-drag {
+	:global(body:has(dialog[open], .overlay.active, menu.active, .search-panel)) .electron-drag {
 		-webkit-app-region: no-drag;
 	}
 

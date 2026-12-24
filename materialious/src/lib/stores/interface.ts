@@ -127,3 +127,5 @@ export const interfaceMobileBackButtonStore: Writable<boolean> = persist(
 );
 
 export const hideSearchStore: Writable<boolean> = writable(false);
+/** Text in the search bar, shared so it survives navigation. */
+export const searchQueryStore: Writable<string> = writable('');

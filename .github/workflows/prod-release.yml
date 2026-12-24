@@ -75,7 +75,15 @@ jobs:
             echo "::error::Multiple build artifacts have the same release filename: $duplicates"
             exit 1
           fi
-          gh release upload "$TAG" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          for asset in "${assets[@]}"; do
+            for attempt in 1 2 3 4; do
+              if gh release upload "$TAG" "$asset" --repo "$GITHUB_REPOSITORY" --clobber; then continue 2; fi
+              echo "::warning::Upload of ${asset##*/} failed (attempt $attempt/4)"
+              sleep $((attempt * 10))
+            done
+            echo "::error::Could not upload ${asset##*/}"
+            exit 1
+          done
           if [ "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true ]; then
             gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
           fi

@@ -23,7 +23,7 @@ import { isYTBackend } from '#lib/backend';
 import { isOwnBackend } from '#lib/shared/index';
 import '#lib/fetchProxy.js';
 import { loadContentFilterFromURL } from '#lib/filtering/index';
-import { configBackend } from '#lib/api/backend/index';
+import { configBackend, loadTvBackendConfig } from '#lib/api/backend/index';
 import { configBackendCache } from '#lib/stores/backend';
 
 export const ssr = false;
@@ -38,13 +38,15 @@ export async function load({ url }) {
 	// making routing decisions that depend on the saved settings.
 	await hydrateSettings();
 
-	await resolvePlatform();
+	const platform = await resolvePlatform();
 
 	if (get(materialiousBackendStore)) {
-		const config = await configBackend();
+		const config = await (platform === 'androidTV'
+			? loadTvBackendConfig({ refresh: true })
+			: configBackend());
 		if (!config) return;
 
-		configBackendCache.set(config);
+		if (platform !== 'androidTV') configBackendCache.set(config);
 	}
 
 	if (get(filterContentUrlAutoUpdateStore)) {

@@ -4,7 +4,7 @@
 	import { videoLength } from '#lib/numbers';
 	import { generateChapterWebVTT, type ParsedDescription } from '#lib/description';
 	import { Capacitor, SystemBars, SystemBarsStyle, SystemBarType } from '@capacitor/core';
-	import Mousetrap from 'mousetrap';
+	import { bindAction } from '#lib/keybinds';
 	import { MediaSession } from '@capgo/capacitor-media-session';
 	import { AndroidPictureInPicture } from '#lib/android/plugins/androidPictureInPicture';
 	import shaka from 'shaka-player/dist/shaka-player.ui';
@@ -38,8 +38,7 @@
 		sponsorBlockDisplayToastStore,
 		sponsorBlockSegmentSubmissionsEnabledStore,
 		sponsorBlockStore,
-		sponsorBlockUrlStore,
-		keybindStore
+		sponsorBlockUrlStore
 	} from '#lib/store';
 	import { setStatusBarColor } from '#lib/theme/index';
 	import { getVideoYTjs } from '#lib/api/youtubejs/video';
@@ -260,6 +259,7 @@
 	let streamLoaded = false;
 	let playbackAdvanced = false;
 	const playbackProgress = new PlaybackProgress();
+	let playerIsStarting = $state(true);
 	let playerIsBuffering = $state(false);
 	let playerVolume = $state($playerPreferredVolumeStore);
 	let playerVideoEndTimePretty: string = $state('');
@@ -313,18 +313,21 @@
 		}
 	});
 
-	$effect(() => {
-		const volumeUp = $keybindStore.volumeUp;
-		const volumeDown = $keybindStore.volumeDown;
+	let unbindKeys: (() => void)[] = [];
+
+	function bindPlayerAction(...args: Parameters<typeof bindAction>) {
+		// onMount is async; don't bind if the player was destroyed meanwhile.
+		if (!isDestroyed) unbindKeys.push(bindAction(...args));
+	}
+
+	onMount(() => {
 		// Android TV reserves arrow keys for remote-control navigation.
 		if (isAndroidTv()) {
 			return;
 		}
 
-		Mousetrap.bind(volumeUp, () => adjustVolume(5));
-		Mousetrap.bind(volumeDown, () => adjustVolume(-5));
-
-		return () => Mousetrap.unbind([volumeUp, volumeDown]);
+		bindPlayerAction('volumeUp', () => adjustVolume(5));
+		bindPlayerAction('volumeDown', () => adjustVolume(-5));
 	});
 
 	// Toasts are global, so SponsorBlock ones are tracked here to keep them on the video page.
@@ -1627,7 +1630,7 @@
 			}
 		}
 
-		Mousetrap.bind($keybindStore.togglePlay, () => {
+		bindPlayerAction('togglePlay', () => {
 			if (!playerElement) return;
 
 			if (playerElement.paused) {
@@ -1642,7 +1645,7 @@
 		});
 
 		if (!isAndroidTv()) {
-			Mousetrap.bind($keybindStore.skipSponsor, () => {
+			bindPlayerAction('skipSponsor', () => {
 				if (segmentManualSkip) {
 					skipSegment(segmentManualSkip);
 					showPlayerUI();
@@ -1650,33 +1653,33 @@
 			});
 		}
 
-		Mousetrap.bind($keybindStore.toggleSubtitles, () => {
+		bindPlayerAction('toggleSubtitles', () => {
 			toggleSubtitles();
 			showPlayerUI();
 			return false;
 		});
 
-		Mousetrap.bind($keybindStore.toggleFullscreen, () => {
+		bindPlayerAction('toggleFullscreen', () => {
 			toggleFullscreen();
 			showPlayerUI();
 			return false;
 		});
 
-		Mousetrap.bind($keybindStore.speedDown, () => {
+		bindPlayerAction('speedDown', () => {
 			if (!playerElement) return;
 			playerElement.playbackRate = playerElement.playbackRate - 0.25;
 			showPlayerUI();
 			return false;
 		});
 
-		Mousetrap.bind($keybindStore.speedUp, () => {
+		bindPlayerAction('speedUp', () => {
 			if (!playerElement) return;
 			playerElement.playbackRate = playerElement.playbackRate + 0.25;
 			showPlayerUI();
 			return false;
 		});
 
-		Mousetrap.bind($keybindStore.frameBack, () => {
+		bindPlayerAction('frameBack', () => {
 			if (!playerElement) return;
 
 			const currentTrack = player.getVariantTracks().find((track) => track.active);
@@ -1686,7 +1689,7 @@
 			showPlayerUI();
 		});
 
-		Mousetrap.bind($keybindStore.frameForward, () => {
+		bindPlayerAction('frameForward', () => {
 			if (!playerElement) return;
 
 			const currentTrack = player.getVariantTracks().find((track) => track.active);
@@ -1856,19 +1859,8 @@
 			// Continue regardless of error
 		}
 
-		Mousetrap.unbind([
-			$keybindStore.togglePlay,
-			$keybindStore.toggleSubtitles,
-			$keybindStore.toggleFullscreen,
-			$keybindStore.speedDown,
-			$keybindStore.speedUp,
-			$keybindStore.frameBack,
-			$keybindStore.frameForward
-		]);
-
-		if (!isAndroidTv()) {
-			Mousetrap.unbind($keybindStore.skipSponsor);
-		}
+		unbindKeys.forEach((unbind) => unbind());
+		unbindKeys = [];
 
 		if (watchProgressInterval) clearInterval(watchProgressInterval);
 		stopStallWatchdog();
@@ -1935,6 +1927,7 @@
 		controls={false}
 		bind:this={playerElement}
 		poster={getBestThumbnail(data.video.videoThumbnails, 9999, 9999)}
+		oncanplay={() => (playerIsStarting = false)}
 	></video>
 	{#if embed}
 		<YouTubeEmbed
@@ -1990,9 +1983,9 @@
 				{showPlayerUI}
 				{toggleVideoPlaybackStatus}
 				{toggleFullscreen}
+				showLoadingIndicator={!playbackError && (playerIsStarting || playerIsBuffering)}
 				bind:playerInitalInteract
 				bind:playerMaxKnownTime
-				bind:playerIsBuffering
 			/>
 		{/if}
 		{#if !playerIsPip && !isAndroidPictureInPicture && !isAndroidTv()}
@@ -2319,14 +2312,6 @@
 
 	.audio-only:focus-within {
 		z-index: 10;
-	}
-
-	@media screen and (min-width: 1001px) {
-		.audio-only :global(menu.player-settings) {
-			top: 100%;
-			bottom: auto;
-			transform: none !important;
-		}
 	}
 
 	video[poster] {

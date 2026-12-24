@@ -18,7 +18,7 @@ import { isOwnBackend } from './shared';
 import { Browser } from '@capacitor/browser';
 import { clearFeedYTjs } from './api/youtubejs/subscriptions';
 import { ensureNoTrailingSlash } from './utils';
-import { isMaterialiousAccountActive, isYTBackend } from './backend';
+import { isMaterialiousAccountActive } from './backend';
 import { deleteKeyValue, getKeyValue, type KeyValue } from './api/backend/keyvalue';
 import semver from 'semver';
 import { configBackend } from './api/backend';
@@ -31,12 +31,6 @@ export function clearCaches() {
 	playlistCacheStore.set({});
 	personalPlaylistsCacheStore.set(null);
 	channelCacheStore.set({});
-}
-
-export function authProtected() {
-	if (!get(invidiousAuthStore) && !isYTBackend()) {
-		goto(resolve('/(app)'), { replace: true });
-	}
 }
 
 async function removeAuthFromBackend() {
@@ -162,9 +156,7 @@ export async function invidiousLogout() {
 }
 
 export async function materialiousLogout() {
-	if (isYTBackend()) {
-		await clearFeedYTjs();
-	}
+	await clearFeedYTjs();
 
 	if (isOwnBackend()?.internalAuth) {
 		backendFetch('/api/user/logout', { method: 'DELETE' }).catch(() => {

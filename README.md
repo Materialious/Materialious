@@ -38,6 +38,8 @@
 # Features
 
 - **Accounts & Syncing**
+  - No account needed: history, subscriptions & playlists are stored on your device.
+  - Copy your data between devices with a QR code.
   - Internal account system (optional).
     - Subscriptions are end-to-end encrypted.
     - History & watch progress syncing.

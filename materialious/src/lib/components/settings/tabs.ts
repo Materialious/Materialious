@@ -18,6 +18,7 @@ import ExportImport from './ExportImport.svelte';
 import InternalAccount from './InternalAccount.svelte';
 import Admin from './Admin.svelte';
 import Update from './Update.svelte';
+import DeviceTransfer from './DeviceTransfer.svelte';
 import { isSelfUpdateAvailable } from '#lib/updater';
 
 export type SettingsTabCategories =
@@ -33,6 +34,7 @@ export type SettingsTabCategories =
 	| 'admin'
 	| 'filters'
 	| 'export'
+	| 'transfer'
 	| 'theme'
 	| 'binds';
 
@@ -133,6 +135,18 @@ export function getSettingsTabs(): SettingsTab[] {
 }
 
 export function updateAccountTabs(tabs: SettingsTab[]): SettingsTab[] {
+	if (isMaterialiousAccountActive()) {
+		// Quick Connect already covers signed-in devices.
+		removeTab(tabs, 'transfer');
+	} else if (!tabs.find((tab) => tab.id === 'transfer')) {
+		tabs.splice(tabs.length - 1, 0, {
+			id: 'transfer',
+			label: translated('deviceTransfer.title'),
+			icon: 'devices',
+			component: DeviceTransfer
+		});
+	}
+
 	if (isMaterialiousAccountActive() && isOwnBackend()) {
 		if (!tabs.find((tab) => tab.id === 'account')) {
 			tabs.splice(tabs.length - 1, 0, {

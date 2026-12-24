@@ -62,80 +62,78 @@
 	}
 </script>
 
-{#if ($invidiousAuthStore && $backendInUseStore === 'ivg') || $backendInUseStore === 'yt'}
-	<h3>{$_('pages.subscriptions')}</h3>
-	<div class="space"></div>
+<h3>{$_('pages.subscriptions')}</h3>
+<div class="space"></div>
 
-	<div>
-		<button class="surface-container-highest">
-			<i>attach_file</i>
-			<span>{$_('layout.export.importSub')}</span>
-		</button>
-		<input
-			onchange={async (event: Event) => {
-				const files = (event.target as HTMLInputElement).files;
-				if (files?.length === 0 || !files) return;
+<div>
+	<button class="surface-container-highest">
+		<i>attach_file</i>
+		<span>{$_('layout.export.importSub')}</span>
+	</button>
+	<input
+		onchange={async (event: Event) => {
+			const files = (event.target as HTMLInputElement).files;
+			if (files?.length === 0 || !files) return;
+
+			addToast({
+				data: {
+					text: $_('layout.export.importing')
+				},
+				id: 'importing-toast',
+				closeDelay: 0
+			});
+
+			try {
+				await importSubscriptionsFromFile(files[0]);
+
+				toaster.removeToast('importing-toast');
 
 				addToast({
 					data: {
-						text: $_('layout.export.importing')
-					},
-					id: 'importing-toast',
-					closeDelay: 0
+						text: $_('layout.export.importingCompleted')
+					}
 				});
+			} catch (errorMsg) {
+				toaster.removeToast('importing-toast');
 
-				try {
-					await importSubscriptionsFromFile(files[0]);
+				addToast({
+					data: {
+						text: (errorMsg as Error).message
+					}
+				});
+			}
+		}}
+		accept=".json,.opml,.csv,.db"
+		type="file"
+	/>
+</div>
+<p>
+	<a
+		class="link"
+		href="https://docs.invidious.io/export-youtube-subscriptions/"
+		target="_blank"
+		rel="noopener noreferrer"
+	>
+		{$_('layout.export.youtubeSubscriptionsGuide')}
+	</a>
+</p>
+<p><i>info</i> {$_('layout.export.importSubSupported')}</p>
+<div class="space"></div>
 
-					toaster.removeToast('importing-toast');
-
-					addToast({
-						data: {
-							text: $_('layout.export.importingCompleted')
-						}
-					});
-				} catch (errorMsg) {
-					toaster.removeToast('importing-toast');
-
-					addToast({
-						data: {
-							text: (errorMsg as Error).message
-						}
-					});
-				}
-			}}
-			accept=".json,.opml,.csv,.db"
-			type="file"
-		/>
-	</div>
-	<p>
-		<a
-			class="link"
-			href="https://docs.invidious.io/export-youtube-subscriptions/"
-			target="_blank"
-			rel="noopener noreferrer"
-		>
-			{$_('layout.export.youtubeSubscriptionsGuide')}
-		</a>
-	</p>
-	<p><i>info</i> {$_('layout.export.importSubSupported')}</p>
-	<div class="space"></div>
-
-	<div>
-		<button class="surface-container-highest">
-			<i>file_export</i>
-			<span>{$_('layout.export.exportSub')}</span>
-		</button>
-		<menu>
-			<li role="presentation" onclick={() => exportSubscriptionsAsFile('InvidiousJSON')}>
-				Invidious JSON
-			</li>
-			<li role="presentation" onclick={() => exportSubscriptionsAsFile('OPML')}>
-				FreeTube/NewPipe/YT OPML
-			</li>
-		</menu>
-	</div>
-{/if}
+<div>
+	<button class="surface-container-highest">
+		<i>file_export</i>
+		<span>{$_('layout.export.exportSub')}</span>
+	</button>
+	<menu>
+		<li role="presentation" onclick={() => exportSubscriptionsAsFile('InvidiousJSON')}>
+			Invidious JSON
+		</li>
+		<li role="presentation" onclick={() => exportSubscriptionsAsFile('OPML')}>
+			FreeTube/NewPipe/YT OPML
+		</li>
+	</menu>
+</div>
 
 {#if $invidiousAuthStore && $invidiousInstanceStore && $backendInUseStore === 'yt'}
 	<div class="space"></div>

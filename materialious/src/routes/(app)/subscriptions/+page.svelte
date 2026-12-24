@@ -8,7 +8,7 @@
 	import { _ } from '#lib/i18n/index';
 	import GridSkeleton from '#lib/components/skeleton/GridSkeleton.svelte';
 	import { isAndroidTv } from '#lib/utils';
-	import { isYTBackend } from '#lib/backend';
+	import { getSubscriptionProvider } from '#lib/backend';
 	import { onSubscriptionFeedUpdated } from '#lib/api/youtubejs/subscriptions';
 	import { _fetchSubscriptionVideos } from './+page';
 	import { onMount } from 'svelte';
@@ -52,7 +52,7 @@
 	onMount(() => {
 		if (data.refreshCachedFeed) cachedFeedRefresh = refreshFeed();
 		const unsubscribe = onSubscriptionFeedUpdated(() => {
-			if (isYTBackend()) void refreshFeed();
+			if (getSubscriptionProvider() !== 'invidious') void refreshFeed();
 		});
 		return () => {
 			feedController.abort();

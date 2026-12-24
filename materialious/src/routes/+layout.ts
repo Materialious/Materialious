@@ -8,7 +8,6 @@ import '#lib/i18n/index.js';
 import { initI18n } from '#lib/i18n/index';
 import { getPages } from '#lib/navPages';
 import {
-	invidiousAuthStore,
 	invidiousInstanceStore,
 	interfaceDefaultPage,
 	materialiousBackendStore,
@@ -20,6 +19,7 @@ import {
 } from '#lib/store';
 import { get } from 'svelte/store';
 import { isYTBackend } from '#lib/backend';
+import { readTransferCodeFromAddress } from '#lib/deviceTransfer/scannedCode';
 import { isOwnBackend } from '#lib/shared/index';
 import '#lib/fetchProxy.js';
 import { loadContentFilterFromURL } from '#lib/filtering/index';
@@ -31,6 +31,8 @@ export const prerender = false;
 
 export async function load({ url }) {
 	if (browser) {
+		// Before any redirect below drops it.
+		readTransferCodeFromAddress();
 		await initI18n();
 	}
 
@@ -92,7 +94,7 @@ export async function load({ url }) {
 		window.history.length < 3
 	) {
 		for (const page of getPages()) {
-			if (page.href === defaultPage && (!page.requiresAuth || get(invidiousAuthStore))) {
+			if (page.href === defaultPage) {
 				throw redirect(302, resolvePath(defaultPage));
 			}
 		}

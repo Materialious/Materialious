@@ -166,7 +166,9 @@
 		"cloning": "Cloning...",
 		"clonedSuccess": "Playlist cloned successfully",
 		"storage": "Playlist storage",
-		"encryptedPrivate": "Private and encrypted with your Materialious account."
+		"encryptedPrivate": "Private and encrypted with your Materialious account.",
+		"thisDevice": "This device",
+		"localPrivate": "Private and stored on this device."
 	},
 	"thumbnail": {
 		"actions": "Video actions",
@@ -661,5 +663,49 @@
 		"download": "Export YouTube CSV",
 		"exporting": "Exporting playlist…",
 		"finished": "Playlist exported."
+	},
+	"deviceTransfer": {
+		"title": "Copy to another device",
+		"showCode": "Show QR code",
+		"scanCode": "Scan QR code",
+		"scanNotFound": "No Materialious QR code found in that photo. Fill the frame with the code and try again.",
+		"scanFailed": "Couldn't open the camera. Enter the code instead.",
+		"enterCode": "Enter code or link",
+		"invalidCode": "Enter the 16-character code or the full link.",
+		"connect": "Connect",
+		"openIn": "Open in",
+		"app": "App",
+		"browser": "Browser",
+		"qrLabel": "QR code to connect another device",
+		"scan": "On the other device, open this same page in Settings and scan this or enter the code. Its camera app works too. Keep Materialious open on both.",
+		"expires": "Expires in {{time}}",
+		"connecting": "Connecting to the other device…",
+		"connected": "Connected to {{device}}",
+		"thisDevice": "This device",
+		"otherDevice": "Other device",
+		"counts": "History: {{history}} · Subscriptions: {{subscriptions}} · Playlists: {{playlists}}",
+		"confirm": "Both devices will end up with everything. Only continue if both devices are yours.",
+		"historySkipped": "Watch history is turned off on one device, so it won't be copied.",
+		"waiting": "Press Merge on the other device…",
+		"merge": "Merge",
+		"transferring": "Merging…",
+		"done": "Finished. Both devices now have the same data.",
+		"finish": "Done",
+		"tryAgain": "Try again",
+		"accountActive": "You're signed in to Materialious, so your data already syncs. Use Quick connect in Settings to sign in on another device.",
+		"errors": {
+			"unsupported": "This browser can't connect to other devices. Materialious must be opened over HTTPS with WebRTC allowed.",
+			"expired": "The code expired. Show a new one and try again.",
+			"relays": "Couldn't reach the public relays. Check your connection and try again.",
+			"connection": "The devices couldn't connect to each other. Put both on the same Wi-Fi and try again.",
+			"used": "Two devices are already using this code. Show a new one and try again.",
+			"left": "The other device disconnected. Nothing was changed on this one.",
+			"declined": "The other device cancelled. Nothing was changed on this one.",
+			"version": "The devices run different versions of Materialious. Update both and try again.",
+			"invalid": "The other device sent data that couldn't be read. Nothing was changed on this one.",
+			"tooLarge": "There is too much data to copy.",
+			"unconfirmed": "This device was updated, but the other one didn't confirm. Run it again to be sure.",
+			"failed": "Something went wrong. Try again."
+		}
 	}
 }

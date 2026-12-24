@@ -1,9 +1,11 @@
 import { get } from 'svelte/store';
 import { Capacitor } from '@capacitor/core';
+import { resolveSubscriptionProvider, type SubscriptionProvider } from './accountProviders';
 import { isOwnBackend } from './shared';
 import {
 	authTokenStore,
 	backendInUseStore,
+	invidiousAuthStore,
 	materialiousBackendStore,
 	rawMasterKeyStore
 } from './store';
@@ -47,4 +49,12 @@ export function remoteMaterialiousSupported(): boolean {
 
 export function isYTBackend(): boolean {
 	return get(backendInUseStore) === 'yt' && isUnrestrictedPlatform();
+}
+
+export function getSubscriptionProvider(): SubscriptionProvider {
+	return resolveSubscriptionProvider({
+		youtubeEngine: isYTBackend(),
+		materialious: isMaterialiousAccountActive(),
+		invidious: !!get(invidiousAuthStore)
+	});
 }

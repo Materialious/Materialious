@@ -128,28 +128,18 @@ menu {
 	right: 0;
 }
 
-.global-color-picker .picker {
-	display: none !important;
+.color-picker :is(.wrapper, .picker, .track, .color, .alpha, .thumb, input, button) {
+	border-radius: var(--border-radius) !important;
 }
 
+.color-picker .alpha {
+	clip-path: none !important;
+}
+
+/* Opens below its label instead of floating, where the edge of the dialog would cut it off. */
 .color-picker .wrapper {
-	padding: 0 !important;
-	margin: 0 !important;
-}
-
-.color-picker .thumb {
-	height: 20px !important;
-	width: 20px !important;
-	opacity: 0.5 !important;
-}
-
-.color-picker .track {
-	border-radius: 0.25rem !important;
-}
-
-.color-picker .h {
-	margin-top: 0 !important;
-	justify-content: flex-start !important;
+	position: static !important;
+	padding: 0.5rem 0 !important;
 	margin: 0 !important;
 }
 

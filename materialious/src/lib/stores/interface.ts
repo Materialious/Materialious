@@ -3,9 +3,9 @@ import { persist } from '@macfja/svelte-persistent-store';
 import { createStorage } from './storage';
 import { normalizeContentRegion } from '../regions';
 import type { TitleCase } from '../letterCasing';
-import type { CustomPreset } from '../theme/presets';
-import type { ThemeColors } from '../theme/index';
+import type { CustomTheme, LegacyCustomTheme, SavedColors } from '../theme/variants';
 
+/** `null` follows the device's color scheme. */
 export const darkModeStore: Writable<null | boolean> = persist(
 	writable(null),
 	createStorage(),
@@ -99,7 +99,7 @@ export const interfaceAndroidUseNativeShare = persist(
 	createStorage(),
 	'androidUseNativeShare'
 );
-export const interfaceAdvancedThemingStore: Writable<ThemeColors> = persist(
+export const interfaceAdvancedThemingStore: Writable<SavedColors> = persist(
 	writable({}),
 	createStorage(),
 	'advancedTheming'
@@ -109,7 +109,7 @@ export const interfaceBorderRadiusStore: Writable<number> = persist(
 	createStorage(),
 	'borderRadius'
 );
-export const customThemesStore: Writable<CustomPreset[]> = persist(
+export const customThemesStore: Writable<(CustomTheme | LegacyCustomTheme)[]> = persist(
 	writable([]),
 	createStorage(),
 	'customThemes'

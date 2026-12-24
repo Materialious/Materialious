@@ -1,6 +1,5 @@
 <script lang="ts">
 	import {
-		darkModeStore,
 		interfaceAdvancedThemingStore,
 		interfaceAmoledTheme,
 		interfaceBorderRadiusStore,
@@ -18,16 +17,11 @@
 	import 'beercss';
 	import 'material-dynamic-colors';
 
-	import {
-		amoledActiveStore,
-		clearThemeColors,
-		setAmoledTheme,
-		setStatusBarColor,
-		setThemeColors
-	} from '#lib/theme/index';
+	import { amoledActiveStore, applyTheme, isDarkStore, setStatusBarColor } from '#lib/theme/index';
 
 	import { pwaInfo } from 'virtual:pwa-info';
 	import { onMount } from 'svelte';
+	import { derived } from 'svelte/store';
 	import { Capacitor } from '@capacitor/core';
 	import colorTheme, { convertToHexColorCode } from '#lib/android/plugins/colorTheme';
 	import { Browser } from '@capacitor/browser';
@@ -68,42 +62,25 @@
 	});
 
 	themeColorStore.subscribe(async (hex) => {
-		if (!hex || Object.keys($interfaceAdvancedThemingStore).length > 0) return;
+		if (!hex) return;
 		await ui('theme', hex);
-		if (Object.keys($interfaceAdvancedThemingStore).length > 0) return;
-		setAmoledTheme();
+		applyTheme();
 	});
 
-	interfaceAdvancedThemingStore.subscribe(async (colors) => {
-		if (Object.keys(colors).length === 0) {
-			clearThemeColors();
-		} else {
-			setThemeColors(colors);
-		}
-		await setStatusBarColor();
+	derived(
+		[isDarkStore, interfaceAdvancedThemingStore, interfaceAmoledTheme],
+		(values) => values
+	).subscribe(() => {
+		applyTheme();
+		void setStatusBarColor();
 	});
 
 	interfaceBorderRadiusStore.subscribe((radius) => {
 		document.documentElement.style.setProperty('--border-radius', `${radius}rem`);
 	});
 
-	interfaceAmoledTheme.subscribe(async () => {
-		if (Object.keys($interfaceAdvancedThemingStore).length > 0) return;
-
-		setAmoledTheme();
-		await setStatusBarColor();
-	});
-
 	amoledActiveStore.subscribe((active) => {
 		document.documentElement.classList.toggle('amoled', active);
-	});
-
-	darkModeStore.subscribe(async () => {
-		if (Object.keys($interfaceAdvancedThemingStore).length > 0) return;
-
-		setAmoledTheme();
-
-		await setStatusBarColor();
 	});
 
 	App.addListener('backButton', async (data) => {
@@ -168,7 +145,6 @@
 					const colorPalette = await colorTheme.getColorPalette();
 					const colorAsHex = convertToHexColorCode(colorPalette.primary);
 					themeColorStore.set(colorAsHex);
-					await ui('theme', colorAsHex);
 				} catch {
 					// Continue regardless of error
 				}
@@ -190,7 +166,7 @@
 		// So user preferences overwrite instance preferences.
 		bookmarkletLoadFromUrl();
 
-		setThemeColors($interfaceAdvancedThemingStore);
+		applyTheme();
 	});
 
 	let syncToSettingsInitialized = false;

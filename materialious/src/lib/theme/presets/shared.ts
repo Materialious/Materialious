@@ -8,10 +8,6 @@ export type Preset = {
 	colors: ThemeColors;
 };
 
-export type CustomPreset = Preset & {
-	borderRadius: number;
-};
-
 /**
  * Palette colours a preset maps onto Material roles.
  *
@@ -83,7 +79,7 @@ export function mix(a: string, b: string): string {
  * First palette colour readable on `background`; if none is, the most readable
  * of the palette colours, white and black.
  */
-function pickOn(background: string, candidates: string[]): string {
+export function pickOn(background: string, candidates: string[]): string {
 	const readable = candidates.find((c) => contrast(c, background) >= MIN_TEXT_CONTRAST);
 	if (readable) return readable;
 
@@ -141,7 +137,7 @@ export function buildTheme(seed: MaterialSeed, dark: boolean): ThemeColors {
 }
 
 /** Whether saved theme colors are the preset's, ignoring keys that weren't saved. */
-export function isPresetApplied(preset: Preset, colors: ThemeColors): boolean {
+export function isPresetApplied(preset: Pick<Preset, 'colors'>, colors: ThemeColors): boolean {
 	if (!colors['--surface'] || !colors['--primary']) return false;
 
 	return (Object.keys(preset.colors) as (keyof ThemeColors)[]).every((key) => {

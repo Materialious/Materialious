@@ -508,7 +508,7 @@
 		border-bottom-left-radius: 0;
 		border-top-right-radius: var(--player-border-radius);
 		border-bottom-right-radius: var(--player-border-radius);
-		opacity: 0.5;
+		opacity: 0.15;
 	}
 
 	.chapter-marker {
@@ -521,7 +521,7 @@
 		border-radius: var(--player-border-radius);
 		z-index: 2;
 		pointer-events: none;
-		opacity: 0.5;
+		opacity: 0.2;
 	}
 
 	.segment-marker {
@@ -540,6 +540,10 @@
 			var(--tertiary-container) 0 10px,
 			var(--tertiary) 10px 15px
 		);
+	}
+
+	.draft-segment-start-marker {
+		opacity: 0.5;
 	}
 
 	.selected-segment-marker {

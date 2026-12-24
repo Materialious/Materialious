@@ -19,6 +19,9 @@ import {
 	playerAlwaysLoopStore,
 	playerAutoPlayStore,
 	playerAutoplayNextByDefaultStore,
+	autoSleepEnabledStore,
+	autoSleepVideosStore,
+	autoSleepMinutesStore,
 	playerDefaultLanguage,
 	playerDefaultSubtitleLanguage,
 	playerDefaultQualityStore,
@@ -59,6 +62,9 @@ import {
 	interfaceSearchHistoryEnabled,
 	playerPreferredVolumeStore,
 	watchHistoryEnabledStore,
+	invidiousHistoryEnabledStore,
+	subscriptionTargetStore,
+	localFeedSourceStore,
 	filterContentUrlStore,
 	filterContentUrlAutoUpdateStore,
 	interfaceAdvancedThemingStore,
@@ -67,6 +73,7 @@ import {
 	interfaceMobileBackButtonStore,
 	subtitleSettings
 } from '#lib/store';
+import { feedSources, subscriptionTargets } from '#lib/accountProviders';
 import { isOwnBackend } from '#lib/shared/index';
 import { SUPPORTED_THEME_KEYS } from '#lib/shared/theme';
 
@@ -160,6 +167,21 @@ export const persistedStores: PersistedStore<any>[] = [
 		name: 'autoplayNextByDefault',
 		store: playerAutoplayNextByDefaultStore,
 		schema: zBoolean
+	},
+	{
+		name: 'autoSleepEnabled',
+		store: autoSleepEnabledStore,
+		schema: zBoolean
+	},
+	{
+		name: 'autoSleepVideos',
+		store: autoSleepVideosStore,
+		schema: zNumber.int().min(0)
+	},
+	{
+		name: 'autoSleepMinutes',
+		store: autoSleepMinutesStore,
+		schema: zNumber.min(0)
 	},
 	{
 		name: 'returnYtDislikes',
@@ -312,6 +334,21 @@ export const persistedStores: PersistedStore<any>[] = [
 		name: 'watchHistoryEnabled',
 		store: watchHistoryEnabledStore,
 		schema: zBoolean
+	},
+	{
+		name: 'invidiousHistoryEnabled',
+		store: invidiousHistoryEnabledStore,
+		schema: zBoolean
+	},
+	{
+		name: 'subscriptionTarget',
+		store: subscriptionTargetStore,
+		schema: z.enum(subscriptionTargets)
+	},
+	{
+		name: 'localFeedSource',
+		store: localFeedSourceStore,
+		schema: z.enum(feedSources)
 	},
 	{
 		name: 'filterContentUrl',

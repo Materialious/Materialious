@@ -1,7 +1,13 @@
 <script lang="ts">
+	import { onDestroy } from 'svelte';
+	import ui from 'beercss';
 	import LogoutButton from './LogoutButton.svelte';
+	import { scannedTransferCode } from '#lib/deviceTransfer/scannedCode';
+	import { isMaterialiousAccountActive } from '#lib/backend';
+	import { isOwnBackend } from '#lib/shared/index';
+	import { addToast } from '#lib/components/Toast.svelte';
 	import { _ } from '#lib/i18n/index';
-	import { materialiousBackendStore, rawMasterKeyStore } from '#lib/store';
+	import { invidiousAuthStore, materialiousBackendStore, rawMasterKeyStore } from '#lib/store';
 	import { isMobile, keyCodeMap } from '#lib/utils';
 	import { getNextFocus } from '@bbc/tv-lrud-spatial';
 	import {
@@ -34,6 +40,32 @@
 		}
 	}
 
+	let dialog: HTMLDialogElement | undefined = $state();
+
+	let openForTransfer = $state(false);
+
+	// Subscribed before the transfer tab mounts and takes the code.
+	onDestroy(
+		scannedTransferCode.subscribe((code) => {
+			if (!code) return;
+			if (isMaterialiousAccountActive()) {
+				scannedTransferCode.set(null);
+				addToast({ data: { text: $_('deviceTransfer.accountActive') } });
+			} else if (isOwnBackend()?.requireAuth) {
+				scannedTransferCode.set(null);
+			} else {
+				activeTab = 'transfer';
+				openForTransfer = true;
+			}
+		})
+	);
+
+	$effect(() => {
+		if (!openForTransfer || !dialog) return;
+		openForTransfer = false;
+		if (!dialog.open) void ui('#dialog-settings');
+	});
+
 	const isActive = (id: string) => activeTab === id;
 
 	let mobileCategoriesButton: HTMLElement | undefined = $state();
@@ -47,9 +79,13 @@
 	materialiousBackendStore.subscribe(() => {
 		tabs = updateAccountTabs(tabs);
 	});
+
+	invidiousAuthStore.subscribe(() => {
+		tabs = updateAccountTabs(tabs);
+	});
 </script>
 
-<dialog id="dialog-settings" class="surface-container">
+<dialog bind:this={dialog} id="dialog-settings" class="surface-container">
 	<nav class="settings-header">
 		<h4 class="max">{$_('layout.settings')}</h4>
 		<button class="circle transparent" data-ui="#dialog-settings" aria-label={$_('cancel')}>

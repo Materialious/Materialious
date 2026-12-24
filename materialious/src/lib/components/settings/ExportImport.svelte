@@ -10,6 +10,7 @@
 	import { Clipboard } from '@capacitor/clipboard';
 	import { loadSettingsFromFile, settingsToJson } from '#lib/externalSettings/index';
 	import { downloadStringAsFile } from '#lib/download';
+	import { subscriptionProviderLabel } from '#lib/subscriptionAccounts';
 	import PlaylistImport from './PlaylistImport.svelte';
 
 	async function importInvidiousSubs() {
@@ -62,80 +63,89 @@
 	}
 </script>
 
-{#if ($invidiousAuthStore && $backendInUseStore === 'ivg') || $backendInUseStore === 'yt'}
-	<h3>{$_('pages.subscriptions')}</h3>
-	<div class="space"></div>
+<h3>{$_('pages.subscriptions')}</h3>
+<div class="space"></div>
 
-	<div>
-		<button class="surface-container-highest">
-			<i>attach_file</i>
-			<span>{$_('layout.export.importSub')}</span>
-		</button>
-		<input
-			onchange={async (event: Event) => {
-				const files = (event.target as HTMLInputElement).files;
-				if (files?.length === 0 || !files) return;
+<div>
+	<button class="surface-container-highest">
+		<i>attach_file</i>
+		<span>{$_('layout.export.importSub')}</span>
+	</button>
+	<input
+		onchange={async (event: Event) => {
+			const files = (event.target as HTMLInputElement).files;
+			if (files?.length === 0 || !files) return;
+
+			addToast({
+				data: {
+					text: $_('layout.export.importing')
+				},
+				id: 'importing-toast',
+				closeDelay: 0
+			});
+
+			try {
+				const failures = await importSubscriptionsFromFile(files[0]);
+
+				toaster.removeToast('importing-toast');
 
 				addToast({
 					data: {
-						text: $_('layout.export.importing')
-					},
-					id: 'importing-toast',
-					closeDelay: 0
+						text: $_('layout.export.importingCompleted')
+					}
 				});
-
-				try {
-					await importSubscriptionsFromFile(files[0]);
-
-					toaster.removeToast('importing-toast');
-
+				for (const [provider, count] of failures) {
 					addToast({
 						data: {
-							text: $_('layout.export.importingCompleted')
-						}
-					});
-				} catch (errorMsg) {
-					toaster.removeToast('importing-toast');
-
-					addToast({
-						data: {
-							text: (errorMsg as Error).message
+							text: $_('subscriptionAccounts.importFailed', {
+								count,
+								account: subscriptionProviderLabel(provider, $_)
+							}),
+							icon: 'error'
 						}
 					});
 				}
-			}}
-			accept=".json,.opml,.csv,.db"
-			type="file"
-		/>
-	</div>
-	<p>
-		<a
-			class="link"
-			href="https://docs.invidious.io/export-youtube-subscriptions/"
-			target="_blank"
-			rel="noopener noreferrer"
-		>
-			{$_('layout.export.youtubeSubscriptionsGuide')}
-		</a>
-	</p>
-	<p><i>info</i> {$_('layout.export.importSubSupported')}</p>
-	<div class="space"></div>
+			} catch (errorMsg) {
+				toaster.removeToast('importing-toast');
 
-	<div>
-		<button class="surface-container-highest">
-			<i>file_export</i>
-			<span>{$_('layout.export.exportSub')}</span>
-		</button>
-		<menu>
-			<li role="presentation" onclick={() => exportSubscriptionsAsFile('InvidiousJSON')}>
-				Invidious JSON
-			</li>
-			<li role="presentation" onclick={() => exportSubscriptionsAsFile('OPML')}>
-				FreeTube/NewPipe/YT OPML
-			</li>
-		</menu>
-	</div>
-{/if}
+				addToast({
+					data: {
+						text: (errorMsg as Error).message
+					}
+				});
+			}
+		}}
+		accept=".json,.opml,.csv,.db"
+		type="file"
+	/>
+</div>
+<p>
+	<a
+		class="link"
+		href="https://docs.invidious.io/export-youtube-subscriptions/"
+		target="_blank"
+		rel="noopener noreferrer"
+	>
+		{$_('layout.export.youtubeSubscriptionsGuide')}
+	</a>
+</p>
+<p><i>info</i> {$_('layout.export.importSubSupported')}</p>
+<div class="space"></div>
+
+<div>
+	<button class="surface-container-highest">
+		<i>file_export</i>
+		<span>{$_('layout.export.exportSub')}</span>
+	</button>
+	<menu>
+		<li role="presentation" onclick={() => exportSubscriptionsAsFile('InvidiousJSON')}>
+			Invidious JSON
+		</li>
+		<li role="presentation" onclick={() => exportSubscriptionsAsFile('OPML')}>
+			FreeTube/NewPipe/YT OPML
+		</li>
+	</menu>
+</div>
 
 {#if $invidiousAuthStore && $invidiousInstanceStore && $backendInUseStore === 'yt'}
 	<div class="space"></div>

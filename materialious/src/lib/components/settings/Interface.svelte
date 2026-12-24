@@ -40,6 +40,7 @@
 	} from '../../store';
 	import { isOwnBackend } from '#lib/shared/index';
 	import ComboBox from '../ComboBox.svelte';
+	import Select from '../Select.svelte';
 	import AllowInsecureRequests from '../AllowInsecureRequests.svelte';
 	import LogoutButton from './LogoutButton.svelte';
 
@@ -106,7 +107,7 @@
 </script>
 
 {#if isUnrestrictedPlatform()}
-	<ComboBox
+	<Select
 		label={$_('backend')}
 		defaultValue={$backendInUseStore}
 		onChange={setBackend}
@@ -430,7 +431,7 @@
 	onChange={(value) => interfaceRegionStore.set(value)}
 />
 
-<ComboBox
+<Select
 	label={$_('letterCase')}
 	defaultValue={$interfaceForceCase}
 	options={[
@@ -444,7 +445,7 @@
 	onChange={(value) => interfaceForceCase.set(value as TitleCase)}
 />
 
-<ComboBox
+<Select
 	label={$_('defaultPage')}
 	defaultValue={$interfaceDefaultPage}
 	options={pages.map((page) => {

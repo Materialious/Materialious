@@ -28,6 +28,8 @@ export interface EmbedSession {
 	listen: () => void;
 	/** Handles the `data` of a message already verified to be from the iframe. */
 	receive: (data: unknown) => void;
+	play: () => void;
+	pause: () => void;
 	/** Forgets the connection, for when the iframe loads a new document. */
 	reset: () => void;
 }
@@ -132,6 +134,8 @@ export function createEmbedSession(options: EmbedSessionOptions): EmbedSession {
 				options.onError(code);
 			}
 		},
+		play: () => command('playVideo', []),
+		pause: () => command('pauseVideo', []),
 		reset() {
 			connected = false;
 			playing = false;

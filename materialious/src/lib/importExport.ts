@@ -3,6 +3,7 @@ import type { Subscription } from './api/model';
 import { getChannel, getSubscriptions, postSubscribe } from './api';
 import Papa from 'papaparse';
 import { downloadStringAsFile } from './download';
+import type { SubscriptionProvider } from './accountProviders';
 
 const zInvidiousSubs = z.object({
 	subscriptions: z.array(z.string())
@@ -44,18 +45,27 @@ const zYouTubeCsvSubs = z.array(
 	})
 );
 
-export async function importSubscriptions(subscriptions: Subscription[]) {
-	const subPromises: Promise<void>[] = [];
+/** How many channels couldn't be saved to each account besides the main one. */
+export type ImportFailures = Map<SubscriptionProvider, number>;
+
+export async function importSubscriptions(subscriptions: Subscription[]): Promise<ImportFailures> {
+	const subPromises: Promise<SubscriptionProvider[]>[] = [];
 	for (const sub of subscriptions) {
 		subPromises.push(postSubscribe(sub.authorId, sub.author));
 	}
 
-	await Promise.all(subPromises).catch(() => {
+	const results = await Promise.all(subPromises).catch(() => {
 		throw Error('Import failed, Unable to subscribe to given channel.');
 	});
+
+	const failures: ImportFailures = new Map();
+	for (const provider of results.flat()) {
+		failures.set(provider, (failures.get(provider) ?? 0) + 1);
+	}
+	return failures;
 }
 
-export async function importSubscriptionsFromFile(file: File) {
+export async function importSubscriptionsFromFile(file: File): Promise<ImportFailures> {
 	const fileContents = await file.text();
 	const subsToImport: Subscription[] = [];
 
@@ -201,8 +211,7 @@ export async function importSubscriptionsFromFile(file: File) {
 	}
 
 	if (subsToImport.length > 0) {
-		await importSubscriptions(subsToImport);
-		return;
+		return importSubscriptions(subsToImport);
 	}
 
 	throw new Error('Unable to determine imported file type');

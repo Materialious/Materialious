@@ -10,13 +10,8 @@
 	} from '#lib/api/index';
 	import type { PlaylistPage } from '#lib/api/model';
 	import { _ } from '#lib/i18n/index';
-	import {
-		invidiousAuthStore,
-		personalPlaylistsCacheStore,
-		rawMasterKeyStore,
-		backendInUseStore
-	} from '#lib/store';
-	import { isMaterialiousAccountActive, isYTBackend } from '#lib/backend';
+	import { personalPlaylistsCacheStore } from '#lib/store';
+	import { playlistProviderLabel } from '#lib/playlistProvider';
 
 	interface Props {
 		mode: 'toggle' | 'clone';
@@ -44,16 +39,13 @@
 	let searchQuery = $state('');
 	let working = $state(false);
 	let failure = $state('');
-	let usingYouTube = $derived($backendInUseStore === 'yt' && isYTBackend());
 	let workingPlaylistId = $state<string | null>(null);
 	let popup: Popup | undefined = $state();
 	let openButton: HTMLButtonElement | undefined = $state();
-	let canManage = $derived(
-		($rawMasterKeyStore && isMaterialiousAccountActive()) || ($invidiousAuthStore && !usingYouTube)
-	);
 
 	$effect(() => {
-		if (canManage) ensurePersonalPlaylists();
+		// Switching account or engine empties the cache.
+		if (!$personalPlaylistsCacheStore) void ensurePersonalPlaylists();
 	});
 
 	let displayPlaylists = $derived.by(() => {
@@ -100,7 +92,6 @@
 	}
 
 	function open() {
-		if (!canManage) return;
 		searchQuery = '';
 		resolveMembership();
 		if (inline) inline.onOpen();
@@ -155,7 +146,7 @@
 		{@const isMember = mode === 'toggle' && videoInPlaylist(playlist)}
 		<PopupItem
 			icon={mode === 'clone' ? 'content_copy' : isMember ? 'playlist_add_check' : 'playlist_add'}
-			value={playlist.playlistId.startsWith('materialious-') ? 'Materialious' : 'Invidious'}
+			value={playlistProviderLabel(playlist.playlistId, $_)}
 			selected={isMember}
 			loading={workingPlaylistId === playlist.playlistId ||
 				(mode === 'toggle' && checkingPlaylist(playlist))}
@@ -173,20 +164,14 @@
 	{#if inline.showOptions}
 		{@render options()}
 	{:else}
-		<PopupItem icon={buttonIcon} disabled={!canManage} opensView onclick={open}>
+		<PopupItem icon={buttonIcon} opensView onclick={open}>
 			{buttonText}
 		</PopupItem>
 	{/if}
 {:else}
 	{#if failure}<p role="alert" class="error-text">{failure}</p>{/if}
 
-	<button
-		bind:this={openButton}
-		class={buttonClasses}
-		disabled={!canManage}
-		aria-haspopup="dialog"
-		onclick={open}
-	>
+	<button bind:this={openButton} class={buttonClasses} aria-haspopup="dialog" onclick={open}>
 		<i>{buttonIcon}</i>
 		{#if buttonText}
 			<span>{buttonText}</span>

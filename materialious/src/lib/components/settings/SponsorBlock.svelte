@@ -10,7 +10,7 @@
 		sponsorBlockTimelineStore,
 		sponsorBlockUrlStore
 	} from '../../store';
-	import ComboBox from '../ComboBox.svelte';
+	import Select from '../Select.svelte';
 	import {
 		getSponsorBlockUsername,
 		setSponsorBlockUsername,
@@ -233,7 +233,7 @@
 			<div class="max">
 				<p>{$_(sponsor.labelKey)}</p>
 			</div>
-			<ComboBox
+			<Select
 				options={[
 					{ label: $_('disabled'), value: 'disabled' },
 					{ label: $_('layout.sponsors.automatic'), value: 'automatic' },

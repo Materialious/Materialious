@@ -32,7 +32,11 @@ export {
 	playerPlaylistHistory,
 	playerState,
 	playerLoadingStore,
+	autoSleepEnabledStore,
+	autoSleepVideosStore,
+	autoSleepMinutesStore,
 	sleepTimerStore,
+	sleepTimerActiveStore,
 	playerTheatreModeIsActive,
 	playerIsInWindowFullscreen,
 	playlistSettingsStore,
@@ -93,7 +97,13 @@ export {
 	disableSettingsSyncStore,
 	configBackendCache
 } from './backend';
-export { watchHistoryEnabledStore, donateBannerDismissedYearStore } from './misc';
+export {
+	watchHistoryEnabledStore,
+	invidiousHistoryEnabledStore,
+	subscriptionTargetStore,
+	localFeedSourceStore,
+	donateBannerDismissedYearStore
+} from './misc';
 export {
 	sponsorBlockStore,
 	sponsorBlockUrlStore,

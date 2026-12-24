@@ -1,15 +1,17 @@
-import { parseChannelRSS, resumeChannelRSS } from '#lib/api/youtubejs/subscriptions';
-import { getChannelYTjs } from '#lib/api/youtubejs/channel';
 import type { ChannelSubscriptions } from '#lib/dexie';
 import { decryptWithMasterKey, encryptWithMasterKey, getRawKey, getSecureHash } from './encryption';
 import { backendFetch } from './request';
+
+function assertOk(resp: Response) {
+	if (!resp.ok) throw new Error(`Materialious subscriptions request failed: ${resp.status}`);
+}
 
 export async function getSubscriptionsBackend(): Promise<ChannelSubscriptions[]> {
 	const resp = await backendFetch(`/api/user/subscriptions`, {
 		method: 'GET'
 	});
 
-	if (!resp.ok) return [];
+	assertOk(resp);
 
 	const subscriptions: ChannelSubscriptions[] = [];
 
@@ -53,30 +55,23 @@ export async function amSubscribedBackend(authorId: string): Promise<boolean> {
 	return respJson.amSubscribed;
 }
 
-export async function deleteUnsubscribeBackend(authorId: string) {
+export async function deleteUnsubscribeBackend(authorId: string): Promise<void> {
 	const rawKey = await getRawKey();
-	if (!rawKey) return false;
+	if (!rawKey) throw new Error('Not logged in to Materialious');
 
 	const internalAuthorId = await getSecureHash(authorId, rawKey);
 
-	await backendFetch(`/api/user/subscriptions/${internalAuthorId}`, {
+	const resp = await backendFetch(`/api/user/subscriptions/${internalAuthorId}`, {
 		method: 'DELETE'
 	});
+	assertOk(resp);
 }
 
-export async function postSubscribeBackend(
-	authorId: string,
-	authorName: string | undefined = undefined
-) {
+export async function postSubscribeBackend(authorId: string, authorName: string): Promise<void> {
 	const rawKey = await getRawKey();
-	if (!rawKey) return;
+	if (!rawKey) throw new Error('Not logged in to Materialious');
 
 	const internalAuthorId = await getSecureHash(authorId, rawKey);
-
-	if (!authorName) {
-		const channel = await getChannelYTjs(authorId);
-		authorName = channel.author;
-	}
 
 	const channelId = await encryptWithMasterKey(authorId);
 	const channelName = await encryptWithMasterKey(authorName);
@@ -91,8 +86,5 @@ export async function postSubscribeBackend(
 		})
 	});
 
-	if (resp.ok) {
-		resumeChannelRSS(authorId);
-		void parseChannelRSS(authorId);
-	}
+	assertOk(resp);
 }

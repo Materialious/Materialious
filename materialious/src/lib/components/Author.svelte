@@ -3,15 +3,15 @@
 	import { amSubscribed, deleteUnsubscribe, postSubscribe } from '#lib/api/index';
 	import type { Image } from '#lib/api/model';
 	import { getBestThumbnail, imageHandleCors, proxyGoogleImage } from '#lib/images';
-	import { isYTBackend } from '#lib/backend';
 	import { isAndroidTv, truncate } from '#lib/utils';
-	import { invidiousAuthStore } from '#lib/store';
 	import { _ } from '#lib/i18n/index';
 	import { localDb } from '#lib/dexie';
 	import { onMount } from 'svelte';
 	import { Avatar } from 'melt/builders';
 	import { mergeAttrs } from 'melt';
 	import { addToast } from '#lib/components/Toast.svelte';
+	import { subscriptionProviderLabel } from '#lib/subscriptionAccounts';
+	import type { SubscriptionProvider } from '#lib/accountProviders';
 
 	let {
 		channel,
@@ -34,14 +34,23 @@
 		favoritedChannel = (await favoriteChannelItem.count()) > 0;
 	});
 
+	function reportFailedAccounts(providers: SubscriptionProvider[]) {
+		for (const provider of providers) {
+			const account = subscriptionProviderLabel(provider, $_);
+			addToast({
+				data: { text: $_('subscriptionAccounts.updateFailed', { account }), icon: 'error' }
+			});
+		}
+	}
+
 	async function toggleSubscribed() {
 		if (subscribed) {
-			deleteUnsubscribe(channel.authorId).catch(() => {
+			deleteUnsubscribe(channel.authorId).then(reportFailedAccounts, () => {
 				subscribed = true;
 				addToast({ data: { text: $_('unsubscribeFailed'), icon: 'error' } });
 			});
 		} else {
-			postSubscribe(channel.authorId).catch(() => {
+			postSubscribe(channel.authorId, channel.author).then(reportFailedAccounts, () => {
 				subscribed = false;
 				addToast({ data: { text: $_('subscribeFailed'), icon: 'error' } });
 			});
@@ -99,41 +108,32 @@
 		</nav>
 	</a>
 	{#if !hideSubscribe}
-		{#if $invidiousAuthStore || isYTBackend()}
-			<nav class="group split">
-				<button
-					onclick={toggleSubscribed}
-					class:primary={!subscribed}
-					class:surface-container-highest={subscribed}
-				>
-					{#if !subscribed}
-						{$_('subscribe')}
-					{:else}
-						{$_('unsubscribe')}
-					{/if}
-				</button>
-				{#if window.indexedDB && subscribed}
-					<button
-						class:primary={!favoritedChannel}
-						class:surface-container-highest={favoritedChannel}
-						onclick={toggleFavourited}
-						class="circle"
-					>
-						<i>star</i>
-						<div class="tooltip">
-							{favoritedChannel ? $_('unfavouriteChannel') : $_('favouriteChannel')}
-						</div>
-					</button>
+		<nav class="group split">
+			<button
+				onclick={toggleSubscribed}
+				class:primary={!subscribed}
+				class:surface-container-highest={subscribed}
+			>
+				{#if !subscribed}
+					{$_('subscribe')}
+				{:else}
+					{$_('unsubscribe')}
 				{/if}
-			</nav>
-		{:else}
-			<button class="surface-container-highest" disabled>
-				{$_('subscribe')}
-				<div class="tooltip">
-					{$_('loginRequired')}
-				</div>
 			</button>
-		{/if}
+			{#if window.indexedDB && subscribed}
+				<button
+					class:primary={!favoritedChannel}
+					class:surface-container-highest={favoritedChannel}
+					onclick={toggleFavourited}
+					class="circle"
+				>
+					<i>star</i>
+					<div class="tooltip">
+						{favoritedChannel ? $_('unfavouriteChannel') : $_('favouriteChannel')}
+					</div>
+				</button>
+			{/if}
+		</nav>
 	{/if}
 </nav>
 

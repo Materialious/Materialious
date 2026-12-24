@@ -23,6 +23,7 @@
 		playlistCacheStore,
 		type PlayerState,
 		filterContentListStore,
+		sleepTimerActiveStore,
 		sleepTimerStore
 	} from '#lib/store';
 	import { onDestroy, tick, untrack } from 'svelte';
@@ -42,9 +43,12 @@
 	import { page } from '$app/state';
 	import Share from '#lib/components/Share.svelte';
 	import Playlist from '#lib/components/watch/Playlist.svelte';
+	import RecommendedUnavailable from '#lib/components/watch/RecommendedUnavailable.svelte';
 	import PlaylistManager from '#lib/components/PlaylistManager.svelte';
 	import { isItemFiltered } from '#lib/filtering/index';
-	import PageLoading from '#lib/components/PageLoading.svelte';
+	import RecommendedSkeleton from '#lib/components/skeleton/RecommendedSkeleton.svelte';
+	import Skeleton from '#lib/components/skeleton/Skeleton.svelte';
+	import WatchSkeleton from '#lib/components/skeleton/WatchSkeleton.svelte';
 	import ErrorMsg from '#lib/components/ErrorMsg.svelte';
 	import Download from '#lib/components/watch/Download.svelte';
 	import Popup from '#lib/components/popup/Popup.svelte';
@@ -60,6 +64,16 @@
 	let loadError = $state<string>();
 
 	let comments: Comments | null = $state(null);
+	let commentsLoading = $state(false);
+	// Late recommendations still replace the unavailable message after this.
+	const recommendedTimeoutMs = 60_000;
+	let recommendedLoading = $state(false);
+	let recommendedTimeout: ReturnType<typeof setTimeout> | undefined;
+
+	function stopRecommendedLoading() {
+		clearTimeout(recommendedTimeout);
+		recommendedLoading = false;
+	}
 	let commentSort: 'top' | 'new' = $state('top');
 	let returnYTDislikes: Promise<any> | null = $state(null);
 
@@ -212,23 +226,38 @@
 	const playerStream = data.streamed.player;
 	const pageStream = data.streamed.page;
 
+	// Reserve the player's space straight away so the page doesn't shift once details load.
+	playerLoadingStore.set(true);
+
 	pageStream
 		?.then((pageResult: any) => {
 			data = pageResult;
 			loaded = true;
-			playerLoadingStore.set(true);
 
-			data.streamed.comments?.then((streamedComments: Comments) => {
-				comments = streamedComments;
-			});
+			if (data.streamed.comments) {
+				commentsLoading = true;
+				data.streamed.comments
+					.then((streamedComments: Comments) => {
+						comments = streamedComments;
+					})
+					.catch((error: unknown) => console.warn('Unable to load comments:', error))
+					.finally(() => (commentsLoading = false));
+			}
 
 			const pageVideoId = data.video?.videoId;
-			data.streamed.videoNext?.then((videoNext: any) => {
-				// Late /next data from a background retry, merge it in if still on this video.
-				if (!videoNext || data.video?.videoId !== pageVideoId) return;
-				Object.assign(data.video, videoNext.fields);
-				data.content = videoNext.content;
-			});
+			if (data.streamed.videoNext) {
+				recommendedLoading = true;
+				recommendedTimeout = setTimeout(stopRecommendedLoading, recommendedTimeoutMs);
+				data.streamed.videoNext
+					.then((videoNext: any) => {
+						// Late /next data from a background retry, merge it in if still on this video.
+						if (!videoNext || data.video?.videoId !== pageVideoId) return;
+						Object.assign(data.video, videoNext.fields);
+						data.content = videoNext.content;
+					})
+					.catch((error: unknown) => console.warn('Unable to load video details:', error))
+					.finally(stopRecommendedLoading);
+			}
 
 			if (hasPremiere()) {
 				premiereTime = relativeTimestamp(data.video.premiereTimestamp as number);
@@ -370,6 +399,7 @@
 		}
 
 		clearPauseTimer();
+		clearTimeout(recommendedTimeout);
 
 		if (premiereUpdateInterval) {
 			clearInterval(premiereUpdateInterval);
@@ -450,6 +480,7 @@
 		pauseTimerRemaining = Math.ceil(remaining);
 		pauseTimerWarningVibrated = warningVibrated;
 		pauseTimerEndsAt = Date.now() + remaining * 1000;
+		sleepTimerActiveStore.set(true);
 
 		pauseTimeout = setTimeout(() => {
 			playerElement?.pause();
@@ -476,6 +507,7 @@
 		clearTimeout(pauseTimeout);
 		clearInterval(pauseTimerInterval);
 		pauseTimerEndsAt = 0;
+		sleepTimerActiveStore.set(false);
 		pauseTimerDuration = 0;
 		pauseTimerRemaining = 0;
 	}
@@ -490,7 +522,7 @@
 {#if loadError}
 	<ErrorMsg message={loadError} />
 {:else if !loaded}
-	<PageLoading />
+	<WatchSkeleton />
 {:else if !data.video.playbackUnavailable}
 	<div class="grid no-padding">
 		<div
@@ -738,6 +770,10 @@
 						</div>
 					</details>
 				</article>
+			{:else if commentsLoading}
+				<article class="border" aria-busy="true">
+					<Skeleton width="9rem" height="1.5rem" />
+				</article>
 			{/if}
 		</div>
 		{#if !$playerTheatreModeIsActive && !$playerIsInWindowFullscreen}
@@ -755,7 +791,13 @@
 				{/if}
 				{#if data.playlistId && data.playlistId in $playlistCacheStore}
 					<Playlist video={data.video} playlist={$playlistCacheStore[data.playlistId]} />
-				{:else if data.video.recommendedVideos}
+				{:else if !data.video.recommendedVideos?.length}
+					{#if recommendedLoading}
+						<RecommendedSkeleton />
+					{:else}
+						<RecommendedUnavailable />
+					{/if}
+				{:else}
 					{#key $filterContentListStore?.length}
 						{#each data.video.recommendedVideos as recommendedVideo (recommendedVideo.videoId)}
 							{#if !isItemFiltered(recommendedVideo)}

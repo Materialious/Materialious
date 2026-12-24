@@ -17,6 +17,7 @@
 	import { Clipboard } from '@capacitor/clipboard';
 	import { downloadStringAsFile } from '#lib/download';
 	import ComboBox from '../ComboBox.svelte';
+	import Select from '../Select.svelte';
 
 	let remoteFilterListUrl: string = $state($filterContentUrlStore ?? '');
 	let remoteError: string = $state('');
@@ -170,7 +171,7 @@
 		<article class="no-margin surface-container-high">
 			<div class="grid">
 				<div class="s12 m6 l6">
-					<ComboBox
+					<Select
 						label={$_('layout.filter.contentType')}
 						defaultValue={filter.type}
 						options={filterTypes.map((filterType) => {
@@ -242,7 +243,7 @@
 								}}
 							/>
 
-							<ComboBox
+							<Select
 								label={$_('layout.filter.operator')}
 								defaultValue={condition.operator}
 								options={zFilterOperatorEnum.options.map((operator) => {
@@ -261,7 +262,7 @@
 							{#each condition.values as conditionValue, index (index)}
 								<nav>
 									{#if schema[filter.type][condition.field] === 'boolean'}
-										<ComboBox
+										<Select
 											label="Value"
 											defaultValue={conditionValue as string}
 											options={[
@@ -275,7 +276,7 @@
 											}}
 										/>
 									{:else if Array.isArray(schema[filter.type][condition.field])}
-										<ComboBox
+										<Select
 											label="Value"
 											defaultValue={conditionValue as string}
 											options={(schema[filter.type][condition.field] as string[]).map((value) => {

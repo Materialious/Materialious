@@ -6,6 +6,9 @@
 	import NoResults from '#lib/components/NoResults.svelte';
 	import AuthorAvatar from '#lib/components/AuthorAvatar.svelte';
 	import { SvelteSet } from 'svelte/reactivity';
+	import { addToast } from '#lib/components/Toast.svelte';
+	import { subscriptionProviderLabel } from '#lib/subscriptionAccounts';
+	import type { SubscriptionProvider } from '#lib/accountProviders';
 
 	let { data } = $props();
 
@@ -30,14 +33,23 @@
 		}
 	}
 
+	function reportFailedAccounts(providers: Iterable<SubscriptionProvider>) {
+		for (const provider of new Set(providers)) {
+			const account = subscriptionProviderLabel(provider, $_);
+			addToast({
+				data: { text: $_('subscriptionAccounts.updateFailed', { account }), icon: 'error' }
+			});
+		}
+	}
+
 	async function unsubscribe(authorId: string) {
 		try {
-			await deleteUnsubscribe(authorId);
+			reportFailedAccounts(await deleteUnsubscribe(authorId));
 			subscriptions = subscriptions.filter((item) => {
 				return item.authorId !== authorId;
 			});
 		} catch {
-			// Continue regradless of error
+			addToast({ data: { text: $_('unsubscribeFailed'), icon: 'error' } });
 		}
 	}
 
@@ -71,6 +83,12 @@
 		const results = await Promise.allSettled(
 			selectedSubscriptions.map((sub) => deleteUnsubscribe(sub.authorId))
 		);
+		reportFailedAccounts(
+			results.flatMap((result) => (result.status === 'fulfilled' ? result.value : []))
+		);
+		if (results.some((result) => result.status === 'rejected')) {
+			addToast({ data: { text: $_('unsubscribeFailed'), icon: 'error' } });
+		}
 		const removedIds = new Set(
 			results.flatMap((result, index) =>
 				result.status === 'fulfilled' ? [selectedSubscriptions[index].authorId] : []

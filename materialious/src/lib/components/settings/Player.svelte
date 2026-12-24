@@ -4,6 +4,9 @@
 	import ISO6391 from 'iso-639-1';
 	import { _ } from '#lib/i18n/index';
 	import {
+		autoSleepEnabledStore,
+		autoSleepVideosStore,
+		autoSleepMinutesStore,
 		backendInUseStore,
 		interfaceWatchOnYouTubeButton,
 		playerAlwaysLoopStore,
@@ -34,6 +37,7 @@
 	import { isUnrestrictedPlatform } from '#lib/backend';
 	import { isAndroidTv } from '#lib/platform';
 	import ComboBox from '../ComboBox.svelte';
+	import Select from '../Select.svelte';
 
 	const canChooseLocal = $derived($backendInUseStore === 'ivg' && isUnrestrictedPlatform());
 	const playbackFallback = $derived.by(() => {
@@ -44,6 +48,13 @@
 		if ($playerYouTubeEmbedFallback) return 'localEmbed';
 		return $playerYouTubeJsFallback ? 'local' : 'disabled';
 	});
+
+	/** Reads a whole number of at least 0, and shows what was actually saved. */
+	function readLimit(event: Event & { currentTarget: HTMLInputElement }) {
+		const limit = Math.max(0, Math.floor(event.currentTarget.valueAsNumber || 0));
+		event.currentTarget.value = limit.toString();
+		return limit;
+	}
 
 	const languageNames = ISO6391.getAllCodes().map((code) =>
 		ISO6391.getName(code).toLocaleLowerCase()
@@ -87,7 +98,7 @@
 	onChange={(value) => playerDefaultSubtitleLanguage.set(value)}
 />
 
-<ComboBox
+<Select
 	label={$_('player.preferredQuality')}
 	defaultValue={$playerDefaultQualityStore}
 	onChange={(value) => playerDefaultQualityStore.set(value)}
@@ -105,7 +116,7 @@
 />
 
 {#if isAndroidTv()}
-	<ComboBox
+	<Select
 		label={$_('layout.player.videoCodecs')}
 		defaultValue={$playerAndroidTvAllowOtherCodecs ? 'auto' : 'h264'}
 		options={[
@@ -116,7 +127,7 @@
 	/>
 {/if}
 
-<ComboBox
+<Select
 	label={$_('layout.player.defaultPlaybackSpeed')}
 	defaultValue={$playerDefaultPlaybackSpeed.toString()}
 	options={playbackRates.map((rate) => {
@@ -128,7 +139,7 @@
 	onChange={(value) => playerDefaultPlaybackSpeed.set(Number(value))}
 />
 
-<ComboBox
+<Select
 	label={$_('layout.player.playbackFallback')}
 	defaultValue={playbackFallback}
 	options={[
@@ -421,3 +432,42 @@
 		</label>
 	</nav>
 </div>
+
+<div class="field no-margin">
+	<nav class="no-padding">
+		<div class="max">
+			<div>{$_('layout.player.autoSleep')}</div>
+		</div>
+		<label class="switch" tabindex="0">
+			<input type="checkbox" bind:checked={$autoSleepEnabledStore} role="switch" />
+			<span></span>
+		</label>
+	</nav>
+</div>
+
+{#if $autoSleepEnabledStore}
+	<div class="field label surface-container-highest">
+		<input
+			id="auto-sleep-videos"
+			type="number"
+			min="0"
+			step="1"
+			inputmode="numeric"
+			value={$autoSleepVideosStore}
+			onchange={(event) => autoSleepVideosStore.set(readLimit(event))}
+		/>
+		<label for="auto-sleep-videos">{$_('layout.player.autoSleepVideos')}</label>
+	</div>
+	<div class="field label surface-container-highest">
+		<input
+			id="auto-sleep-minutes"
+			type="number"
+			min="0"
+			step="1"
+			inputmode="numeric"
+			value={$autoSleepMinutesStore}
+			onchange={(event) => autoSleepMinutesStore.set(readLimit(event))}
+		/>
+		<label for="auto-sleep-minutes">{$_('layout.player.autoSleepMinutes')}</label>
+	</div>
+{/if}

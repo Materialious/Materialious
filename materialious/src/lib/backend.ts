@@ -1,11 +1,23 @@
 import { get } from 'svelte/store';
 import { Capacitor } from '@capacitor/core';
+import {
+	isLoginForInstance,
+	resolveFeedSource,
+	resolveSubscriptionAccounts,
+	type FeedSource,
+	type SubscriptionAccounts,
+	type SubscriptionProvider
+} from './accountProviders';
 import { isOwnBackend } from './shared';
 import {
 	authTokenStore,
 	backendInUseStore,
+	invidiousAuthStore,
+	invidiousInstanceStore,
+	localFeedSourceStore,
 	materialiousBackendStore,
-	rawMasterKeyStore
+	rawMasterKeyStore,
+	subscriptionTargetStore
 } from './store';
 import { ensureNoTrailingSlash } from './utils';
 
@@ -47,4 +59,30 @@ export function remoteMaterialiousSupported(): boolean {
 
 export function isYTBackend(): boolean {
 	return get(backendInUseStore) === 'yt' && isUnrestrictedPlatform();
+}
+
+export function isInvidiousAccountActive(): boolean {
+	return isLoginForInstance(get(invidiousAuthStore), get(invidiousInstanceStore));
+}
+
+export function getSubscriptionAccounts(): SubscriptionAccounts {
+	return resolveSubscriptionAccounts({
+		youtubeEngine: isYTBackend(),
+		materialious: isMaterialiousAccountActive(),
+		invidious: isInvidiousAccountActive(),
+		target: get(subscriptionTargetStore)
+	});
+}
+
+/** Where the subscription list, subscribed state and feed come from. */
+export function getSubscriptionProvider(): SubscriptionProvider {
+	return getSubscriptionAccounts().main;
+}
+
+export function getFeedSource(): FeedSource {
+	return resolveFeedSource({
+		youtubeEngine: isYTBackend(),
+		canReachYouTube: isUnrestrictedPlatform(),
+		source: get(localFeedSourceStore)
+	});
 }

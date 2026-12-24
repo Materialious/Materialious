@@ -308,6 +308,11 @@
 		box-shadow: var(--elevate2);
 	}
 
+	/* Not an outline, as in global.css: BeerCSS makes the options inside inherit it. */
+	:global(.amoled) .search-panel {
+		border: 1px solid var(--outline-variant);
+	}
+
 	/* Matches PopupItem. */
 	.option {
 		display: flex;

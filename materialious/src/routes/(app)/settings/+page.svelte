@@ -1,11 +1,12 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import { _ } from '#lib/i18n/index';
 	import { getNextFocus } from '@bbc/tv-lrud-spatial';
 	import { keyCodeMap, isAndroidTv } from '#lib/utils';
-	import { materialiousBackendStore, rawMasterKeyStore } from '#lib/store';
+	import { invidiousAuthStore, materialiousBackendStore, rawMasterKeyStore } from '#lib/store';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { scannedTransferCode } from '#lib/deviceTransfer/scannedCode';
 	import {
 		getSettingsTabs,
 		getTabLabel,
@@ -24,7 +25,18 @@
 		tabs = updateAccountTabs(tabs);
 	});
 
+	invidiousAuthStore.subscribe(() => {
+		tabs = updateAccountTabs(tabs);
+	});
+
 	let activeTab: SettingsTabCategories = $state('interface');
+
+	// Subscribed before the transfer tab mounts and takes the code.
+	onDestroy(
+		scannedTransferCode.subscribe((code) => {
+			if (code) activeTab = 'transfer';
+		})
+	);
 
 	let settingsContainer: HTMLElement | undefined = $state();
 

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { getSearch } from '#lib/api/index';
-	import PageLoading from '#lib/components/PageLoading.svelte';
+	import GridSkeleton from '#lib/components/skeleton/GridSkeleton.svelte';
 	import { searchCacheStore } from '#lib/store';
 	import { _ } from '#lib/i18n/index';
 	import InfiniteLoading, { type InfiniteEvent } from '#lib/components/InfiniteLoading.svelte';
@@ -170,7 +170,7 @@
 {#if $searchCacheStore[data.searchStoreId]}
 	<ItemsList items={$searchCacheStore[data.searchStoreId]} bind:multipleActions showActionButton={false} />
 {:else}
-	<PageLoading />
+	<GridSkeleton />
 {/if}
 
 <InfiniteLoading on:infinite={loadMore} />

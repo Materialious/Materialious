@@ -1,6 +1,7 @@
 import sodium from 'libsodium-wrappers-sumo';
 import { get } from 'svelte/store';
 import { authTokenStore, rawMasterKeyStore } from '#lib/store';
+import { normalizeCode } from '#lib/shared/code.ts';
 import { backendFetch } from './request';
 import type { Solution, Challenge } from 'altcha-lib/types';
 
@@ -15,14 +16,6 @@ export type QuickConnectCredentials = {
 	masterKey: string;
 	username?: string;
 };
-
-export function normalizeQuickConnectCode(code: string): string {
-	return code
-		.toUpperCase()
-		.replace(/[^0-9A-Z]/g, '')
-		.replace(/[IL]/g, '1')
-		.replace(/O/g, '0');
-}
 
 export async function createQuickConnectSession(): Promise<{
 	code: string;
@@ -41,7 +34,7 @@ export async function getQuickConnectStatus(
 	code: string
 ): Promise<{ status: QuickConnectStatus; receiverPublicKey?: string | null } | null> {
 	const resp = await backendFetch(
-		`/api/user/quickConnect/${encodeURIComponent(normalizeQuickConnectCode(code))}`
+		`/api/user/quickConnect/${encodeURIComponent(normalizeCode(code))}`
 	);
 	if (!resp.ok) return null;
 
@@ -49,12 +42,9 @@ export async function getQuickConnectStatus(
 }
 
 export async function cancelQuickConnectSession(code: string): Promise<void> {
-	await backendFetch(
-		`/api/user/quickConnect/${encodeURIComponent(normalizeQuickConnectCode(code))}`,
-		{
-			method: 'DELETE'
-		}
-	).catch(() => {
+	await backendFetch(`/api/user/quickConnect/${encodeURIComponent(normalizeCode(code))}`, {
+		method: 'DELETE'
+	}).catch(() => {
 		// Session will expire on its own.
 	});
 }
@@ -99,7 +89,7 @@ export async function sendQuickConnectCredentials(
 	);
 
 	const resp = await backendFetch(
-		`/api/user/quickConnect/${encodeURIComponent(normalizeQuickConnectCode(code))}/credentials`,
+		`/api/user/quickConnect/${encodeURIComponent(normalizeCode(code))}/credentials`,
 		{
 			method: 'POST',
 			body: JSON.stringify({ cipher: sodium.to_base64(cipher) })
@@ -122,7 +112,7 @@ export async function registerQuickConnectReceiver(
 	const keypair = sodium.crypto_box_keypair();
 
 	const resp = await backendFetch(
-		`/api/user/quickConnect/${encodeURIComponent(normalizeQuickConnectCode(code))}/receiver`,
+		`/api/user/quickConnect/${encodeURIComponent(normalizeCode(code))}/receiver`,
 		{
 			method: 'POST',
 			body: JSON.stringify({
@@ -150,7 +140,7 @@ export async function registerQuickConnectReceiver(
 
 export async function fetchQuickConnectCredentials(code: string): Promise<string | null> {
 	const resp = await backendFetch(
-		`/api/user/quickConnect/${encodeURIComponent(normalizeQuickConnectCode(code))}/credentials`
+		`/api/user/quickConnect/${encodeURIComponent(normalizeCode(code))}/credentials`
 	);
 	if (!resp.ok) return null;
 

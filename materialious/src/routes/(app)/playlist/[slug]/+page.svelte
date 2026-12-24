@@ -7,13 +7,14 @@
 	import { _ } from '#lib/i18n/index';
 	import ItemsList from '#lib/components/layout/ItemsList.svelte';
 	import { isMaterialiousPlaylist } from '#lib/api/backend/playlist';
+	import { isLocalPlaylist } from '#lib/api/local/playlist';
 	import Share from '#lib/components/Share.svelte';
 	import PlaylistManager from '#lib/components/PlaylistManager.svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import type { VideoWatchHistory } from '#lib/api/model';
 	import { getWatchHistory } from '#lib/api/index';
-	import PageLoading from '#lib/components/PageLoading.svelte';
+	import PlaylistSkeleton from '#lib/components/skeleton/PlaylistSkeleton.svelte';
 
 	let { data = $bindable() }: { data: any } = $props();
 	let loaded = $state(false);
@@ -52,7 +53,7 @@
 </script>
 
 {#if !loaded}
-	<PageLoading />
+	<PlaylistSkeleton />
 {:else}
 	<article class="border padding">
 		{#if playlist.videos.length > 0}
@@ -114,7 +115,7 @@
 						<i>checklist</i><span class="m l">Bulk actions</span>
 					</button>
 				{/if}
-				{#if !isMaterialiousPlaylist(slug)}
+				{#if !isMaterialiousPlaylist(slug) && !isLocalPlaylist(slug)}
 					<Share
 						iconOnly={false}
 						shares={[

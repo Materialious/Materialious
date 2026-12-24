@@ -8,6 +8,7 @@ import {
 	playerPlaylistHistory,
 	playerState,
 	takeNextQueuedVideo,
+	videoQueueStore,
 	playlistSettingsStore
 } from '#lib/store';
 import { goto } from '$app/navigation';
@@ -36,6 +37,25 @@ export function goToPreviousVideo(playlistId: string | null) {
 		goto(resolveWatchPath(previousVideos[1], playlistId ?? undefined));
 		delete previousVideos[1];
 	}
+}
+
+/** Whether goToNextVideo() would find something to play. */
+export async function hasNextVideo(video: VideoPlay, playlistId: string | null): Promise<boolean> {
+	if (get(videoQueueStore).length > 0) return true;
+
+	if (!playlistId) {
+		return (
+			get(playerAutoplayNextByDefaultStore) &&
+			video.recommendedVideos.some((recommended) => !isItemFiltered(recommended))
+		);
+	}
+
+	const { videos } = await loadEntirePlaylist(playlistId);
+	const settings = get(playlistSettingsStore)[playlistId];
+	if (settings?.shuffle || settings?.loop) return videos.length > 0;
+
+	const currentIndex = videos.findIndex((value) => value.videoId === video.videoId);
+	return currentIndex !== -1 && currentIndex + 1 < videos.length;
 }
 
 export async function goToNextVideo(video: VideoPlay, playlistId: string | null) {

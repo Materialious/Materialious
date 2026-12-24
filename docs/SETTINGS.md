@@ -47,6 +47,7 @@ change to the defaults.
   - [Theatre mode by default](#theatre-mode-by-default)
   - [Fit screen by default](#fit-screen-by-default)
   - [Autoplay next by default](#autoplay-next-by-default)
+  - [Automatic sleep timer](#automatic-sleep-timer)
   - [Default video quality](#default-video-quality)
   - [Default playback speed](#default-playback-speed)
   - [Default language](#default-language)
@@ -97,7 +98,8 @@ Sets the theme color using a hexadecimal value.
 
 ### AMOLED
 
-Uses a pure black theme in dark mode. Disabled by default.
+Uses the AMOLED preset in dark mode: pure black surfaces with outlined buttons, cards
+and menus. It keeps the accent from `themeColor`. Disabled by default.
 
 ```json
 {"amoledTheme": true}
@@ -143,6 +145,14 @@ Shows search suggestions as you type. Enabled by default.
 | --- | --- | --- |
 | `searchHistoryEnabled` | `false` | Saves past queries and suggests them while searching. |
 | `watchHistoryEnabled` | `true` | Records watched videos and shows them in History. |
+| `invidiousHistoryEnabled` | `true` | Also sends watched videos to Invidious when logged in to it. Needs `watchHistoryEnabled`. |
+
+### Subscriptions
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `subscriptionTarget` | `"all"` | Where subscriptions are saved when using Invidious: every logged-in account (`"all"`), or only `"invidious"`, `"materialious"` or this device (`"local"`). An account that isn't logged in falls back to `"all"`. |
+| `localFeedSource` | `"invidious"` | Where subscription videos come from when using Invidious without its own feed: the instance (`"invidious"`) or YouTube RSS (`"youtube"`). RSS needs the apps, a Materialious backend or the browser companion. |
 
 ### Region
 
@@ -281,6 +291,23 @@ queue is empty. Disabled by default.
 
 ```json
 {"autoplayNextByDefault": true}
+```
+
+### Automatic sleep timer
+
+Pauses playback and asks whether you're still watching after a period without any mouse, touch,
+keyboard, remote or media key activity. Disabled by default. Changing video yourself also counts as
+activity, and it waits while a manual sleep timer is running.
+
+- `autoSleepVideos` pauses before the next video once this many have autoplayed in a row from the
+  queue, a playlist or recommendations. Defaults to `3`.
+- `autoSleepMinutes` pauses after this many minutes of inactivity, even partway through a video.
+  Defaults to `120`.
+
+Set either limit to `0` to turn it off.
+
+```json
+{"autoSleepEnabled": true, "autoSleepVideos": 3, "autoSleepMinutes": 120}
 ```
 
 ### Default video quality
@@ -510,9 +537,9 @@ Full. Their effects depend on the selected backend and client platform.
 | `backendInUse` | `"ivg"` | Selects Invidious (`"ivg"`) or the experimental YouTube backend (`"yt"`). |
 | `invidiousInstance` | Deployment's Invidious URL, if set | Sets the base URL of the Invidious instance. For the static image, use `VITE_DEFAULT_INVIDIOUS_INSTANCE`. |
 | `engineFallbacks` | `[]` | Selects operations to handle with YouTube.js when using Invidious on supported clients. |
-| `engineMaxConcurrentChannels` | `4` | Limits concurrent channel refreshes for the YouTube subscriptions feed, from `1` to `4`. |
-| `engineCooldownYT` | `6` | Sets how many hours to wait before refreshing a channel in the YouTube subscriptions feed. |
-| `engineCullYT` | `500` | Sets how many videos to retain in the YouTube subscriptions feed. |
+| `engineMaxConcurrentChannels` | `4` | Limits concurrent channel refreshes for the local subscriptions feed, from `1` to `4`. |
+| `engineCooldownYT` | `6` | Sets how many hours to wait before refreshing a channel in the local subscriptions feed. |
+| `engineCullYT` | `500` | Sets how many videos to retain in the local subscriptions feed. |
 
 `engineFallbacks` takes an array containing any of `"Channel"`, `"ChannelContent"`, `"Comments"`,
 `"ResolveUrl"`, `"Search"`, `"SearchSuggestions"`, `"Video"`, and `"Playlist"`.

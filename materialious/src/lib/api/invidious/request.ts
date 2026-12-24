@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { getUserLocale } from '#lib/i18n/index';
+import { isLoginForInstance } from '#lib/accountProviders';
 import { normalizeContentRegion } from '#lib/regions';
 import {
 	interfacePreserveTranslation,
@@ -69,7 +70,7 @@ export async function fetchErrorHandle(response: Response): Promise<Response> {
 
 export function buildAuthHeaders(): { headers: Record<string, string> } {
 	const auth = get(invidiousAuthStore);
-	if (auth?.instance && auth.instance !== get(invidiousInstanceStore)?.replace(/\/$/, '')) {
+	if (auth && !isLoginForInstance(auth, get(invidiousInstanceStore))) {
 		return { headers: {} };
 	}
 	const authToken = auth?.token ?? '';

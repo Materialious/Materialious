@@ -12,17 +12,17 @@
 	import { isAndroidTv } from '#lib/utils';
 	import ui from 'beercss';
 	import { App } from '@capacitor/app';
-	import { goto } from '$app/navigation';
+	import { afterNavigate, goto, replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import '#lib/css/global.css';
 	import 'beercss';
 	import 'material-dynamic-colors';
 
 	import {
+		amoledActiveStore,
 		clearThemeColors,
 		setAmoledTheme,
 		setStatusBarColor,
-		setTheme,
 		setThemeColors
 	} from '#lib/theme/index';
 
@@ -38,6 +38,11 @@
 	} from '#lib/externalSettings/index';
 	import { configBackend, loadTvBackendConfig } from '#lib/api/backend/index';
 	import { configBackendCache } from '#lib/stores/backend';
+	import { isTransferLink, parseTransferInput, transferLinkHost } from '#lib/deviceTransfer/code';
+	import {
+		scannedTransferCode,
+		readTransferCodeFromAddress
+	} from '#lib/deviceTransfer/scannedCode';
 	import { isOwnBackend } from '#lib/shared/index';
 	import Update from '#lib/components/settings/Update.svelte';
 	import { isDesktopUpdateBuild, isTvUpdateBuild } from '#lib/updater';
@@ -65,6 +70,8 @@
 	themeColorStore.subscribe(async (hex) => {
 		if (!hex || Object.keys($interfaceAdvancedThemingStore).length > 0) return;
 		await ui('theme', hex);
+		if (Object.keys($interfaceAdvancedThemingStore).length > 0) return;
+		setAmoledTheme();
 	});
 
 	interfaceAdvancedThemingStore.subscribe(async (colors) => {
@@ -87,10 +94,13 @@
 		await setStatusBarColor();
 	});
 
+	amoledActiveStore.subscribe((active) => {
+		document.documentElement.classList.toggle('amoled', active);
+	});
+
 	darkModeStore.subscribe(async () => {
 		if (Object.keys($interfaceAdvancedThemingStore).length > 0) return;
 
-		setTheme();
 		setAmoledTheme();
 
 		await setStatusBarColor();
@@ -109,6 +119,13 @@
 
 	App.addListener('appUrlOpen', (data) => {
 		const url = new URL(data.url);
+
+		// Copy data from the device whose QR code was scanned
+		if (url.protocol === 'materialious-auth:' && url.host === transferLinkHost) {
+			scannedTransferCode.set(parseTransferInput(url.hash));
+			if (isAndroidTv()) goto(resolve('/(app)/settings'));
+			return;
+		}
 
 		// Handle youtube deeplinks
 		if (url.protocol !== 'materialious-auth:') {
@@ -190,6 +207,23 @@
 			typeof window !== 'undefined' &&
 			!window.materialiousCompanionFetch
 	);
+
+	// A reload or later navigation must not use the code again.
+	function removeTransferCodeFromAddress() {
+		if (isTransferLink(window.location.hash))
+			replaceState(window.location.pathname + window.location.search, {});
+	}
+	afterNavigate(removeTransferCodeFromAddress);
+
+	// Opening a transfer link in a tab that already shows Materialious only changes the hash.
+	onMount(() => {
+		const onHashChange = () => {
+			readTransferCodeFromAddress();
+			removeTransferCodeFromAddress();
+		};
+		window.addEventListener('hashchange', onHashChange);
+		return () => window.removeEventListener('hashchange', onHashChange);
+	});
 </script>
 
 <svelte:head>

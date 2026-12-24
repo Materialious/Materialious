@@ -3,7 +3,13 @@
 	import { get, type Readable } from 'svelte/store';
 	import { _ } from '#lib/i18n/index';
 	import { isMaterialiousAccountActive, isYTBackend } from '#lib/backend';
-	import { addPlaylistVideo, postPersonalPlaylist, invalidatePersonalPlaylists } from '#lib/api';
+	import {
+		addPlaylistVideo,
+		postPersonalPlaylist,
+		invalidatePersonalPlaylists,
+		type PlaylistProvider
+	} from '#lib/api';
+	import { getPersonalPlaylistsLocal, getPlaylistLocal } from '#lib/api/local/playlist';
 	import {
 		authTokenStore,
 		backendInUseStore,
@@ -27,13 +33,16 @@
 				? !!$configBackendCache?.internalAuth
 				: isMaterialiousAccountActive())
 	);
-	let provider = $derived<'materialious' | 'invidious'>(
-		materialiousAvailable ? 'materialious' : 'invidious'
-	);
 	let invidiousAvailable = $derived(
 		($backendInUseStore !== 'yt' || !isYTBackend()) &&
 			!!$invidiousAuthStore &&
 			!!$invidiousInstanceStore
+	);
+	let privateProvider = $derived<PlaylistProvider>(
+		materialiousAvailable ? 'materialious' : 'local'
+	);
+	let provider = $derived<PlaylistProvider>(
+		!materialiousAvailable && invidiousAvailable ? 'invidious' : privateProvider
 	);
 	let busy = $state(false);
 	let reading = $state(false);
@@ -90,15 +99,8 @@
 		}
 	}
 
-	async function startImport(
-		playlists: ImportedPlaylist[],
-		destination: 'materialious' | 'invidious'
-	) {
+	async function startImport(playlists: ImportedPlaylist[], destination: PlaylistProvider) {
 		if (busy || disposed || !playlists.length) return;
-		if (destination === 'materialious' ? !materialiousAvailable : !invidiousAvailable) {
-			addToast({ data: { text: $_('playlistImport.signIn'), icon: 'error' } });
-			return;
-		}
 		const account = accountStores.map((store) => get(store));
 		const activeController = new AbortController();
 		controller = activeController;
@@ -150,9 +152,12 @@
 		controller = activeController;
 		busy = true;
 		try {
-			exportPlaylists = await (destination === 'materialious'
-				? getPersonalPlaylistsBackend({ signal: activeController.signal })
-				: getPersonalPlaylistsInvidious({ signal: activeController.signal }));
+			const { signal } = activeController;
+			exportPlaylists = await {
+				materialious: () => getPersonalPlaylistsBackend({ signal }),
+				invidious: () => getPersonalPlaylistsInvidious({ signal }),
+				local: getPersonalPlaylistsLocal
+			}[destination]();
 			if (disposed || activeController.signal.aborted) return;
 			if (!exportPlaylists.length) {
 				addToast({ data: { text: $_('player.noPlaylists') } });
@@ -178,7 +183,11 @@
 		exportDialog?.close();
 		addToast({ id: importToastId, data: { text: $_('playlistExport.exporting') }, closeDelay: 0 });
 		try {
-			const loadPage = destination === 'materialious' ? getPlaylistBackend : getPlaylistInvidious;
+			const loadPage = {
+				materialious: getPlaylistBackend,
+				invidious: getPlaylistInvidious,
+				local: getPlaylistLocal
+			}[destination];
 			const csv = await playlistToYouTubeCsv((page) =>
 				loadPage(playlist.playlistId, page, { signal: activeController.signal })
 			);
@@ -199,41 +208,33 @@
 <h3>{$_('pages.playlists')}</h3>
 <p>{$_('playlistImport.supported')}</p>
 
-{#if materialiousAvailable || invidiousAvailable}
+{#if invidiousAvailable}
 	<div class="field label border">
 		<select id="playlist-import-provider" bind:value={provider} disabled={busy || reading}>
-			<option value="materialious" disabled={!materialiousAvailable}>Materialious</option>
-			<option value="invidious" disabled={!invidiousAvailable}>Invidious</option>
+			<option value={privateProvider}>
+				{materialiousAvailable ? 'Materialious' : $_('playlist.thisDevice')}
+			</option>
+			<option value="invidious">Invidious</option>
 		</select>
 		<label for="playlist-import-provider">{$_('playlist.storage')}</label>
 	</div>
 	<div class="space"></div>
-	<label class="button surface-container-highest">
-		<i>attach_file</i>
-		<span>{$_('playlistImport.selectFiles')}</span>
-		<input
-			type="file"
-			accept=".csv,.json,.db"
-			multiple
-			disabled={busy ||
-				reading ||
-				(provider === 'materialious' ? !materialiousAvailable : !invidiousAvailable)}
-			onchange={selectFiles}
-		/>
-	</label>
-	<div class="space"></div>
-	<button
-		class="surface-container-highest"
-		onclick={chooseExportPlaylist}
-		disabled={busy ||
-			reading ||
-			(provider === 'materialious' ? !materialiousAvailable : !invidiousAvailable)}
-	>
-		<i>file_export</i><span>{$_('playlistExport.title')}</span>
-	</button>
-{:else}
-	<p>{$_('playlistImport.signIn')}</p>
 {/if}
+<label class="button surface-container-highest">
+	<i>attach_file</i>
+	<span>{$_('playlistImport.selectFiles')}</span>
+	<input
+		type="file"
+		accept=".csv,.json,.db"
+		multiple
+		disabled={busy || reading}
+		onchange={selectFiles}
+	/>
+</label>
+<div class="space"></div>
+<button class="surface-container-highest" onclick={chooseExportPlaylist} disabled={busy || reading}>
+	<i>file_export</i><span>{$_('playlistExport.title')}</span>
+</button>
 
 <dialog bind:this={exportDialog} class="padding" aria-labelledby="playlist-export-title">
 	<h6 id="playlist-export-title">{$_('playlistExport.title')}</h6>

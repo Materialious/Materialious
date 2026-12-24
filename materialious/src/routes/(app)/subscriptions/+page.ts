@@ -1,7 +1,6 @@
 import { getFeed } from '#lib/api/index';
 import type { PlaylistPageVideo, Video, VideoBase } from '#lib/api/model';
 import { localDb } from '#lib/dexie';
-import { authProtected } from '#lib/auth';
 import { feedCacheStore, feedLoadingStore } from '#lib/store';
 import { isAndroidTv } from '#lib/utils';
 import { error } from '@sveltejs/kit';
@@ -41,8 +40,6 @@ export async function _fetchSubscriptionVideos(maxResults: number, fetchOptions?
 }
 
 export async function load() {
-	authProtected();
-
 	if (isAndroidTv() && get(feedCacheStore).subscription !== undefined) {
 		return { refreshCachedFeed: true };
 	}

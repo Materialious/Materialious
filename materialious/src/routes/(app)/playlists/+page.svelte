@@ -2,27 +2,31 @@
 	import {
 		deletePersonalPlaylist,
 		getPersonalPlaylists,
-		postPersonalPlaylist
+		postPersonalPlaylist,
+		type PlaylistProvider
 	} from '#lib/api/index';
 	import ContentColumn from '#lib/components/layout/ContentColumn.svelte';
 	import PlaylistThumbnail from '#lib/components/thumbnail/PlaylistThumbnail.svelte';
 	import ui from 'beercss';
 	import { isMaterialiousAccountActive, isYTBackend } from '#lib/backend';
 	import { invidiousAuthStore, rawMasterKeyStore } from '#lib/store';
-	import { isMaterialiousPlaylist } from '#lib/api/backend/playlist';
+	import { playlistProviderLabel } from '#lib/playlistProvider';
 	import { _ } from '#lib/i18n/index';
 
 	let { data } = $props();
 
 	let playlists = $state(data);
 
-	let provider = $state<'materialious' | 'invidious'>(
-		isMaterialiousAccountActive() ? 'materialious' : 'invidious'
-	);
 	let saving = $state(false);
 	let failure = $state('');
 	let materialiousAvailable = $derived(!!$rawMasterKeyStore && isMaterialiousAccountActive());
 	let invidiousAvailable = $derived(!!$invidiousAuthStore && !isYTBackend());
+	let privateProvider = $derived<PlaylistProvider>(
+		materialiousAvailable ? 'materialious' : 'local'
+	);
+	let provider = $derived<PlaylistProvider>(
+		!materialiousAvailable && invidiousAvailable ? 'invidious' : privateProvider
+	);
 	let playlistPrivacy: 'public' | 'private' | 'unlisted' = 'public';
 	let playlistTitle: string = $state('');
 
@@ -48,7 +52,7 @@
 		try {
 			await postPersonalPlaylist(
 				playlistTitle.trim(),
-				provider === 'materialious' ? 'private' : playlistPrivacy,
+				provider === 'invidious' ? playlistPrivacy : 'private',
 				{},
 				provider
 			);
@@ -74,9 +78,7 @@
 					{/key}
 
 					<nav class="right-align padding">
-						<span class="max small-text"
-							>{isMaterialiousPlaylist(playlist.playlistId) ? 'Materialious' : 'Invidious'}</span
-						>
+						<span class="max small-text">{playlistProviderLabel(playlist.playlistId, $_)}</span>
 						<button
 							onclick={async () => await removePlaylistItem(playlist.playlistId)}
 							class="tertiary"
@@ -105,11 +107,13 @@
 			await createPlaylist();
 		}}
 	>
-		{#if materialiousAvailable}
+		{#if invidiousAvailable}
 			<div class="field label border">
 				<select id="playlist-provider" bind:value={provider}>
-					<option value="materialious">Materialious</option>
-					{#if invidiousAvailable}<option value="invidious">Invidious</option>{/if}
+					<option value={privateProvider}>
+						{materialiousAvailable ? 'Materialious' : $_('playlist.thisDevice')}
+					</option>
+					<option value="invidious">Invidious</option>
 				</select>
 				<label for="playlist-provider">{$_('playlist.storage')}</label>
 			</div>
@@ -127,6 +131,8 @@
 		</div>
 		{#if provider === 'materialious'}
 			<p>{$_('playlist.encryptedPrivate')}</p>
+		{:else if provider === 'local'}
+			<p>{$_('playlist.localPrivate')}</p>
 		{:else}
 			<div class="field middle-align">
 				<nav>
@@ -148,13 +154,7 @@
 		{#if failure}<p role="alert" class="error-text">{failure}</p>{/if}
 		<nav class="right-align">
 			<button type="button" onclick={() => ui('#create-playlist')}>{$_('cancel')}</button>
-			<button
-				type="submit"
-				disabled={saving ||
-					!playlistTitle.trim() ||
-					(provider === 'materialious' ? !materialiousAvailable : !invidiousAvailable)}
-				>{$_('create')}</button
-			>
+			<button type="submit" disabled={saving || !playlistTitle.trim()}>{$_('create')}</button>
 		</nav>
 	</form>
 </dialog>

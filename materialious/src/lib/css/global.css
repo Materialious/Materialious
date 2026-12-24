@@ -50,6 +50,24 @@ article {
 	border: 0.5px solid var(--primary);
 }
 
+/* AMOLED surfaces are nearly all black, so outlines set elements apart instead of fills.
+   :where() keeps these weaker than component styles, such as focus rings. */
+:where(.amoled) .surface-container-highest:not(.chip, .primary-border, article) {
+	box-shadow: inset 0 0 0 1px var(--outline-variant);
+}
+
+:where(.amoled)
+	:is(article, dialog, menu):not(
+		.border,
+		.primary-border,
+		.comment,
+		.video-placeholder,
+		.error-container
+	) {
+	outline: 1px solid var(--outline-variant);
+	outline-offset: -1px;
+}
+
 .thumbnail-corner {
 	padding: 0.1em 0.4em;
 }
@@ -153,6 +171,10 @@ menu {
 	border: none !important;
 }
 
+progress:not(.circle) {
+	background: var(--secondary-container);
+}
+
 .player-slider {
 	height: var(--player-timeline-height);
 	margin: 0 auto;
@@ -173,7 +195,7 @@ menu {
 }
 
 .volume-control > i {
-	color: white;
+	color: var(--on-surface);
 	font-size: 1.5rem;
 }
 
@@ -190,11 +212,10 @@ menu {
 
 .player-slider .range {
 	position: absolute;
-	background: var(--inverse-primary);
+	background: var(--primary);
 	inset: 0;
 	right: var(--percentage-inv);
 	border-radius: var(--player-border-radius);
-	opacity: 0.5;
 }
 
 .player-slider [data-melt-slider-thumb] {
@@ -210,7 +231,8 @@ menu {
 	transform: translate(-50%, -50%);
 }
 
-[data-melt-combobox-content] {
+[data-melt-combobox-content],
+[data-melt-select-content] {
 	background-color: var(--surface-container-high);
 	padding: 1rem;
 	font-size: 1rem;
@@ -219,7 +241,8 @@ menu {
 	max-height: 200px;
 }
 
-[data-melt-combobox-option] {
+[data-melt-combobox-option],
+[data-melt-select-option] {
 	padding: 0.25rem;
 	cursor: pointer;
 }

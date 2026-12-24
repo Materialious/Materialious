@@ -19,7 +19,7 @@ registerHooks({
 });
 
 const { presets } = await import('../src/lib/theme/presets/index.ts');
-const { contrast } = await import('../src/lib/theme/presets/shared.ts');
+const { contrast, isPresetApplied } = await import('../src/lib/theme/presets/shared.ts');
 
 const TEXT = 4.5;
 const NON_TEXT = 3;
@@ -82,3 +82,18 @@ for (const preset of presets) {
 		);
 	});
 }
+
+test('saved colors identify exactly the preset they came from', () => {
+	for (const preset of presets) {
+		const matches = presets.filter((other) => isPresetApplied(other, { ...preset.colors }));
+		assert.deepEqual(
+			matches.map((match) => match.id),
+			[preset.id]
+		);
+	}
+});
+
+test('no preset is active without saved colors or after changing one', () => {
+	assert.ok(!isPresetApplied(presets[0], {}));
+	assert.ok(!isPresetApplied(presets[0], { ...presets[0].colors, '--primary': '#123456' }));
+});

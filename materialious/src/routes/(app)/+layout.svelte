@@ -5,10 +5,11 @@
 	import { afterNavigate, goto } from '$app/navigation';
 
 	import { navigating, page } from '$app/state';
-	import { getFeed, notificationsMarkAsRead } from '#lib/api/index';
+	import { notificationsMarkAsRead } from '#lib/api/index';
+	import { getFeedInvidious } from '#lib/api/invidious/feed';
 	import type { Notification } from '#lib/api/model';
 	import Logo from '#lib/components/Logo.svelte';
-	import PageLoading from '#lib/components/PageLoading.svelte';
+	import RouteSkeleton from '#lib/components/skeleton/RouteSkeleton.svelte';
 	import Search from '#lib/components/Search.svelte';
 	import Settings from '#lib/components/settings/Settings.svelte';
 	import Thumbnail from '#lib/components/thumbnail/VideoThumbnail.svelte';
@@ -198,7 +199,8 @@
 			!isYTBackend();
 
 		try {
-			const feed = await getFeed(100, 1);
+			// Notifications belong to the Invidious account, wherever the feed comes from.
+			const feed = await getFeedInvidious(100, 1);
 			if (stillCurrent()) notifications = feed.notifications;
 		} catch (error) {
 			if (!stillCurrent()) return;
@@ -758,7 +760,7 @@
 		{/if}
 
 		{#await navigating.complete}
-			<PageLoading />
+			<RouteSkeleton routeId={navigating.to?.route.id} showPlayer={!$playerState || playerIsPip} />
 			<!-- eslint-disable-next-line  @typescript-eslint/no-unused-vars -->
 		{:then _}
 			{@render children?.()}

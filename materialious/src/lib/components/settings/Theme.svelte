@@ -1,11 +1,14 @@
 <script lang="ts">
 	import {
+		amoledActiveStore,
 		getDynamicTheme,
+		getGeneratedDarkTheme,
 		setAmoledTheme,
 		setThemeColor,
 		type ThemeColors,
 		type ThemeKey
 	} from '#lib/theme/index';
+	import { amoledColors } from '#lib/theme/amoled';
 	import ui from 'beercss';
 	import type { RgbaColor, HsvaColor, Colord } from 'colord';
 	import { _ } from '#lib/i18n/index';
@@ -22,7 +25,12 @@
 	import { isAndroidTv } from '#lib/utils';
 	import { onMount, tick } from 'svelte';
 	import { titleCase } from '#lib/letterCasing';
-	import { presets, type CustomPreset, type Preset } from '#lib/theme/presets/index';
+	import {
+		isPresetApplied,
+		presets,
+		type CustomPreset,
+		type Preset
+	} from '#lib/theme/presets/index';
 	import { parseThemeFile, serializeThemeFile } from '#lib/theme/themeFile';
 	import { downloadStringAsFile } from '#lib/download';
 	import { addToast } from '../Toast.svelte';
@@ -31,13 +39,35 @@
 	let colorPickerDebounce: ReturnType<typeof setTimeout>;
 
 	let currentThemeColors: ThemeColors | undefined = $state();
-	let activePresetId: Preset['id'] | undefined = $state();
+	let selectedPresetId: Preset['id'] | undefined = $state();
 	let nameDialogOpen = $state<'save' | 'export' | null>(null);
 	let themeName = $state('');
-	let allPresets = $derived([...$customThemesStore, ...presets]);
+	let generatedDarkColors: ThemeColors = $state({});
+
+	// AMOLED keeps the accent of the chosen theme color, so its colors aren't fixed like other presets.
+	let amoledPreset: Preset = $derived({
+		id: 'amoled',
+		family: 'AMOLED',
+		label: 'AMOLED',
+		dark: true,
+		colors: { ...generatedDarkColors, ...amoledColors }
+	});
+	let allPresets = $derived([amoledPreset, ...$customThemesStore, ...presets]);
+
+	// Worked out from the saved colors, so the active preset is still known after a reload.
+	let activePresetId = $derived.by(() => {
+		const matching = [...$customThemesStore, ...presets].filter(
+			(preset) =>
+				preset.dark === !!$darkModeStore && isPresetApplied(preset, $interfaceAdvancedThemingStore)
+		);
+		// Custom themes can share colors, so prefer the one that was clicked.
+		const match = matching.find((preset) => preset.id === selectedPresetId) ?? matching[0];
+		return match?.id ?? ($amoledActiveStore ? amoledPreset.id : undefined);
+	});
 
 	onMount(async () => {
 		currentThemeColors = await getDynamicTheme();
+		generatedDarkColors = await getGeneratedDarkTheme();
 	});
 
 	async function setThemeColors() {
@@ -56,7 +86,6 @@
 		},
 		propetyKey: ThemeKey
 	) {
-		activePresetId = undefined;
 		if (colorPickerDebounce) clearTimeout(colorPickerDebounce);
 
 		colorPickerDebounce = setTimeout(async () => {
@@ -72,7 +101,6 @@
 		hex: string | null;
 		color: Colord | null;
 	}) {
-		activePresetId = undefined;
 		if (!color.hex) return;
 		if (colorPickerDebounce) clearTimeout(colorPickerDebounce);
 
@@ -84,11 +112,11 @@
 
 			setAmoledTheme();
 			currentThemeColors = await getDynamicTheme();
+			generatedDarkColors = await getGeneratedDarkTheme();
 		}, 100);
 	}
 
 	async function toggleDarkMode() {
-		activePresetId = undefined;
 		const isDark = get(darkModeStore);
 
 		interfaceAdvancedThemingStore.set({});
@@ -104,18 +132,48 @@
 		currentThemeColors = await getDynamicTheme();
 	}
 
+	/** Drops any preset, going back to the BeerCSS theme generated from the theme color. */
+	async function useBaseTheme(amoled = false) {
+		selectedPresetId = undefined;
+		interfaceAdvancedThemingStore.set({});
+		interfaceAmoledTheme.set(amoled);
+		if (amoled) darkModeStore.set(true);
+
+		// The accent isn't generated while a preset is in use.
+		const themeColor = get(themeColorStore);
+		if (themeColor) await ui('theme', themeColor);
+		setAmoledTheme();
+
+		currentThemeColors = await getDynamicTheme();
+		generatedDarkColors = await getGeneratedDarkTheme();
+	}
+
 	async function applyPreset(preset: Preset | CustomPreset) {
-		activePresetId = preset.id;
+		if (preset.id === amoledPreset.id) {
+			await useBaseTheme(true);
+			return;
+		}
+
+		selectedPresetId = preset.id;
 
 		ui('mode', preset.dark ? 'dark' : 'light');
 		darkModeStore.set(preset.dark);
 		interfaceAdvancedThemingStore.set(preset.colors);
+		interfaceAmoledTheme.set(false);
 
 		if ('borderRadius' in preset) {
 			interfaceBorderRadiusStore.set(preset.borderRadius);
 		}
 
 		await setThemeColors();
+	}
+
+	async function togglePreset(preset: Preset | CustomPreset) {
+		if (preset.id === activePresetId) {
+			await useBaseTheme();
+		} else {
+			await applyPreset(preset);
+		}
 	}
 
 	function getCurrentThemeColors(): ThemeColors {
@@ -135,7 +193,7 @@
 		};
 
 		customThemesStore.set([preset, ...get(customThemesStore)]);
-		activePresetId = preset.id;
+		selectedPresetId = preset.id;
 
 		addToast({
 			data: {
@@ -216,10 +274,6 @@
 
 	function deleteCustomPreset(preset: CustomPreset) {
 		customThemesStore.set(get(customThemesStore).filter((p) => p.id !== preset.id));
-
-		if (activePresetId === preset.id) {
-			activePresetId = undefined;
-		}
 	}
 </script>
 
@@ -255,7 +309,8 @@
 
 <div class="space"></div>
 
-{#if $darkModeStore}
+<!-- Presets aren't shown on Android TV, so AMOLED gets its own switch there. -->
+{#if isAndroidTv() && $darkModeStore}
 	<div class="field no-margin">
 		<nav class="no-padding">
 			<div class="max">
@@ -264,13 +319,8 @@
 			<label class="switch" tabindex="0">
 				<input
 					type="checkbox"
-					checked={$interfaceAmoledTheme}
-					onchange={async (event) => {
-						activePresetId = undefined;
-						interfaceAdvancedThemingStore.set({});
-						interfaceAmoledTheme.set(event.currentTarget.checked);
-						await setThemeColors();
-					}}
+					checked={$amoledActiveStore}
+					onchange={(event) => useBaseTheme(event.currentTarget.checked)}
 					role="switch"
 				/>
 				<span></span>
@@ -401,9 +451,10 @@
 			<div class="s6 m3 l3">
 				<div class="preset-card">
 					<button
-						onclick={() => applyPreset(preset)}
+						onclick={() => togglePreset(preset)}
+						aria-pressed={activePresetId === preset.id}
 						class="surface-container-highest preset-button"
-						class:primary-border={activePresetId == preset.id}
+						class:primary-border={activePresetId === preset.id}
 						style="width: 100%;box-sizing:border-box;"
 					>
 						<div

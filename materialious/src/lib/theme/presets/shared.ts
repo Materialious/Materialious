@@ -139,3 +139,13 @@ export function buildTheme(seed: MaterialSeed, dark: boolean): ThemeColors {
 		'--surface-container-highest': seed.surfaceHigh
 	};
 }
+
+/** Whether saved theme colors are the preset's, ignoring keys that weren't saved. */
+export function isPresetApplied(preset: Preset, colors: ThemeColors): boolean {
+	if (!colors['--surface'] || !colors['--primary']) return false;
+
+	return (Object.keys(preset.colors) as (keyof ThemeColors)[]).every((key) => {
+		const saved = colors[key]?.trim().toLowerCase();
+		return !saved || saved === preset.colors[key]?.trim().toLowerCase();
+	});
+}

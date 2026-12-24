@@ -19,10 +19,10 @@
 	import 'material-dynamic-colors';
 
 	import {
+		amoledActiveStore,
 		clearThemeColors,
 		setAmoledTheme,
 		setStatusBarColor,
-		setTheme,
 		setThemeColors
 	} from '#lib/theme/index';
 
@@ -70,6 +70,8 @@
 	themeColorStore.subscribe(async (hex) => {
 		if (!hex || Object.keys($interfaceAdvancedThemingStore).length > 0) return;
 		await ui('theme', hex);
+		if (Object.keys($interfaceAdvancedThemingStore).length > 0) return;
+		setAmoledTheme();
 	});
 
 	interfaceAdvancedThemingStore.subscribe(async (colors) => {
@@ -92,10 +94,13 @@
 		await setStatusBarColor();
 	});
 
+	amoledActiveStore.subscribe((active) => {
+		document.documentElement.classList.toggle('amoled', active);
+	});
+
 	darkModeStore.subscribe(async () => {
 		if (Object.keys($interfaceAdvancedThemingStore).length > 0) return;
 
-		setTheme();
 		setAmoledTheme();
 
 		await setStatusBarColor();

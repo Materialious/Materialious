@@ -1,8 +1,9 @@
 import { Capacitor, SystemBarType } from '@capacitor/core';
 import ui from 'beercss';
-import { get } from 'svelte/store';
+import { derived, get } from 'svelte/store';
 import { SystemBars, SystemBarsStyle } from '@capacitor/core';
-import { darkModeStore, interfaceAmoledTheme } from '../store';
+import { darkModeStore, interfaceAdvancedThemingStore, interfaceAmoledTheme } from '../store';
+import { amoledColors, hasAmoledSurfaces, upgradeLegacyAmoled } from './amoled';
 
 export type ThemeKey =
 	| '--primary'
@@ -44,6 +45,13 @@ export type ThemeKey =
 
 export type ThemeColors = Partial<Record<ThemeKey, string>>;
 
+/** Whether AMOLED is on screen, including custom themes saved from it. */
+export const amoledActiveStore = derived(
+	[darkModeStore, interfaceAmoledTheme, interfaceAdvancedThemingStore],
+	([isDark, isAmoled, colors]) =>
+		!!isDark && (Object.keys(colors).length > 0 ? hasAmoledSurfaces(colors) : isAmoled)
+);
+
 export async function getDynamicTheme(mode?: string): Promise<ThemeColors> {
 	const givenSettings = await ui('theme');
 
@@ -62,6 +70,19 @@ export async function getDynamicTheme(mode?: string): Promise<ThemeColors> {
 	return themeVars;
 }
 
+/** The dark colors generated from the theme color, even while other colors are applied. */
+export async function getGeneratedDarkTheme(): Promise<ThemeColors> {
+	const generated = await ui('theme');
+	if (typeof generated !== 'object') return {};
+
+	return Object.fromEntries(
+		generated.dark
+			.split(';')
+			.filter(Boolean)
+			.map((declaration) => declaration.split(':').map((part) => part.trim()))
+	);
+}
+
 export async function setStatusBarColor() {
 	if (Capacitor.getPlatform() !== 'android') return;
 	await SystemBars.setStyle({
@@ -76,23 +97,11 @@ export async function setStatusBarColor() {
 }
 
 export function setAmoledTheme() {
-	const isAmoled = get(interfaceAmoledTheme);
-	const isDark = get(darkModeStore);
+	// Restores the colors generated from the theme color, which AMOLED is layered on top of.
+	setTheme();
 
-	if (isAmoled && isDark) {
-		const rootVars: ThemeKey[] = [
-			'--surface-container',
-			'--surface',
-			'--surface-container-lowest',
-			'--surface-container-low',
-			'--surface-container-high',
-			'--surface-container-highest'
-		];
-		rootVars.forEach((varName) => {
-			setThemeColor(varName, '#000');
-		});
-	} else {
-		setTheme();
+	if (get(interfaceAmoledTheme) && get(darkModeStore)) {
+		setThemeColors(amoledColors);
 	}
 }
 
@@ -117,7 +126,7 @@ export function setTheme() {
 }
 
 export function setThemeColors(theme: ThemeColors) {
-	for (const [themeKey, themeValue] of Object.entries(theme)) {
+	for (const [themeKey, themeValue] of Object.entries(upgradeLegacyAmoled(theme))) {
 		setThemeColor(themeKey as ThemeKey, themeValue.trim());
 	}
 }

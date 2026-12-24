@@ -98,7 +98,8 @@ Sets the theme color using a hexadecimal value.
 
 ### AMOLED
 
-Uses a pure black theme in dark mode. Disabled by default.
+Uses the AMOLED preset in dark mode: pure black surfaces with outlined buttons, cards
+and menus. It keeps the accent from `themeColor`. Disabled by default.
 
 ```json
 {"amoledTheme": true}

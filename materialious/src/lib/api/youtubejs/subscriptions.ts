@@ -23,6 +23,8 @@ const FEED_OWNER_KEY = 'materialiousFeedOwner';
 type QueuedRequest = { channelId: string; resolve: (success: boolean) => void };
 
 let refreshPromise: Promise<void> | null = null;
+// Raised to discard fetches for a previous account or source.
+let feedGeneration = 0;
 let activeRequests = 0;
 let nextRequestAt = 0;
 let queueTimer: ReturnType<typeof setTimeout> | null = null;
@@ -79,6 +81,14 @@ export function resumeChannelRSS(channelId: string) {
 	unsubscribedChannels.delete(channelId);
 }
 
+/** Drop queued fetches and ignore the results of running ones. */
+function cancelPendingFetches() {
+	feedGeneration++;
+	refreshPromise = null;
+	pendingChannels.clear();
+	for (const request of requestQueue.splice(0)) request.resolve(false);
+}
+
 function pumpQueue() {
 	if (queueTimer || requestQueue.length === 0) return;
 	if (globalRetryAt() > Date.now()) {
@@ -119,7 +129,12 @@ function retryAfter(response: Response): number {
 	return Number.isFinite(seconds) ? Date.now() + seconds * 1000 : Date.parse(value) || 0;
 }
 
-async function markFetchFailure(channelId: string, retryKey: string, response?: Response) {
+async function markFetchFailure(
+	channelId: string,
+	retryKey: string,
+	generation: number,
+	response?: Response
+) {
 	if (unsubscribedChannels.has(channelId)) return;
 	const rateLimited = response?.status === 403 || response?.status === 429;
 	await localDb.transaction('rw', localDb.channelFetchState, async () => {
@@ -132,6 +147,7 @@ async function markFetchFailure(channelId: string, retryKey: string, response?: 
 			response ? retryAfter(response) : 0
 		);
 		if (rateLimited) setGlobalRetryAt(retryKey, retryAt);
+		if (generation !== feedGeneration) return;
 		await localDb.channelFetchState.put({
 			channelId,
 			lastFetch: existing?.lastFetch ?? new Date(0),
@@ -201,7 +217,9 @@ export function parseChannelRSS(channelId: string): Promise<boolean> {
 		pumpQueue();
 	});
 	pendingChannels.set(channelId, request);
-	void request.then(() => pendingChannels.delete(channelId));
+	void request.then(() => {
+		if (pendingChannels.get(channelId) === request) pendingChannels.delete(channelId);
+	});
 	return request;
 }
 
@@ -319,10 +337,12 @@ async function fetchYouTubeVideos(channelId: string): Promise<ChannelVideos> {
 
 async function fetchChannelRSS(channelId: string): Promise<boolean> {
 	if (unsubscribedChannels.has(channelId) || globalRetryAt() > Date.now()) return false;
+	const generation = feedGeneration;
 	const fetchState = await localDb.channelFetchState.get(channelId);
 	if (fetchState?.nextFetch && new Date(fetchState.nextFetch).getTime() > Date.now()) {
 		return false;
 	}
+	if (generation !== feedGeneration) return false;
 
 	// The source can change while the request is running.
 	const retryKey = globalRetryKey();
@@ -335,6 +355,7 @@ async function fetchChannelRSS(channelId: string): Promise<boolean> {
 		await markFetchFailure(
 			channelId,
 			retryKey,
+			generation,
 			error instanceof ChannelFetchError ? error.response : undefined
 		);
 		return false;
@@ -348,7 +369,7 @@ async function fetchChannelRSS(channelId: string): Promise<boolean> {
 		localDb.channelFetchState,
 		localDb.subscriptionFeed,
 		async () => {
-			if (unsubscribedChannels.has(channelId)) return;
+			if (generation !== feedGeneration || unsubscribedChannels.has(channelId)) return;
 			if (videos.length) await localDb.subscriptionFeed.bulkPut(videos);
 			await localDb.channelFetchState.put({ channelId, lastFetch: new Date(), failureCount: 0 });
 			// Only touches channels subscribed on this device; it never adds one.
@@ -362,11 +383,18 @@ async function fetchChannelRSS(channelId: string): Promise<boolean> {
 }
 
 export async function clearFeedYTjs() {
+	cancelPendingFetches();
 	await localDb.transaction('rw', localDb.subscriptionFeed, localDb.channelFetchState, async () => {
 		await localDb.subscriptionFeed.clear();
 		// Without this, channels would count as fresh and the feed would stay empty.
 		await localDb.channelFetchState.clear();
 	});
+}
+
+/** Fetch every channel again. Stored videos stay until then, in case the fetches fail. */
+export async function markFeedStale() {
+	cancelPendingFetches();
+	await localDb.channelFetchState.clear();
 }
 
 /** The stored feed belongs to one account; don't show it to another. */
@@ -407,17 +435,20 @@ async function getStaleSubscriptions(): Promise<string[]> {
 
 async function refreshStaleChannels(): Promise<void> {
 	if (globalRetryAt() > Date.now()) return;
+	const generation = feedGeneration;
 	const staleChannels = await getStaleSubscriptions();
+	if (generation !== feedGeneration) return;
 	await Promise.all(staleChannels.map((channelId) => parseChannelRSS(channelId)));
 }
 
 function ensureRefreshRunning(): Promise<void> {
 	if (!refreshPromise) {
-		refreshPromise = refreshStaleChannels()
+		const refresh = refreshStaleChannels()
 			.catch((error) => console.error('Failed to refresh subscriptions', error))
 			.finally(() => {
-				refreshPromise = null;
+				if (refreshPromise === refresh) refreshPromise = null;
 			});
+		refreshPromise = refresh;
 	}
 	return refreshPromise;
 }

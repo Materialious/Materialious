@@ -760,10 +760,7 @@
 		{/if}
 
 		{#await navigating.complete}
-			<RouteSkeleton
-				routeId={navigating.to?.route.id}
-				showPlayer={!$playerState || playerIsPip}
-			/>
+			<RouteSkeleton routeId={navigating.to?.route.id} showPlayer={!$playerState || playerIsPip} />
 			<!-- eslint-disable-next-line  @typescript-eslint/no-unused-vars -->
 		{:then _}
 			{@render children?.()}

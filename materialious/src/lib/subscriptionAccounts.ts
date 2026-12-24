@@ -3,7 +3,7 @@ import { page } from '$app/state';
 import { missingSubscriptions, type SubscriptionProvider } from './accountProviders';
 import { getSubscriptionsFrom, subscribeOn } from './api';
 import type { Subscription } from './api/model';
-import { clearFeedYTjs, refreshSubscriptionFeed } from './api/youtubejs/subscriptions';
+import { markFeedStale, refreshSubscriptionFeed } from './api/youtubejs/subscriptions';
 import { getSubscriptionProvider } from './backend';
 import { feedCacheStore } from './store';
 
@@ -74,8 +74,8 @@ export async function reloadSubscriptionFeed() {
 	if (page.route.id === '/(app)/subscriptions') await invalidateAll();
 }
 
-/** Stored videos would otherwise stay until each channel's cooldown ends. */
+/** Channels would otherwise wait for their cooldown before using a new source. */
 export async function refetchLocalFeed() {
-	await clearFeedYTjs();
+	await markFeedStale();
 	await reloadSubscriptionFeed();
 }

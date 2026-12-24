@@ -100,6 +100,8 @@ export function startTransfer(
 	onUpdate: (state: TransferState) => void
 ): TransferSession {
 	let ended = false;
+	let merged = false;
+	let write: Promise<void> | undefined;
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let leave = () => {};
 	let sendAccept = () => {};
@@ -108,7 +110,7 @@ export function startTransfer(
 
 	function expireAfter(milliseconds: number, reason: TransferFailure) {
 		clearTimeout(timer);
-		timer = setTimeout(() => end({ phase: 'failed', reason }), milliseconds);
+		timer = setTimeout(() => void interrupt(reason), milliseconds);
 	}
 
 	function end(state?: TransferState) {
@@ -120,6 +122,12 @@ export function startTransfer(
 	}
 
 	const fail = (reason: TransferFailure) => end({ phase: 'failed', reason });
+
+	/** Stop early, without claiming nothing changed if this device's write goes through. */
+	async function interrupt(reason: TransferFailure) {
+		await write?.catch(() => {});
+		fail(merged ? 'unconfirmed' : reason);
+	}
 
 	async function connect() {
 		// Browsers only offer encryption to secure pages.
@@ -159,14 +167,13 @@ export function startTransfer(
 		let accepted = false;
 		let otherAccepted = false;
 		let sending = false;
-		let merged = false;
 		let otherMerged = false;
 
 		const send = <T>(
 			action: { send: (data: T, options: { target: string }) => Promise<void> },
 			data: T
 		) => {
-			if (peer) action.send(data, { target: peer }).catch(() => fail('left'));
+			if (peer) action.send(data, { target: peer }).catch(() => interrupt('left'));
 		};
 		const fromPeer =
 			<T>(handler: (data: T) => void | Promise<void>) =>
@@ -226,14 +233,18 @@ export function startTransfer(
 		dataAction.onMessage(
 			fromPeer(async (payload) => {
 				// The other device can't push data here before this one agrees.
-				if (!accepted || !other || merged) return;
+				if (!accepted || !other || write) return;
 				const result = parseTransferPayload(payload);
 				if ('error' in result) {
 					sendCancel();
 					return fail(result.error);
 				}
-				await applyTransferData(result.data, own.historyEnabled && other.historyEnabled);
-				merged = true;
+				write = applyTransferData(result.data, own.historyEnabled && other.historyEnabled).then(
+					() => {
+						merged = true;
+					}
+				);
+				await write;
 				invalidatePersonalPlaylists();
 				refreshSubscriptionFeed(result.data.subscriptions.map(({ channelId }) => channelId));
 				send(doneAction, true);
@@ -246,10 +257,10 @@ export function startTransfer(
 				finishWhenMerged();
 			})
 		);
-		cancelAction.onMessage(fromPeer(() => fail(merged ? 'unconfirmed' : 'declined')));
+		cancelAction.onMessage(fromPeer(() => interrupt('declined')));
 
 		room.onPeerLeave(({ peerId }) => {
-			if (peerId === peer) fail(merged ? 'unconfirmed' : 'left');
+			if (peerId === peer) void interrupt('left');
 		});
 		room.onError(({ code: error }) => {
 			if (error === 'room-full') fail('used');

@@ -4,7 +4,8 @@
 	import { keyCodeMap } from '#lib/utils';
 	import { _ } from '#lib/i18n/index';
 	import { playbackRates } from '#lib/player/index';
-	import { activeCaptionTrack } from '#lib/store';
+	import { parseRgbColor, subtitleSizeOptions } from '#lib/player/captions';
+	import { activeCaptionTrack, defaultSubtitleSettings, subtitleSettings } from '#lib/store';
 	import { selectTextTrack, setTextTrackVisibility } from '../ClosedCaptions.svelte';
 	import type { VideoPlay } from '#lib/api/model';
 	import { tick } from 'svelte';
@@ -20,7 +21,13 @@
 		video: VideoPlay;
 	} = $props();
 
-	type View = 'root' | 'quality' | 'speed' | 'subtitles';
+	type View = 'root' | 'quality' | 'speed' | 'subtitles' | 'customize' | 'fontSize';
+
+	// Views not listed here go back to the root.
+	const parentViews: Partial<Record<View, View>> = {
+		customize: 'subtitles',
+		fontSize: 'customize'
+	};
 
 	let view = $state<View>('root');
 	let panel: HTMLElement | undefined = $state();
@@ -59,7 +66,11 @@
 				? $_('player.controls.playbackSpeed')
 				: view === 'subtitles'
 					? $_('player.controls.subtitles')
-					: $_('layout.settings')
+					: view === 'customize'
+						? $_('layout.customize')
+						: view === 'fontSize'
+							? $_('player.controls.fontSize')
+							: $_('layout.settings')
 	);
 
 	const qualityValue = $derived(
@@ -74,6 +85,15 @@
 		video.captions.find((track) => track.url === $activeCaptionTrack)?.label ??
 			$_('player.controls.off')
 	);
+
+	const fontSizeValue = $derived(
+		subtitleSizeOptions.find((option) => option.value === $subtitleSettings.fontSize)?.label ?? ''
+	);
+
+	const backgroundOn = $derived(($subtitleSettings.backgroundOpacity ?? 0.8) > 0);
+
+	// Restored when the background is turned back on, so a custom opacity isn't lost.
+	let lastBackgroundOpacity = defaultSubtitleSettings.backgroundOpacity;
 
 	// Shrinks the video into a card (see :global rules below) while the panel is open.
 	$effect(() => {
@@ -98,7 +118,7 @@
 	export function back(): boolean {
 		if (view === 'root') return false;
 		const previous = view;
-		view = 'root';
+		view = parentViews[previous] ?? 'root';
 		focusRow(`[data-view="${previous}"]`);
 		return true;
 	}
@@ -143,6 +163,24 @@
 		if (language === null) setTextTrackVisibility(false);
 		else selectTextTrack(language);
 		back();
+	}
+
+	// Stays on the list so sizes can be compared against the video beside it.
+	function selectFontSize(fontSize: number) {
+		subtitleSettings.update((settings) => ({ ...settings, fontSize }));
+	}
+
+	function toggleBackground() {
+		if (backgroundOn) {
+			lastBackgroundOpacity =
+				$subtitleSettings.backgroundOpacity ?? defaultSubtitleSettings.backgroundOpacity;
+		}
+		const backgroundOpacity = backgroundOn ? 0 : lastBackgroundOpacity;
+		subtitleSettings.update((settings) => ({
+			...settings,
+			backgroundOpacity,
+			backgroundColor: parseRgbColor(settings.backgroundColor, backgroundOpacity)
+		}));
 	}
 
 	// Focus the first row when the panel opens.
@@ -205,6 +243,10 @@
 					</button>
 				{/each}
 			{:else if view === 'subtitles'}
+				<button class="row" data-view="customize" onclick={() => open('customize')}>
+					<span>{$_('layout.customize')}</span>
+					<i>chevron_right</i>
+				</button>
 				<button
 					class="row"
 					class:selected={$activeCaptionTrack === null}
@@ -221,6 +263,34 @@
 					>
 						<span>{track.label}</span>
 						{#if $activeCaptionTrack === track.url}<i>check</i>{/if}
+					</button>
+				{/each}
+			{:else if view === 'customize'}
+				<button class="row" data-view="fontSize" onclick={() => open('fontSize')}>
+					<span class="text">
+						<span>{$_('player.controls.fontSize')}</span>
+						<span class="value">{fontSizeValue}</span>
+					</span>
+					<i>chevron_right</i>
+				</button>
+				<button class="row" aria-pressed={backgroundOn} onclick={toggleBackground}>
+					<span class="text">
+						<span>{$_('player.controls.background')}</span>
+						<span class="value">
+							{backgroundOn ? $_('player.controls.on') : $_('player.controls.off')}
+						</span>
+					</span>
+					<i>{backgroundOn ? 'toggle_on' : 'toggle_off'}</i>
+				</button>
+			{:else if view === 'fontSize'}
+				{#each subtitleSizeOptions as option (option.value)}
+					<button
+						class="row"
+						class:selected={$subtitleSettings.fontSize === option.value}
+						onclick={() => selectFontSize(option.value)}
+					>
+						<span>{option.label}</span>
+						{#if $subtitleSettings.fontSize === option.value}<i>check</i>{/if}
 					</button>
 				{/each}
 			{/if}

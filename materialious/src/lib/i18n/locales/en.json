@@ -267,6 +267,7 @@
 			"loadingCaptions": "Loading captions",
 			"textColor": "Text color",
 			"bgColor": "Background color",
+			"background": "Background",
 			"alignment": "Alignment",
 			"opacity": "Opacity",
 			"subtitleOffset": "Subtitle timing",

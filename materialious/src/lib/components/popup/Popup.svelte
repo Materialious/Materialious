@@ -8,6 +8,8 @@
 	import type { Snippet } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { _ } from '#lib/i18n/index';
+	import { isAndroidTv } from '#lib/platform';
+	import { swipeToClose } from './swipeToClose';
 
 	let {
 		title,
@@ -17,6 +19,7 @@
 		children,
 		footer
 	}: {
+		/** Not shown, only announced by screen readers. */
 		title: string;
 		width?: string;
 		/** Shows a back button, for popups with nested views. */
@@ -26,16 +29,23 @@
 		footer?: Snippet;
 	} = $props();
 
-	const titleId = $props.id();
 	const mobile = new MediaQuery(MOBILE_QUERY);
 
 	let dialog: HTMLDialogElement | undefined = $state();
 	let anchor: HTMLElement | undefined = $state();
 	let isOpen = $state(false);
+	let swiping = $state(false);
 	let position = $state('');
 	let pressedOutside = false;
 
 	const anchored = $derived(anchor !== undefined && !mobile.current);
+	const canSwipe = $derived(mobile.current && !isAndroidTv());
+
+	const swipe = swipeToClose({
+		handle: '.popup-grab',
+		onSwiping: (value) => (swiping = value),
+		onClose: close
+	});
 
 	/** Opens next to `anchorElement` on desktop, or centered without one. Always a bottom sheet on mobile. */
 	export function show(anchorElement?: HTMLElement) {
@@ -112,33 +122,48 @@
 <!-- Keys stay in the popup: player shortcuts would seek while using a slider, and Escape leaves the page. -->
 <dialog
 	bind:this={dialog}
-	class={['popup surface-container', { bottom: mobile.current, anchored }]}
+	class={['popup surface-container', { bottom: mobile.current, anchored, swiping }]}
 	style={position}
 	style:--popup-width={width}
 	tabindex="-1"
-	aria-labelledby={titleId}
+	aria-label={title}
 	onpointerdown={(event) => (pressedOutside = isOutside(event))}
 	{onclick}
 	{onclose}
 	onkeydown={(event) => event.stopPropagation()}
+	{@attach isOpen && canSwipe && swipe}
 >
 	{#if isOpen}
-		<nav class="no-wrap popup-header">
-			{#if onBack}
-				<button
-					type="button"
-					class="circle transparent"
-					aria-label={$_('player.controls.back')}
-					onclick={onBack}
-				>
-					<i>arrow_back</i>
-				</button>
+		<div class={['popup-grab', { swipeable: canSwipe }]}>
+			{#if canSwipe}
+				<div class="popup-handle"></div>
 			{/if}
-			<h6 id={titleId} class="max small no-margin">{title}</h6>
-			<button type="button" class="circle transparent" aria-label={$_('cancel')} onclick={close}>
-				<i>close</i>
-			</button>
-		</nav>
+			{#if onBack || !canSwipe}
+				<nav class="no-wrap popup-header">
+					{#if onBack}
+						<button
+							type="button"
+							class="circle transparent"
+							aria-label={$_('player.controls.back')}
+							onclick={onBack}
+						>
+							<i>arrow_back</i>
+						</button>
+					{/if}
+					<div class="max"></div>
+					{#if !canSwipe}
+						<button
+							type="button"
+							class="circle transparent"
+							aria-label={$_('cancel')}
+							onclick={close}
+						>
+							<i>close</i>
+						</button>
+					{/if}
+				</nav>
+			{/if}
+		</div>
 
 		<div class="popup-body">
 			{@render children()}
@@ -203,14 +228,43 @@
 		border-end-end-radius: 0 !important;
 	}
 
-	.popup-header {
-		flex: none;
-		gap: 0.5rem;
-		padding: 0.5rem 0.5rem 0.5rem 1rem;
+	.popup.bottom[open] {
+		transform: translateY(max(0px, var(--swipe-distance-y, 0px)));
 	}
 
-	.popup-header:has(> button:first-child) {
-		padding-inline-start: 0.5rem;
+	/* The sheet has to stay under the finger rather than ease towards it. */
+	.popup.swiping {
+		transition: none;
+	}
+
+	.popup-grab {
+		flex: none;
+		border-radius: 0;
+	}
+
+	.popup-grab.swipeable {
+		/* Leaves enough room around the handle to grab it. */
+		padding-block: 1rem;
+		touch-action: none;
+		user-select: none;
+	}
+
+	.popup-handle {
+		inline-size: 2rem;
+		block-size: 0.25rem;
+		margin: 0 auto;
+		border-radius: 0.125rem;
+		background: var(--on-surface-variant);
+		opacity: 0.4;
+	}
+
+	.popup-header {
+		gap: 0.5rem;
+		padding: 0.5rem;
+	}
+
+	.popup-grab.swipeable > .popup-header {
+		padding-block: 0;
 	}
 
 	.popup-body {

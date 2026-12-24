@@ -145,6 +145,14 @@ Shows search suggestions as you type. Enabled by default.
 | --- | --- | --- |
 | `searchHistoryEnabled` | `false` | Saves past queries and suggests them while searching. |
 | `watchHistoryEnabled` | `true` | Records watched videos and shows them in History. |
+| `invidiousHistoryEnabled` | `true` | Also sends watched videos to Invidious when logged in to it. Needs `watchHistoryEnabled`. |
+
+### Subscriptions
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `subscriptionTarget` | `"all"` | Where subscriptions are saved when using Invidious: every logged-in account (`"all"`), or only `"invidious"`, `"materialious"` or this device (`"local"`). An account that isn't logged in falls back to `"all"`. |
+| `localFeedSource` | `"invidious"` | Where subscription videos come from when using Invidious without its own feed: the instance (`"invidious"`) or YouTube RSS (`"youtube"`). RSS needs the apps, a Materialious backend or the browser companion. |
 
 ### Region
 
@@ -529,9 +537,9 @@ Full. Their effects depend on the selected backend and client platform.
 | `backendInUse` | `"ivg"` | Selects Invidious (`"ivg"`) or the experimental YouTube backend (`"yt"`). |
 | `invidiousInstance` | Deployment's Invidious URL, if set | Sets the base URL of the Invidious instance. For the static image, use `VITE_DEFAULT_INVIDIOUS_INSTANCE`. |
 | `engineFallbacks` | `[]` | Selects operations to handle with YouTube.js when using Invidious on supported clients. |
-| `engineMaxConcurrentChannels` | `4` | Limits concurrent channel refreshes for the YouTube subscriptions feed, from `1` to `4`. |
-| `engineCooldownYT` | `6` | Sets how many hours to wait before refreshing a channel in the YouTube subscriptions feed. |
-| `engineCullYT` | `500` | Sets how many videos to retain in the YouTube subscriptions feed. |
+| `engineMaxConcurrentChannels` | `4` | Limits concurrent channel refreshes for the local subscriptions feed, from `1` to `4`. |
+| `engineCooldownYT` | `6` | Sets how many hours to wait before refreshing a channel in the local subscriptions feed. |
+| `engineCullYT` | `500` | Sets how many videos to retain in the local subscriptions feed. |
 
 `engineFallbacks` takes an array containing any of `"Channel"`, `"ChannelContent"`, `"Comments"`,
 `"ResolveUrl"`, `"Search"`, `"SearchSuggestions"`, `"Video"`, and `"Playlist"`.

@@ -10,6 +10,7 @@
 	import { Clipboard } from '@capacitor/clipboard';
 	import { loadSettingsFromFile, settingsToJson } from '#lib/externalSettings/index';
 	import { downloadStringAsFile } from '#lib/download';
+	import { subscriptionProviderLabel } from '#lib/subscriptionAccounts';
 	import PlaylistImport from './PlaylistImport.svelte';
 
 	async function importInvidiousSubs() {
@@ -84,7 +85,7 @@
 			});
 
 			try {
-				await importSubscriptionsFromFile(files[0]);
+				const failures = await importSubscriptionsFromFile(files[0]);
 
 				toaster.removeToast('importing-toast');
 
@@ -93,6 +94,17 @@
 						text: $_('layout.export.importingCompleted')
 					}
 				});
+				for (const [provider, count] of failures) {
+					addToast({
+						data: {
+							text: $_('subscriptionAccounts.importFailed', {
+								count,
+								account: subscriptionProviderLabel(provider, $_)
+							}),
+							icon: 'error'
+						}
+					});
+				}
 			} catch (errorMsg) {
 				toaster.removeToast('importing-toast');
 

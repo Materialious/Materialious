@@ -10,6 +10,8 @@
 	import { Avatar } from 'melt/builders';
 	import { mergeAttrs } from 'melt';
 	import { addToast } from '#lib/components/Toast.svelte';
+	import { subscriptionProviderLabel } from '#lib/subscriptionAccounts';
+	import type { SubscriptionProvider } from '#lib/accountProviders';
 
 	let {
 		channel,
@@ -32,14 +34,23 @@
 		favoritedChannel = (await favoriteChannelItem.count()) > 0;
 	});
 
+	function reportFailedAccounts(providers: SubscriptionProvider[]) {
+		for (const provider of providers) {
+			const account = subscriptionProviderLabel(provider, $_);
+			addToast({
+				data: { text: $_('subscriptionAccounts.updateFailed', { account }), icon: 'error' }
+			});
+		}
+	}
+
 	async function toggleSubscribed() {
 		if (subscribed) {
-			deleteUnsubscribe(channel.authorId).catch(() => {
+			deleteUnsubscribe(channel.authorId).then(reportFailedAccounts, () => {
 				subscribed = true;
 				addToast({ data: { text: $_('unsubscribeFailed'), icon: 'error' } });
 			});
 		} else {
-			postSubscribe(channel.authorId, channel.author).catch(() => {
+			postSubscribe(channel.authorId, channel.author).then(reportFailedAccounts, () => {
 				subscribed = false;
 				addToast({ data: { text: $_('subscribeFailed'), icon: 'error' } });
 			});

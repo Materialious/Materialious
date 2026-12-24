@@ -7,7 +7,7 @@
 	import { isOwnBackend } from '#lib/shared/index';
 	import { addToast } from '#lib/components/Toast.svelte';
 	import { _ } from '#lib/i18n/index';
-	import { materialiousBackendStore, rawMasterKeyStore } from '#lib/store';
+	import { invidiousAuthStore, materialiousBackendStore, rawMasterKeyStore } from '#lib/store';
 	import { isMobile, keyCodeMap } from '#lib/utils';
 	import { getNextFocus } from '@bbc/tv-lrud-spatial';
 	import {
@@ -77,6 +77,10 @@
 	});
 
 	materialiousBackendStore.subscribe(() => {
+		tabs = updateAccountTabs(tabs);
+	});
+
+	invidiousAuthStore.subscribe(() => {
 		tabs = updateAccountTabs(tabs);
 	});
 </script>

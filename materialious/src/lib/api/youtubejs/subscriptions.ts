@@ -9,7 +9,7 @@ import {
 	engineMaxConcurrentChannelsStore,
 	invidiousInstanceStore
 } from '#lib/store';
-import { getSubscriptionProvider, isYTBackend } from '#lib/backend';
+import { getFeedSource, getSubscriptionProvider, isYTBackend } from '#lib/backend';
 import { getSubscriptionsBackend } from '../backend/subscriptions';
 import { getChannelContentInvidious } from '../invidious/channel';
 import { HTTPError } from '../invidious/request';
@@ -35,7 +35,7 @@ const feedUpdateListeners = new Set<() => void>();
 
 // Each source is limited separately, so a struggling instance doesn't hold back YouTube.
 function globalRetryKey(): string {
-	if (isYTBackend()) return GLOBAL_RETRY_KEY;
+	if (getFeedSource() === 'youtube') return GLOBAL_RETRY_KEY;
 	return `${GLOBAL_RETRY_KEY}:${get(invidiousInstanceStore)}`;
 }
 
@@ -187,6 +187,12 @@ export async function removeChannelFromFeed(authorId: string) {
 	notifyFeedUpdated();
 }
 
+/** Fetch a channel that was just subscribed to in an account. */
+export function fetchSubscribedChannel(authorId: string) {
+	resumeChannelRSS(authorId);
+	void parseChannelRSS(authorId);
+}
+
 export function parseChannelRSS(channelId: string): Promise<boolean> {
 	const pending = pendingChannels.get(channelId);
 	if (pending) return pending;
@@ -229,6 +235,15 @@ async function fetchInvidiousVideos(channelId: string): Promise<ChannelVideos> {
 	}
 }
 
+/** Loads thumbnails through the instance, as every other video on the Invidious engine does. */
+function instanceThumbnails(videoId: string): Thumbnail[] {
+	const base = `${get(invidiousInstanceStore)}/vi/${encodeURIComponent(videoId)}`;
+	return [
+		{ url: `${base}/mqdefault.jpg`, width: 320, height: 180 },
+		{ url: `${base}/maxres.jpg`, width: 1280, height: 720 }
+	];
+}
+
 async function fetchYouTubeVideos(channelId: string): Promise<ChannelVideos> {
 	let response: Response;
 	let responseText: string;
@@ -264,13 +279,16 @@ async function fetchYouTubeVideos(channelId: string): Promise<ChannelVideos> {
 		}
 		const description =
 			entry.getElementsByTagName('media:description')[0]?.textContent || 'No description available';
-		const videoThumbnails: Thumbnail[] = Array.from(
-			entry.getElementsByTagName('media:group')[0]?.getElementsByTagName('media:thumbnail') || []
-		).map((thumbElement) => ({
-			url: thumbElement.getAttribute('url') || '',
-			width: parseInt(thumbElement.getAttribute('width') || '0'),
-			height: parseInt(thumbElement.getAttribute('height') || '0')
-		}));
+		const videoThumbnails: Thumbnail[] = isYTBackend()
+			? Array.from(
+					entry.getElementsByTagName('media:group')[0]?.getElementsByTagName('media:thumbnail') ||
+						[]
+				).map((thumbElement) => ({
+					url: thumbElement.getAttribute('url') || '',
+					width: parseInt(thumbElement.getAttribute('width') || '0'),
+					height: parseInt(thumbElement.getAttribute('height') || '0')
+				}))
+			: instanceThumbnails(videoId);
 		const viewCountText =
 			entry.getElementsByTagName('media:statistics')[0]?.getAttribute('views') || '0';
 		const viewCount = parseInt(viewCountText) || 0;
@@ -306,11 +324,11 @@ async function fetchChannelRSS(channelId: string): Promise<boolean> {
 		return false;
 	}
 
-	// The engine can change while the request is running.
+	// The source can change while the request is running.
 	const retryKey = globalRetryKey();
 	let result: ChannelVideos;
 	try {
-		result = await (isYTBackend()
+		result = await (getFeedSource() === 'youtube'
 			? fetchYouTubeVideos(channelId)
 			: fetchInvidiousVideos(channelId));
 	} catch (error) {

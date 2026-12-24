@@ -3,7 +3,7 @@
 	import { _ } from '#lib/i18n/index';
 	import { getNextFocus } from '@bbc/tv-lrud-spatial';
 	import { keyCodeMap, isAndroidTv } from '#lib/utils';
-	import { materialiousBackendStore, rawMasterKeyStore } from '#lib/store';
+	import { invidiousAuthStore, materialiousBackendStore, rawMasterKeyStore } from '#lib/store';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { scannedTransferCode } from '#lib/deviceTransfer/scannedCode';
@@ -22,6 +22,10 @@
 	});
 
 	materialiousBackendStore.subscribe(() => {
+		tabs = updateAccountTabs(tabs);
+	});
+
+	invidiousAuthStore.subscribe(() => {
 		tabs = updateAccountTabs(tabs);
 	});
 

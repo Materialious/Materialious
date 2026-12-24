@@ -62,6 +62,9 @@ import {
 	interfaceSearchHistoryEnabled,
 	playerPreferredVolumeStore,
 	watchHistoryEnabledStore,
+	invidiousHistoryEnabledStore,
+	subscriptionTargetStore,
+	localFeedSourceStore,
 	filterContentUrlStore,
 	filterContentUrlAutoUpdateStore,
 	interfaceAdvancedThemingStore,
@@ -70,6 +73,7 @@ import {
 	interfaceMobileBackButtonStore,
 	subtitleSettings
 } from '#lib/store';
+import { feedSources, subscriptionTargets } from '#lib/accountProviders';
 import { isOwnBackend } from '#lib/shared/index';
 import { SUPPORTED_THEME_KEYS } from '#lib/shared/theme';
 
@@ -330,6 +334,21 @@ export const persistedStores: PersistedStore<any>[] = [
 		name: 'watchHistoryEnabled',
 		store: watchHistoryEnabledStore,
 		schema: zBoolean
+	},
+	{
+		name: 'invidiousHistoryEnabled',
+		store: invidiousHistoryEnabledStore,
+		schema: zBoolean
+	},
+	{
+		name: 'subscriptionTarget',
+		store: subscriptionTargetStore,
+		schema: z.enum(subscriptionTargets)
+	},
+	{
+		name: 'localFeedSource',
+		store: localFeedSourceStore,
+		schema: z.enum(feedSources)
 	},
 	{
 		name: 'filterContentUrl',

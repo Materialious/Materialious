@@ -11,6 +11,7 @@ import { getVideoYTjs, getVideoPageYTjs, continueVideoPlayerYTjs } from '#lib/ap
 import { get } from 'svelte/store';
 import {
 	invidiousAuthStore,
+	invidiousHistoryEnabledStore,
 	personalPlaylistsCacheStore,
 	playlistCacheStore,
 	playerYouTubeEmbedFallback,
@@ -38,11 +39,14 @@ import type {
 import { commentsSetDefaults, searchSetDefaults, useEngineFallback } from './misc';
 import { getSearchYTjs } from './youtubejs/search';
 import {
+	getSubscriptionAccounts,
 	getSubscriptionProvider,
+	isInvidiousAccountActive,
 	isMaterialiousAccountActive,
 	isUnrestrictedPlatform,
 	isYTBackend
 } from '#lib/backend';
+import type { SubscriptionProvider } from '#lib/accountProviders';
 import { getSearchSuggestionsYTjs } from './youtubejs/searchSuggestions';
 import { getResolveUrlYTjs } from './youtubejs/misc';
 import { getCommentsYTjs } from './youtubejs/comments';
@@ -50,6 +54,7 @@ import { getChannelContentYTjs, getChannelYTjs } from './youtubejs/channel';
 import {
 	amSubscribedYTjs,
 	deleteUnsubscribeYTjs,
+	fetchSubscribedChannel,
 	getFeedYTjs,
 	getSubscriptionsYTjs,
 	postSubscribeYTjs,
@@ -294,7 +299,14 @@ export async function notificationsMarkAsRead(fetchOptions: RequestInit = {}) {
 }
 
 export async function getSubscriptions(fetchOptions: RequestInit = {}): Promise<Subscription[]> {
-	switch (getSubscriptionProvider()) {
+	return getSubscriptionsFrom(getSubscriptionProvider(), fetchOptions);
+}
+
+export async function getSubscriptionsFrom(
+	provider: SubscriptionProvider,
+	fetchOptions: RequestInit = {}
+): Promise<Subscription[]> {
+	switch (provider) {
 		case 'invidious':
 			return getSubscriptionsInvidious(fetchOptions);
 		case 'materialious':
@@ -323,12 +335,12 @@ export async function amSubscribed(
 	}
 }
 
-export async function postSubscribe(
+export async function subscribeOn(
+	provider: SubscriptionProvider,
 	authorId: string,
 	authorName: string | undefined = undefined,
 	fetchOptions: RequestInit = {}
-) {
-	const provider = getSubscriptionProvider();
+): Promise<void> {
 	if (provider === 'invidious') return postSubscribeInvidious(authorId, fetchOptions);
 
 	const name = authorName || (await getChannel(authorId, fetchOptions)).author;
@@ -336,16 +348,51 @@ export async function postSubscribe(
 	return postSubscribeYTjs(authorId, name);
 }
 
-export async function deleteUnsubscribe(authorId: string, fetchOptions: RequestInit = {}) {
-	const provider = getSubscriptionProvider();
-	if (provider === 'invidious') return deleteUnsubscribeInvidious(authorId, fetchOptions);
+/** Runs on every mirror and returns the ones that failed. */
+async function updateMirrors(
+	mirrors: SubscriptionProvider[],
+	update: (provider: SubscriptionProvider) => Promise<void>
+): Promise<SubscriptionProvider[]> {
+	const results = await Promise.allSettled(mirrors.map(update));
+	return mirrors.filter((provider, index) => {
+		const result = results[index];
+		if (result.status === 'fulfilled') return false;
+		console.error(`Failed to update subscriptions on ${provider}`, result.reason);
+		return true;
+	});
+}
 
-	if (provider === 'materialious') {
-		deleteUnsubscribeBackend(authorId);
-		return removeChannelFromFeed(authorId);
-	}
+/** Throws if the main account fails. Returns any other accounts that couldn't be updated. */
+export async function postSubscribe(
+	authorId: string,
+	authorName: string | undefined = undefined,
+	fetchOptions: RequestInit = {}
+): Promise<SubscriptionProvider[]> {
+	const { main, mirrors } = getSubscriptionAccounts();
+	await subscribeOn(main, authorId, authorName, fetchOptions);
+	if (main === 'materialious') fetchSubscribedChannel(authorId);
 
-	return deleteUnsubscribeYTjs(authorId);
+	return updateMirrors(mirrors, (provider) =>
+		subscribeOn(provider, authorId, authorName, fetchOptions)
+	);
+}
+
+/** Throws if the main account fails. Returns any other accounts that couldn't be updated. */
+export async function deleteUnsubscribe(
+	authorId: string,
+	fetchOptions: RequestInit = {}
+): Promise<SubscriptionProvider[]> {
+	const unsubscribeFrom = async (provider: SubscriptionProvider): Promise<void> => {
+		if (provider === 'invidious') return deleteUnsubscribeInvidious(authorId, fetchOptions);
+		if (provider === 'materialious') return deleteUnsubscribeBackend(authorId);
+		return deleteUnsubscribeYTjs(authorId);
+	};
+
+	const { main, mirrors } = getSubscriptionAccounts();
+	await unsubscribeFrom(main);
+	if (main === 'materialious') await removeChannelFromFeed(authorId);
+
+	return updateMirrors(mirrors, unsubscribeFrom);
 }
 
 export async function getWatchHistory(
@@ -424,11 +471,14 @@ export async function updateWatchHistory(
 ) {
 	if (!get(watchHistoryEnabledStore)) return;
 
+	if (get(invidiousHistoryEnabledStore) && isInvidiousAccountActive()) {
+		// Progress is saved repeatedly, and the main copy is kept below.
+		postHistoryInvidious(videoId, fetchOptions).catch(() => {});
+	}
+
 	if (isMaterialiousAccountActive()) {
 		return updateWatchHistoryBackend(videoId, progress);
 	}
-
-	if (get(invidiousAuthStore)) postHistoryInvidious(videoId, fetchOptions);
 
 	await localDb.watchHistory.update(videoId, { progress, watched: new Date() });
 }

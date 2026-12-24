@@ -143,15 +143,18 @@
 					{#if onBack}
 						<button
 							type="button"
-							class="circle transparent"
+							class={canSwipe ? 'max surface-container-highest no-margin' : 'circle transparent'}
 							aria-label={$_('player.controls.back')}
 							onclick={onBack}
 						>
 							<i>arrow_back</i>
+							{#if canSwipe}
+								<span>{$_('player.controls.back')}</span>
+							{/if}
 						</button>
 					{/if}
-					<div class="max"></div>
 					{#if !canSwipe}
+						<div class="max"></div>
 						<button
 							type="button"
 							class="circle transparent"
@@ -264,7 +267,8 @@
 	}
 
 	.popup-grab.swipeable > .popup-header {
-		padding-block: 0;
+		/* Lines the back button up with the popup's content. */
+		padding: 1rem 1rem 0;
 	}
 
 	.popup-body {

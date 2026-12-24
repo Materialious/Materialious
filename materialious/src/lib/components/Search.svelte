@@ -1,283 +1,352 @@
 <script lang="ts">
-	import { bindAction } from '#lib/keybinds';
-	import { createEventDispatcher, onMount, tick } from 'svelte';
+	import { onMount } from 'svelte';
+	import { getSearchSuggestions } from '#lib/api/index';
 	import { _ } from '#lib/i18n/index';
-	import { getSearchSuggestions } from '../api';
+	import { combosFor, comboFromEvent } from '#lib/keybindCombo';
+	import { bindAction } from '#lib/keybinds';
+	import { goToSearch } from '#lib/search';
 	import {
 		interfaceSearchHistoryEnabled,
 		interfaceSearchSuggestionsStore,
-		searchHistoryStore
-	} from '../store';
-	import { goToSearch } from '#lib/search';
-	import { page } from '$app/state';
+		keybindStore,
+		searchHistoryStore,
+		searchQueryStore
+	} from '#lib/store';
 
 	let {
 		autoFocus = false,
-		suggestionsForSearch = $bindable([])
+		onCancel
 	}: {
 		autoFocus?: boolean;
-		suggestionsForSearch?: string[];
+		/** Shows a back button, for search bars that can be dismissed. */
+		onCancel?: () => void;
 	} = $props();
 
-	const dispatch = createEventDispatcher();
-	let search: string = $derived(page.params.searchQuery ?? '');
-	let selectedSuggestionIndex: number = $state(-1);
+	const listId = $props.id();
 
-	let showSearchBox = $state(false);
-	let searchBoxEl: HTMLInputElement;
-	let searchEl: HTMLInputElement | undefined = $state();
+	let form: HTMLFormElement;
+	let input: HTMLInputElement;
+	let isOpen = $state(false);
+	let selectedIndex = $state(-1);
+	let suggestions: string[] = $state.raw([]);
 
-	$effect(() => {
-		search = page.params.searchQuery ?? '';
+	const options = $derived.by(() => {
+		if ($interfaceSearchSuggestionsStore && suggestions.length > 0) return suggestions;
+		return $interfaceSearchHistoryEnabled ? $searchHistoryStore : [];
 	});
+	const showPanel = $derived(isOpen && options.length > 0);
 
 	let debounceTimer: ReturnType<typeof setTimeout>;
 	let suggestionRequest = 0;
-	function debouncedSearch(event: any) {
-		if (!$interfaceSearchSuggestionsStore) return;
 
-		const request = ++suggestionRequest;
-		const value = event.target.value;
-		if (debounceTimer) clearTimeout(debounceTimer);
+	function cancelSuggestions() {
+		clearTimeout(debounceTimer);
+		suggestionRequest++;
+	}
+
+	function updateSuggestions() {
+		cancelSuggestions();
+		selectedIndex = -1;
+
+		const value = $searchQueryStore.trim();
+		if (!$interfaceSearchSuggestionsStore || !value) {
+			suggestions = [];
+			return;
+		}
+
+		const request = suggestionRequest;
 		debounceTimer = setTimeout(async () => {
-			if (value === '') {
-				suggestionsForSearch = [];
-				return;
+			let results: string[] = [];
+			try {
+				results = (await getSearchSuggestions(value)).suggestions;
+			} catch (error) {
+				console.error('Failed to load search suggestions', error);
 			}
-			const result = await getSearchSuggestions(value);
-			if (request === suggestionRequest) suggestionsForSearch = result.suggestions;
+			if (request !== suggestionRequest) return;
+			suggestions = results;
+			selectedIndex = -1;
 		}, 250);
 	}
 
-	function onSubmit(event: Event | undefined = undefined) {
-		clearTimeout(debounceTimer);
-		suggestionRequest++;
-		event?.preventDefault();
-
-		goToSearch(search);
-
-		selectedSuggestionIndex = -1;
-		suggestionsForSearch = [];
-		showSearchBox = false;
+	function open() {
+		if (isOpen) return;
+		isOpen = true;
+		updateSuggestions();
 	}
 
-	function handleKeyDown(event: KeyboardEvent) {
+	function close() {
+		cancelSuggestions();
+		isOpen = false;
+		selectedIndex = -1;
+		// Otherwise keyboard shortcuts stay disabled, as they are while typing.
+		input.blur();
+	}
+
+	function submit(value: string) {
+		searchQueryStore.set(value);
+		close();
+		goToSearch(value);
+	}
+
+	function clear() {
+		searchQueryStore.set('');
+		updateSuggestions();
+		input.focus();
+	}
+
+	function moveSelection(direction: 1 | -1) {
+		// -1 is the text field itself.
+		selectedIndex = Math.min(Math.max(selectedIndex + direction, -1), options.length - 1);
+		document
+			.getElementById(`${listId}-${selectedIndex}`)
+			?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+	}
+
+	function onkeydown(event: KeyboardEvent) {
+		if (event.isComposing) return;
+
+		const combo = comboFromEvent(event);
 		if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
 			event.preventDefault();
-
-			const direction = event.key === 'ArrowUp' ? -1 : 1;
-			const container = document.querySelector('.suggestions-container');
-			if (container) {
-				// Filter to ensure only list items are used.
-				const children = Array.from(container.children).filter((child) => {
-					return child.tagName === 'LI';
-				});
-				let currentIndex = selectedSuggestionIndex;
-
-				if (selectedSuggestionIndex !== -1) {
-					children[currentIndex].classList.remove('primary-border');
-				}
-
-				const newIndex = Math.min(Math.max(currentIndex + direction, 0), children.length - 1);
-				const selectedItem = children[newIndex];
-				if (selectedItem) {
-					selectedItem.classList.add('primary-border');
-					selectedItem.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-					selectedSuggestionIndex = newIndex;
-				}
-			}
-		} else if (event.key === 'Enter' && selectedSuggestionIndex !== -1) {
+			open();
+			moveSelection(event.key === 'ArrowUp' ? -1 : 1);
+		} else if (
+			event.key === 'Escape' ||
+			// Shortcuts are ignored in text fields, so the toggle is handled here.
+			(combo?.includes('+') && combosFor('search', $keybindStore.search).includes(combo))
+		) {
 			event.preventDefault();
-
-			search = suggestionsForSearch[selectedSuggestionIndex];
-			onSubmit();
-		} else if ((event.ctrlKey || event.metaKey) && event.key === 'k') {
-			event.preventDefault();
-
-			resetSearch();
-			event.preventDefault();
-		} else if (event.key === 'Escape') {
-			event.preventDefault();
-
-			resetSearch();
+			close();
 		}
 	}
 
-	function resetSearch() {
-		clearTimeout(debounceTimer);
-		suggestionRequest++;
-		search = '';
-		suggestionsForSearch = [];
-		selectedSuggestionIndex = -1;
-		showSearchBox = false;
+	function onfocusout(event: FocusEvent) {
+		// Switching window or tab also blurs the field, but it is focused again on return.
+		if (!document.hasFocus() || form.contains(event.relatedTarget as Node | null)) return;
+		if (isOpen) close();
 	}
 
-	onMount(() =>
-		bindAction('search', () => {
-			searchBoxEl?.focus();
-			showSearchBox = !showSearchBox;
-			if (!showSearchBox) resetSearch();
+	onMount(() => {
+		if (autoFocus) input.focus();
+
+		const unbind = bindAction('search', () => {
+			input.focus();
 			return false;
-		})
-	);
+		});
+		return () => {
+			unbind();
+			cancelSuggestions();
+		};
+	});
 
-	onMount(async () => {
-		if (autoFocus) {
-			showSearchBox = true;
-			await tick();
-			searchEl?.focus();
-		}
+	// Android's back button closes the suggestions rather than leaving the page.
+	$effect(() => {
+		if (!showPanel) return;
+
+		const handleBack = (event: Event) => {
+			event.preventDefault();
+			close();
+		};
+		window.addEventListener('materialious:back', handleBack);
+		return () => window.removeEventListener('materialious:back', handleBack);
 	});
 </script>
 
 <form
-	onsubmit={onSubmit}
-	onclick={async () => {
-		showSearchBox = true;
-		await tick();
-		searchEl?.focus();
+	bind:this={form}
+	role="search"
+	onsubmit={(event) => {
+		event.preventDefault();
+		submit(options[selectedIndex] ?? $searchQueryStore);
 	}}
-	role="presentation"
+	{onfocusout}
 >
-	<div class="field prefix fill no-margin search round">
-		<i class="front" tabindex="-1">search</i>
+	<div class="search-field surface-container-highest">
+		{#if onCancel}
+			<button
+				type="button"
+				class="transparent circle"
+				aria-label={$_('player.controls.back')}
+				onclick={() => {
+					close();
+					onCancel();
+				}}
+			>
+				<i>arrow_back</i>
+			</button>
+		{:else}
+			<i class="search-icon" aria-hidden="true">search</i>
+		{/if}
 		<input
-			tabindex="0"
+			bind:this={input}
+			bind:value={$searchQueryStore}
+			type="text"
+			role="combobox"
+			enterkeyhint="search"
+			autocomplete="off"
+			autocapitalize="none"
+			spellcheck="false"
 			placeholder={$_('searchPlaceholder')}
-			bind:value={search}
-			bind:this={searchBoxEl}
+			aria-label={$_('searchPlaceholder')}
+			aria-autocomplete="list"
+			aria-expanded={showPanel}
+			aria-controls={listId}
+			aria-activedescendant={showPanel && selectedIndex !== -1
+				? `${listId}-${selectedIndex}`
+				: undefined}
+			onfocus={open}
+			onclick={open}
+			oninput={() => {
+				isOpen = true;
+				updateSuggestions();
+			}}
+			{onkeydown}
 		/>
-		{#if showSearchBox}
-			<menu class="min active suggestions-container fill">
-				<div class="field large prefix fill suffix no-margin fixed round">
-					<button
-						type="button"
-						class="transparent circle search-action search-back"
-						aria-label={$_('cancel')}
-						onclick={(event) => {
-							event.stopPropagation();
-							resetSearch();
-							dispatch('searchCancelled');
-						}}><i>arrow_back</i></button
-					>
-					<input
-						tabindex="0"
-						placeholder={$_('searchPlaceholder')}
-						type="text"
-						required
-						bind:value={search}
-						bind:this={searchEl}
-						onkeydown={handleKeyDown}
-						onkeyup={(event) => {
-							event.preventDefault();
-							if (event.key === 'Enter') {
-								onSubmit();
-							} else {
-								debouncedSearch(event);
-							}
-						}}
-					/>
-					<button
-						type="button"
-						class="transparent circle search-action clear"
-						aria-label={search === '' ? $_('cancel') : $_('player.pauseTimerClear')}
-						onclick={(event) => {
-							event.stopPropagation();
-
-							// Nothing to clear, so act like the back button.
-							if (search === '') {
-								resetSearch();
-								dispatch('searchCancelled');
-								return;
-							}
-
-							clearTimeout(debounceTimer);
-							suggestionRequest++;
-							search = '';
-							suggestionsForSearch = [];
-							selectedSuggestionIndex = -1;
-							searchEl?.focus();
-						}}><i>close</i></button
-					>
-				</div>
-				{#if $interfaceSearchSuggestionsStore}
-					{#each suggestionsForSearch as suggestion, index (index)}
-						<li class="no-padding">
-							<button
-								onclick={(event) => {
-									event.stopPropagation();
-									search = suggestion;
-									onSubmit();
-								}}
-								type="button"
-								class="transparent suggestion"
-								class:selected={index === selectedSuggestionIndex}
-							>
-								<div>{suggestion}</div>
-							</button>
-						</li>
-					{/each}
-				{/if}
-				{#if !suggestionsForSearch.length && $interfaceSearchHistoryEnabled}
-					{#each $searchHistoryStore as history (history)}
-						<li class="no-padding">
-							<button
-								onclick={(event) => {
-									event.stopPropagation();
-									search = history;
-									onSubmit();
-								}}
-								type="button"
-								class="transparent suggestion"
-							>
-								<div>{history}</div>
-							</button>
-						</li>
-					{/each}
-				{/if}
-			</menu>
+		{#if $searchQueryStore}
+			<button
+				type="button"
+				class="transparent circle"
+				aria-label={$_('player.pauseTimerClear')}
+				onclick={clear}
+			>
+				<i>close</i>
+			</button>
 		{/if}
 	</div>
+
+	{#if showPanel}
+		<!-- Pressing a row must not take focus from the field, as that closes the panel. -->
+		<div
+			id={listId}
+			class="search-panel surface-container"
+			role="listbox"
+			tabindex="-1"
+			aria-label={$_('searchPlaceholder')}
+			onmousedown={(event) => event.preventDefault()}
+		>
+			{#each options as option, index (index)}
+				<button
+					type="button"
+					id={`${listId}-${index}`}
+					class={[
+						'option responsive',
+						index === selectedIndex ? 'primary' : 'surface-container-highest'
+					]}
+					role="option"
+					aria-selected={index === selectedIndex}
+					tabindex="-1"
+					onclick={() => submit(option)}
+				>
+					<span>{option}</span>
+				</button>
+			{/each}
+		</div>
+	{/if}
 </form>
 
 <style>
-	.search {
-		width: 500px;
-		--_background: var(--surface-container-highest);
+	form {
+		position: relative;
+		/* Leaves room for the navigation and toolbar buttons on narrower windows. */
+		inline-size: clamp(10rem, 100vw - 32rem, 31.25rem);
+		margin: 0;
+		text-align: start;
 	}
 
-	.search-action {
+	.search-field {
+		display: flex;
+		align-items: center;
+		block-size: 3rem;
+		border-radius: var(--border-radius);
+	}
+
+	.search-field:focus-within {
+		/* Not an outline: BeerCSS makes the buttons inside inherit it. */
+		box-shadow: inset 0 0 0 0.125rem var(--primary);
+	}
+
+	.search-field button {
+		flex: none;
+		margin: 0 0.25rem;
+	}
+
+	.search-icon {
+		flex: none;
+		margin-inline: 0.75rem;
+	}
+
+	input {
+		flex: 1;
+		min-inline-size: 0;
+		block-size: 100%;
+		padding: 0;
+		border: none;
+		outline: none;
+		background: none;
+		color: inherit;
+		caret-color: var(--primary);
+		font-family: inherit;
+		/* Anything smaller makes iOS zoom in on focus. */
+		font-size: 1rem;
+		text-overflow: ellipsis;
+	}
+
+	.search-panel {
 		position: absolute;
-		z-index: 10;
-		inset-block-start: 50%;
-		transform: translateY(-50%);
+		inset-block-start: calc(100% + 0.5rem);
+		inset-inline-end: 0;
+		z-index: 100;
+		box-sizing: border-box;
+		inline-size: 100%;
+		min-inline-size: 20rem;
+		/* Half the screen stays clear of on-screen keyboards. */
+		max-block-size: min(50dvh, 30rem);
+		padding: 0.75rem;
+		overflow: hidden auto;
+		overscroll-behavior: contain;
+		border-radius: var(--border-radius);
+		box-shadow: var(--elevate2);
 	}
 
-	.search-action.search-back {
-		inset-inline-start: 0.5rem;
-	}
-
-	.search-action.clear {
-		inset-inline-end: 0.5rem;
-	}
-
-	.selected {
-		background-color: var(--surface-variant);
-	}
-
-	button.suggestion {
-		width: 100%;
-		box-sizing: content-box;
+	/* Matches PopupItem. */
+	.option {
+		display: flex;
+		box-sizing: border-box;
+		block-size: auto;
+		min-block-size: 3rem;
+		margin: 0;
+		padding: 0.5rem 0.75rem;
 		justify-content: flex-start;
+		text-align: start;
+		font-weight: normal;
 	}
 
-	li:hover {
-		background-color: transparent;
+	.option + .option {
+		margin-block-start: 0.25rem;
 	}
 
-	@media screen and (max-width: 1140px) {
-		.search {
-			width: 100%;
+	.option span {
+		flex: 1;
+		min-inline-size: 0;
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+
+	/* The panel outgrows the field here, so extend it away from the side navigation. */
+	@media only screen and (max-width: 850px) {
+		.search-panel {
+			inset-inline: 0 auto;
+		}
+	}
+
+	@media only screen and (max-width: 600px) {
+		form {
+			inline-size: 100%;
+		}
+
+		.search-panel {
+			min-inline-size: 0;
+			padding: 0.5rem;
 		}
 	}
 </style>

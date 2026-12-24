@@ -65,7 +65,8 @@ export {
 	customThemesStore,
 	interfacePreserveTranslation,
 	interfaceMobileBackButtonStore,
-	hideSearchStore
+	hideSearchStore,
+	searchQueryStore
 } from './interface';
 export {
 	invidiousInstanceStore,

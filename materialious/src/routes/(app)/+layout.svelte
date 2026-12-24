@@ -2,7 +2,7 @@
 	import { invalidatePersonalPlaylists } from '#lib/api/index';
 	import { resolve } from '$app/paths';
 	import { resolvePath, resolveWatchPath } from '#lib/paths';
-	import { goto } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 
 	import { navigating, page } from '$app/state';
 	import { getFeed, notificationsMarkAsRead } from '#lib/api/index';
@@ -28,6 +28,7 @@
 		rawMasterKeyStore,
 		backendInUseStore,
 		hideSearchStore,
+		searchQueryStore,
 		interfaceMobileBackButtonStore,
 		videoQueueStore,
 		notificationsClearedAtStore
@@ -171,6 +172,12 @@
 		if (!isSmallScreen) mobileSearchShow = false;
 	});
 
+	// Other pages keep whatever was last typed.
+	afterNavigate(({ to }) => {
+		const query = to?.params?.searchQuery;
+		if (query) searchQueryStore.set(query);
+	});
+
 	async function login() {
 		if (isOwnBackend()?.internalAuth) {
 			goto(resolve('/(app)/login/internal'));
@@ -285,6 +292,12 @@
 	});
 
 	const unbindKeys = [
+		// Search bars take this over while mounted; small screens only show one on demand.
+		bindAction('search', () => {
+			if (isAndroidTv() || !isSmallScreen) return;
+			mobileSearchShow = true;
+			return false;
+		}),
 		bindAction('closePlayer', () => {
 			if (fullscreenExited) return false;
 
@@ -544,7 +557,7 @@
 
 			<div class="max m l"></div>
 
-			{#if !$hideSearchStore}
+			{#if !$hideSearchStore && !isSmallScreen}
 				<div class="m l">
 					<Search />
 				</div>
@@ -556,7 +569,7 @@
 			{#if mobileSearchShow && isSmallScreen}
 				<div class="mobile-search-container s">
 					<div style="width: 100%;">
-						<Search autoFocus on:searchCancelled={() => (mobileSearchShow = false)} />
+						<Search autoFocus onCancel={() => (mobileSearchShow = false)} />
 					</div>
 				</div>
 			{:else}
@@ -785,7 +798,7 @@
 	 * clicks on overlays rendered above the nav. Disable dragging while a
 	 * dialog/overlay/menu is open so clicking the backdrop can close it.
 	 */
-	:global(body:has(dialog[open], .overlay.active, menu.active)) .electron-drag {
+	:global(body:has(dialog[open], .overlay.active, menu.active, .search-panel)) .electron-drag {
 		-webkit-app-region: no-drag;
 	}
 

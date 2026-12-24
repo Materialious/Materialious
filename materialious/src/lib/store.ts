@@ -61,6 +61,7 @@ export {
 	interfacePreserveTranslation,
 	interfaceMobileBackButtonStore,
 	hideSearchStore,
+	searchQueryStore,
 	invidiousInstanceStore,
 	backendInUseStore,
 	invidiousAuthStore,

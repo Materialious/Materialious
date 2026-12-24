@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { _ } from '#lib/i18n/index';
 	import { isMobile } from '#lib/utils';
 	import { playerDoubleTapSeek } from '#lib/player/index';
 	import { onDestroy } from 'svelte';
@@ -8,16 +9,16 @@
 		showPlayerUI,
 		toggleVideoPlaybackStatus,
 		toggleFullscreen,
+		showLoadingIndicator,
 		playerMaxKnownTime = $bindable(),
-		playerIsBuffering = $bindable(),
 		playerInitalInteract = $bindable()
 	}: {
 		showPlayerUI: () => void;
 		toggleVideoPlaybackStatus: () => void;
 		toggleFullscreen: () => void;
+		showLoadingIndicator: boolean;
 		playerElement: HTMLMediaElement | undefined;
 		playerMaxKnownTime: number;
-		playerIsBuffering: boolean;
 		playerInitalInteract: boolean;
 	} = $props();
 
@@ -81,8 +82,8 @@
 		</div>
 		<div class="s4 m4 l4" onclick={() => onTouchControl('pause')} role="presentation">
 			<div class="player-status">
-				{#if playerIsBuffering}
-					<progress class="circle large indeterminate" value="50" max="100"></progress>
+				{#if showLoadingIndicator}
+					<progress class="circle large" aria-label={$_('player.loadingVideo')}></progress>
 				{/if}
 			</div>
 		</div>

@@ -259,6 +259,7 @@
 	let streamLoaded = false;
 	let playbackAdvanced = false;
 	const playbackProgress = new PlaybackProgress();
+	let playerIsStarting = $state(true);
 	let playerIsBuffering = $state(false);
 	let playerVolume = $state($playerPreferredVolumeStore);
 	let playerVideoEndTimePretty: string = $state('');
@@ -1926,6 +1927,7 @@
 		controls={false}
 		bind:this={playerElement}
 		poster={getBestThumbnail(data.video.videoThumbnails, 9999, 9999)}
+		oncanplay={() => (playerIsStarting = false)}
 	></video>
 	{#if embed}
 		<YouTubeEmbed
@@ -1981,9 +1983,9 @@
 				{showPlayerUI}
 				{toggleVideoPlaybackStatus}
 				{toggleFullscreen}
+				showLoadingIndicator={!playbackError && (playerIsStarting || playerIsBuffering)}
 				bind:playerInitalInteract
 				bind:playerMaxKnownTime
-				bind:playerIsBuffering
 			/>
 		{/if}
 		{#if !playerIsPip && !isAndroidPictureInPicture && !isAndroidTv()}

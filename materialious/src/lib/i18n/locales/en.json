@@ -193,6 +193,7 @@
 		"pauseTimerShakeToReset": "Shake to reset",
 		"pauseTimerVibrateBeforeEnd": "Vibrate 10 seconds before the timer ends",
 		"pauseOnNetworkChange": "Video paused due to wifi network change",
+		"loadingVideo": "Loading video",
 		"preferredQuality": "Preferred quality",
 		"premiere": "Video will be available",
 		"chapters": "Chapters",

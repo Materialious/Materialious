@@ -121,12 +121,19 @@ export const sleepTimerVibrateBeforeEnd = persist(
 	'sleepTimerVibrateBeforeEnd'
 );
 
+/** Pauses playback when nobody has touched the app for a while. A limit of 0 is off. */
+export const autoSleepEnabledStore = persist(writable(false), createStorage(), 'autoSleepEnabled');
+export const autoSleepVideosStore = persist(writable(3), createStorage(), 'autoSleepVideos');
+export const autoSleepMinutesStore = persist(writable(120), createStorage(), 'autoSleepMinutes');
+
 export interface SleepTimerState {
 	duration: number;
 	remaining: number;
 	warningVibrated: boolean;
 }
 export const sleepTimerStore = writable<SleepTimerState | undefined>(undefined);
+/** Whether a manually started sleep timer is counting down. */
+export const sleepTimerActiveStore = writable(false);
 export const playerTheatreModeIsActive = writable(false);
 export const playerIsInWindowFullscreen = writable(false);
 

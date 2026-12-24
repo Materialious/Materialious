@@ -44,6 +44,14 @@
 		onError: (code) => onError(code)
 	});
 
+	export function play() {
+		session.play();
+	}
+
+	export function pause() {
+		session.pause();
+	}
+
 	function stopHandshake() {
 		clearInterval(handshake);
 		handshake = undefined;

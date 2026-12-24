@@ -47,6 +47,7 @@ change to the defaults.
   - [Theatre mode by default](#theatre-mode-by-default)
   - [Fit screen by default](#fit-screen-by-default)
   - [Autoplay next by default](#autoplay-next-by-default)
+  - [Automatic sleep timer](#automatic-sleep-timer)
   - [Default video quality](#default-video-quality)
   - [Default playback speed](#default-playback-speed)
   - [Default language](#default-language)
@@ -281,6 +282,23 @@ queue is empty. Disabled by default.
 
 ```json
 {"autoplayNextByDefault": true}
+```
+
+### Automatic sleep timer
+
+Pauses playback and asks whether you're still watching after a period without any mouse, touch,
+keyboard, remote or media key activity. Disabled by default. Changing video yourself also counts as
+activity, and it waits while a manual sleep timer is running.
+
+- `autoSleepVideos` pauses before the next video once this many have autoplayed in a row from the
+  queue, a playlist or recommendations. Defaults to `3`.
+- `autoSleepMinutes` pauses after this many minutes of inactivity, even partway through a video.
+  Defaults to `120`.
+
+Set either limit to `0` to turn it off.
+
+```json
+{"autoSleepEnabled": true, "autoSleepVideos": 3, "autoSleepMinutes": 120}
 ```
 
 ### Default video quality

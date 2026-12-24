@@ -16,6 +16,9 @@
 	import { Slider } from 'melt/builders';
 	import type { VideoPlay } from '#lib/api/model';
 	import {
+		autoSleepEnabledStore,
+		autoSleepVideosStore,
+		autoSleepMinutesStore,
 		playerAlwaysLoopStore,
 		playerAudioOnlyByDefault,
 		playerAndroidAutoFullscreen,
@@ -34,6 +37,7 @@
 		playerIsInWindowFullscreen,
 		playerYouTubeJsFallback,
 		playerYouTubeEmbedFallback,
+		sleepTimerActiveStore,
 		sponsorBlockCategoriesStore,
 		sponsorBlockDisplayToastStore,
 		sponsorBlockSegmentSubmissionsEnabledStore,
@@ -45,10 +49,12 @@
 	import {
 		goToNextVideo,
 		goToPreviousVideo,
+		hasNextVideo,
 		restoreDefaultLanguage,
 		restoreQualityPreference,
 		toggleSubtitles
 	} from '#lib/player/index';
+	import { inactivityTracker } from '#lib/player/autoSleep';
 	import { manifestDomainInclusion } from '#lib/player/manifest';
 	import { injectSabr, type SabrSession } from '#lib/player/sabr/index';
 	import { registerHlsTransmuxer } from '#lib/player/hls';
@@ -65,6 +71,7 @@
 	import type { DraftSegment, SponsorBlockSubmissionReceipt } from '#lib/sponsorblock';
 	import SponsorBlockSubmissionMenu from './settings/SponsorBlockSubmissionMenu.svelte';
 	import Settings, { setActiveAudioTrack, setActiveVideoTrack } from './settings/Settings.svelte';
+	import AutoSleepPrompt from './AutoSleepPrompt.svelte';
 	import CaptionSettings from './settings/CaptionSettings.svelte';
 	import Airplay from './settings/Airplay.svelte';
 	import Pip from './settings/Pip.svelte';
@@ -213,6 +220,8 @@
 
 	let player: shaka.Player;
 	let isDestroyed = false;
+	let autoSleepPrompt: AutoSleepPrompt | undefined = $state();
+	let youtubeEmbed: YouTubeEmbed | undefined = $state();
 	let loadController: AbortController | undefined;
 	let sabrAdapter: SabrSession | null = null;
 	let sabrSegmentActive = false;
@@ -319,6 +328,8 @@
 		// onMount is async; don't bind if the player was destroyed meanwhile.
 		if (!isDestroyed) unbindKeys.push(bindAction(...args));
 	}
+
+	onMount(() => inactivityTracker.recordVideoStart());
 
 	onMount(() => {
 		// Android TV reserves arrow keys for remote-control navigation.
@@ -647,7 +658,63 @@
 			embedSeek(0);
 			return;
 		}
-		void goToNextVideo(data.video, data.playlistId);
+		void autoplayNextVideo();
+	}
+
+	// A manual sleep timer already decides when playback stops.
+	const autoSleepActive = $derived($autoSleepEnabledStore && !$sleepTimerActiveStore);
+
+	function hasAutoplayedTooLong() {
+		return autoSleepActive && inactivityTracker.reachedVideos($autoSleepVideosStore);
+	}
+
+	async function autoplayNextVideo() {
+		if (hasAutoplayedTooLong()) {
+			const hasNext = await hasNextVideo(data.video, data.playlistId);
+			if (isDestroyed) return;
+			// Loading the playlist takes a moment, in which the user may have come back.
+			if (hasNext && hasAutoplayedTooLong()) {
+				autoSleepPrompt?.show(autoplayNextVideo);
+				return;
+			}
+		}
+
+		inactivityTracker.recordAutoplay();
+		await goToNextVideo(data.video, data.playlistId);
+	}
+
+	/** Runs while playing, so time spent paused never opens the prompt. */
+	function pauseWhenInactive() {
+		if (!autoSleepActive || !inactivityTracker.reachedMinutes($autoSleepMinutesStore)) return;
+
+		if (embed) {
+			youtubeEmbed?.pause();
+			autoSleepPrompt?.show(() => youtubeEmbed?.play());
+		} else if (playerElement && !playerElement.paused && !playerElement.ended) {
+			playerElement.pause();
+			autoSleepPrompt?.show(() => playerElement?.play());
+		}
+	}
+
+	function onPointerMove(event: PointerEvent) {
+		// Browsers also report moves when the page shifts under a resting cursor.
+		if (event.movementX !== 0 || event.movementY !== 0) inactivityTracker.recordInteraction();
+	}
+
+	function onWindowBlur() {
+		// Clicks inside the YouTube embed are only visible as focus moving into it.
+		// On TV the embed is focused automatically, so that says nothing there.
+		if (!isAndroidTv() && document.activeElement instanceof HTMLIFrameElement) {
+			inactivityTracker.recordInteraction();
+		}
+	}
+
+	/** Media keys and notification buttons don't reach the page as input events. */
+	function asInteraction<Args extends unknown[]>(action: (...args: Args) => unknown) {
+		return (...args: Args) => {
+			inactivityTracker.recordInteraction();
+			void action(...args);
+		};
 	}
 
 	function recoverSabrSession(error: shaka.util.Error): boolean {
@@ -1534,20 +1601,31 @@
 			await MediaSession.setPlaybackState({
 				playbackState: playerElement?.paused ? 'paused' : 'playing'
 			});
-			await MediaSession.setActionHandler({ action: 'play' }, () => playerElement?.play());
-			await MediaSession.setActionHandler({ action: 'pause' }, () => playerElement?.pause());
-			await MediaSession.setActionHandler({ action: 'stop' }, () => {
-				if (playerElement) {
-					playerElement.pause();
-					playerElement.currentTime = 0;
-				}
-			});
+			await MediaSession.setActionHandler(
+				{ action: 'play' },
+				asInteraction(() => playerElement?.play())
+			);
+			await MediaSession.setActionHandler(
+				{ action: 'pause' },
+				asInteraction(() => playerElement?.pause())
+			);
+			await MediaSession.setActionHandler(
+				{ action: 'stop' },
+				asInteraction(() => {
+					if (playerElement) {
+						playerElement.pause();
+						playerElement.currentTime = 0;
+					}
+				})
+			);
 			if (data.playlistId) {
-				await MediaSession.setActionHandler({ action: 'nexttrack' }, () =>
-					goToNextVideo(data.video, data.playlistId!)
+				await MediaSession.setActionHandler(
+					{ action: 'nexttrack' },
+					asInteraction(() => goToNextVideo(data.video, data.playlistId!))
 				);
-				await MediaSession.setActionHandler({ action: 'previoustrack' }, () =>
-					goToPreviousVideo(data.playlistId!)
+				await MediaSession.setActionHandler(
+					{ action: 'previoustrack' },
+					asInteraction(() => goToPreviousVideo(data.playlistId!))
 				);
 			}
 
@@ -1581,52 +1659,76 @@
 				artwork: metadataArtwork
 			});
 
-			navigator.mediaSession.setActionHandler('play', () => playerElement?.play());
+			navigator.mediaSession.setActionHandler(
+				'play',
+				asInteraction(() => playerElement?.play())
+			);
 
-			navigator.mediaSession.setActionHandler('pause', () => playerElement?.pause());
+			navigator.mediaSession.setActionHandler(
+				'pause',
+				asInteraction(() => playerElement?.pause())
+			);
 
-			navigator.mediaSession.setActionHandler('seekbackward', (details) => {
-				if (!playerElement) return;
+			navigator.mediaSession.setActionHandler(
+				'seekbackward',
+				asInteraction((details) => {
+					if (!playerElement) return;
 
-				playerElement.currentTime = Math.max(
-					playerElement.currentTime - (details.seekOffset || 10),
-					0
-				);
-			});
+					playerElement.currentTime = Math.max(
+						playerElement.currentTime - (details.seekOffset || 10),
+						0
+					);
+				})
+			);
 
-			navigator.mediaSession.setActionHandler('seekforward', (details) => {
-				if (!playerElement) return;
+			navigator.mediaSession.setActionHandler(
+				'seekforward',
+				asInteraction((details) => {
+					if (!playerElement) return;
 
-				playerElement.currentTime = Math.min(
-					playerElement.currentTime + (details.seekOffset || 10),
-					playerElement.duration
-				);
-			});
+					playerElement.currentTime = Math.min(
+						playerElement.currentTime + (details.seekOffset || 10),
+						playerElement.duration
+					);
+				})
+			);
 
-			navigator.mediaSession.setActionHandler('seekto', (details) => {
-				if (!playerElement) return;
+			navigator.mediaSession.setActionHandler(
+				'seekto',
+				asInteraction((details) => {
+					if (!playerElement) return;
 
-				if (details.fastSeek && 'fastSeek' in playerElement) {
-					playerElement.fastSeek(details.seekTime ?? 0);
-				} else {
-					playerElement.currentTime = details.seekTime ?? 0;
-				}
-			});
+					if (details.fastSeek && 'fastSeek' in playerElement) {
+						playerElement.fastSeek(details.seekTime ?? 0);
+					} else {
+						playerElement.currentTime = details.seekTime ?? 0;
+					}
+				})
+			);
 
-			navigator.mediaSession.setActionHandler('stop', () => {
-				if (!playerElement) return;
-				playerElement.pause();
-				playerElement.currentTime = 0;
-			});
+			navigator.mediaSession.setActionHandler(
+				'stop',
+				asInteraction(() => {
+					if (!playerElement) return;
+					playerElement.pause();
+					playerElement.currentTime = 0;
+				})
+			);
 
 			if (data.playlistId) {
-				navigator.mediaSession.setActionHandler('previoustrack', () => {
-					goToPreviousVideo(data.playlistId);
-				});
+				navigator.mediaSession.setActionHandler(
+					'previoustrack',
+					asInteraction(() => {
+						goToPreviousVideo(data.playlistId);
+					})
+				);
 
-				navigator.mediaSession.setActionHandler('nexttrack', async () => {
-					await goToNextVideo(data.video, data.playlistId);
-				});
+				navigator.mediaSession.setActionHandler(
+					'nexttrack',
+					asInteraction(async () => {
+						await goToNextVideo(data.video, data.playlistId);
+					})
+				);
 			}
 		}
 
@@ -1711,10 +1813,12 @@
 			playerCurrentPlaybackState = false;
 			playerIsBuffering = false;
 			await releaseKeepAwake();
-			await goToNextVideo(data.video, data.playlistId);
+			await autoplayNextVideo();
 		});
 
 		playerElement?.addEventListener('playing', async () => {
+			// Playback can also be resumed with a media key.
+			autoSleepPrompt?.close();
 			playerCurrentPlaybackState = true;
 			playerIsBuffering = false;
 			if (Capacitor.getPlatform() === 'android') {
@@ -1740,6 +1844,7 @@
 		playerElement?.addEventListener('timeupdate', () => {
 			if (!playerElement) return;
 			trackPlaybackProgress();
+			pauseWhenInactive();
 
 			if (!userManualSeeking) {
 				currentTime = playerElement.currentTime ?? 0;
@@ -1895,7 +2000,14 @@
 	});
 </script>
 
-<svelte:window onkeydown={onPlayerKeyDown} />
+<svelte:window
+	onkeydown={onPlayerKeyDown}
+	onkeydowncapture={inactivityTracker.recordInteraction}
+	onpointerdowncapture={inactivityTracker.recordInteraction}
+	onpointermovecapture={onPointerMove}
+	onwheelcapture={inactivityTracker.recordInteraction}
+	onblur={onWindowBlur}
+/>
 
 <div
 	id="player-container"
@@ -1921,6 +2033,7 @@
 	}}
 	bind:this={playerContainer}
 >
+	<AutoSleepPrompt bind:this={autoSleepPrompt} />
 	<video
 		class:embedded-video-hidden={!!embed}
 		class:audio-only={audioOnly}
@@ -1931,6 +2044,7 @@
 	></video>
 	{#if embed}
 		<YouTubeEmbed
+			bind:this={youtubeEmbed}
 			videoId={data.video.videoId}
 			title={data.video.title}
 			focusOnReady={isAndroidTv()}
@@ -1940,6 +2054,7 @@
 				embedHasProgress ||= time > 0;
 				embedSeek = seek;
 				checkSponsorSegment(time);
+				pauseWhenInactive();
 			}}
 			onEnded={handleEmbedEnded}
 			onError={handleEmbedError}

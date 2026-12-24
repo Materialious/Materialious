@@ -19,6 +19,9 @@ import {
 	playerAlwaysLoopStore,
 	playerAutoPlayStore,
 	playerAutoplayNextByDefaultStore,
+	autoSleepEnabledStore,
+	autoSleepVideosStore,
+	autoSleepMinutesStore,
 	playerDefaultLanguage,
 	playerDefaultSubtitleLanguage,
 	playerDefaultQualityStore,
@@ -160,6 +163,21 @@ export const persistedStores: PersistedStore<any>[] = [
 		name: 'autoplayNextByDefault',
 		store: playerAutoplayNextByDefaultStore,
 		schema: zBoolean
+	},
+	{
+		name: 'autoSleepEnabled',
+		store: autoSleepEnabledStore,
+		schema: zBoolean
+	},
+	{
+		name: 'autoSleepVideos',
+		store: autoSleepVideosStore,
+		schema: zNumber.int().min(0)
+	},
+	{
+		name: 'autoSleepMinutes',
+		store: autoSleepMinutesStore,
+		schema: zNumber.min(0)
 	},
 	{
 		name: 'returnYtDislikes',

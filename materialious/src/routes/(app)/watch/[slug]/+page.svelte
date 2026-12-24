@@ -23,6 +23,7 @@
 		playlistCacheStore,
 		type PlayerState,
 		filterContentListStore,
+		sleepTimerActiveStore,
 		sleepTimerStore
 	} from '#lib/store';
 	import { onDestroy, tick, untrack } from 'svelte';
@@ -479,6 +480,7 @@
 		pauseTimerRemaining = Math.ceil(remaining);
 		pauseTimerWarningVibrated = warningVibrated;
 		pauseTimerEndsAt = Date.now() + remaining * 1000;
+		sleepTimerActiveStore.set(true);
 
 		pauseTimeout = setTimeout(() => {
 			playerElement?.pause();
@@ -505,6 +507,7 @@
 		clearTimeout(pauseTimeout);
 		clearInterval(pauseTimerInterval);
 		pauseTimerEndsAt = 0;
+		sleepTimerActiveStore.set(false);
 		pauseTimerDuration = 0;
 		pauseTimerRemaining = 0;
 	}

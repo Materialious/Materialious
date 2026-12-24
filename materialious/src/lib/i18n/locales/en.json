@@ -196,6 +196,12 @@
 		"pauseTimerAddTime": "+{{time}}",
 		"pauseTimerShakeToReset": "Shake to reset",
 		"pauseTimerVibrateBeforeEnd": "Vibrate 10 seconds before the timer ends",
+		"autoSleep": {
+			"title": "Are you still watching?",
+			"info": "Playback is paused because there hasn't been any activity for a while.",
+			"continue": "Continue watching",
+			"stop": "Stop here"
+		},
 		"pauseOnNetworkChange": "Video paused due to wifi network change",
 		"loadingVideo": "Loading video",
 		"preferredQuality": "Preferred quality",
@@ -448,6 +454,9 @@
 			"theatreModeByDefault": "Theatre mode by default",
 			"fitScreenByDefault": "Fit screen by default",
 			"autoPlayNextByDefault": "Autoplay next by default",
+			"autoSleep": "Automatic sleep timer",
+			"autoSleepVideos": "Pause after autoplayed videos (0 to disable)",
+			"autoSleepMinutes": "Pause after minutes of inactivity (0 to disable)",
 			"miniPlayer": "Mini player",
 			"proxyVideos": "Proxy videos",
 			"backgroundPlay": "Play audio in background",

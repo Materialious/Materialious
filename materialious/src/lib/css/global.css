@@ -153,6 +153,10 @@ menu {
 	border: none !important;
 }
 
+progress:not(.circle) {
+	background: var(--secondary-container);
+}
+
 .player-slider {
 	height: var(--player-timeline-height);
 	margin: 0 auto;
@@ -173,7 +177,7 @@ menu {
 }
 
 .volume-control > i {
-	color: white;
+	color: var(--on-surface);
 	font-size: 1.5rem;
 }
 
@@ -190,11 +194,10 @@ menu {
 
 .player-slider .range {
 	position: absolute;
-	background: var(--inverse-primary);
+	background: var(--primary);
 	inset: 0;
 	right: var(--percentage-inv);
 	border-radius: var(--player-border-radius);
-	opacity: 0.5;
 }
 
 .player-slider [data-melt-slider-thumb] {

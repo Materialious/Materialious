@@ -468,6 +468,12 @@
 		z-index: 1;
 	}
 
+	/* The scrim is always dark, so light mode needs the light primary tone. */
+	:global(body.light) .range,
+	:global(body.light) .thumb {
+		background-color: var(--inverse-primary);
+	}
+
 	/* Timeline focus (paused): thicker track, knob and the same ring as the buttons. */
 	.tv-progress:focus {
 		outline: 3px solid var(--primary);

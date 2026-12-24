@@ -21,13 +21,16 @@
 		includePromptText = undefined,
 		iconOnly = true,
 		classes = 'surface-container-highest',
+		inline,
 		onShare = undefined,
 		style = ''
 	}: {
 		shares: ShareLink[];
 		includePromptText?: string;
-		iconOnly: boolean;
+		iconOnly?: boolean;
 		classes?: string;
+		/** Renders as rows of the caller's popup, instead of a button with its own. */
+		inline?: { showOptions: boolean; onOpen: () => void };
 		onShare?: (value: string) => void;
 		style?: string;
 	} = $props();
@@ -57,24 +60,7 @@
 	}
 </script>
 
-<button
-	bind:this={shareButtonElement}
-	class={classes}
-	{style}
-	aria-haspopup="dialog"
-	onclick={() => popup?.show(shareButtonElement)}
->
-	<i>share</i>
-	{#if !iconOnly}
-		<span>{$_('player.share.title')}</span>
-	{:else}
-		<div class="tooltip">
-			{$_('player.share.title')}
-		</div>
-	{/if}
-</button>
-
-<Popup bind:this={popup} title={$_('player.share.title')} width="22rem">
+{#snippet options()}
 	{#if includePromptText}
 		<label class="switch-row">
 			<span class="max">{includePromptText}</span>
@@ -95,7 +81,38 @@
 			</PopupItem>
 		{/if}
 	{/each}
-</Popup>
+{/snippet}
+
+{#if inline}
+	{#if inline.showOptions}
+		{@render options()}
+	{:else}
+		<PopupItem icon="share" opensView onclick={inline.onOpen}>
+			{$_('player.share.title')}
+		</PopupItem>
+	{/if}
+{:else}
+	<button
+		bind:this={shareButtonElement}
+		class={classes}
+		{style}
+		aria-haspopup="dialog"
+		onclick={() => popup?.show(shareButtonElement)}
+	>
+		<i>share</i>
+		{#if !iconOnly}
+			<span>{$_('player.share.title')}</span>
+		{:else}
+			<div class="tooltip">
+				{$_('player.share.title')}
+			</div>
+		{/if}
+	</button>
+
+	<Popup bind:this={popup} title={$_('player.share.title')} width="22rem">
+		{@render options()}
+	</Popup>
+{/if}
 
 <style>
 	.switch-row {

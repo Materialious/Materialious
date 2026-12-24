@@ -165,6 +165,7 @@
 		"encryptedPrivate": "Private and encrypted with your Materialious account."
 	},
 	"thumbnail": {
+		"actions": "Video actions",
 		"live": "LIVE",
 		"failedToLoadImage": "Failed to load image"
 	},

@@ -25,6 +25,8 @@
 	import AuthorAvatar from '../AuthorAvatar.svelte';
 	import Share from '../Share.svelte';
 	import PlaylistManager from '../PlaylistManager.svelte';
+	import Popup from '../popup/Popup.svelte';
+	import PopupItem from '../popup/PopupItem.svelte';
 	import { deleteWatchHistoryItem, saveWatchHistory } from '#lib/api/index';
 	import type { ThumbnailVideo } from '#lib/thumbnail';
 	import { isAndroidTv, isMobile, truncate } from '#lib/utils';
@@ -144,10 +146,73 @@
 		} else sideways = true;
 	}
 
-	let thumbnailActionsVisible = $state(false);
+	let actionsPopup: Popup | undefined = $state();
+	let actionsView: 'root' | 'share' | 'filter' | 'playlist' = $state('root');
+
+	const actionsTitles = $derived({
+		root: $_('thumbnail.actions'),
+		share: $_('player.share.title'),
+		filter: $_('layout.filter.addFilter'),
+		playlist: $_('player.addToPlaylist')
+	});
+
+	function openActions(event: MouseEvent & { currentTarget: HTMLButtonElement }) {
+		actionsView = 'root';
+		actionsPopup?.show(event.currentTarget);
+	}
+
+	function backToRootActions() {
+		actionsView = 'root';
+	}
+
+	function closeActions() {
+		actionsPopup?.close();
+	}
+
+	function onQueueAction() {
+		closeActions();
+		if (queueAction === 'remove') {
+			removeVideoFromQueue(video.videoId);
+			return;
+		}
+
+		addVideoToQueue({
+			videoId: video.videoId,
+			title: video.title,
+			author: video.author,
+			thumbnail: 'thumbnail' in video ? video.thumbnail : video.videoThumbnails[0]?.url,
+			viewCountText:
+				'viewCountText' in video
+					? video.viewCountText
+					: 'viewCount' in video && video.viewCount !== undefined
+						? cleanNumber(video.viewCount)
+						: undefined
+		});
+	}
+
+	async function toggleWatched() {
+		historyRequest++;
+		if (progress) {
+			await deleteWatchHistoryItem(video.videoId);
+			progress = undefined;
+		} else {
+			await saveWatchHistory(video, 1);
+			progress = '0';
+		}
+		closeActions();
+	}
+
+	function addFilter(field: 'authorId' | 'videoId', value: string, note: string) {
+		// First, as changing the filters re-renders the list this thumbnail is in.
+		closeActions();
+		filterContentListStore.update((filterList) => [
+			...filterList,
+			{ type: 'video', conditions: [{ field, operator: 'equals', values: [value], note }] }
+		]);
+		filterContentUrlAutoUpdateStore.set(false);
+	}
 
 	let thumbnailObserver: IntersectionObserver;
-	let visibilityObserver: IntersectionObserver;
 
 	$effect(() => {
 		const src = thumbnailSrc;
@@ -198,9 +263,6 @@
 					: '0px'
 			}
 		);
-		visibilityObserver = new IntersectionObserver(([entry]) => {
-			if (!entry.isIntersecting) thumbnailActionsVisible = false;
-		});
 
 		// Check if sideways should be enabled or disabled.
 		disableSideways();
@@ -209,7 +271,6 @@
 
 		if (thumbnailElement) {
 			thumbnailObserver.observe(thumbnailElement);
-			visibilityObserver.observe(thumbnailElement);
 		}
 
 		const unsubscribe = authTokenStore.subscribe(() => {
@@ -229,7 +290,6 @@
 	onDestroy(() => {
 		removeEventListener('resize', disableSideways);
 		thumbnailObserver.disconnect();
-		visibilityObserver.disconnect();
 	});
 
 	function onVideoSelected() {
@@ -246,45 +306,23 @@
 	bind:this={thumbnailElement}
 	tabindex="0"
 	role="button"
-	onmouseleave={(event) => {
-		const nextTarget = event.relatedTarget;
-		const actionsMenu = event.currentTarget.querySelector('.root-menu');
-		if (!(nextTarget instanceof Node) || !actionsMenu?.contains(nextTarget)) {
-			thumbnailActionsVisible = false;
-		}
-	}}
 >
-	{#if thumbnailActionsVisible}
-		<menu class="active root-menu" onmouseleave={() => (thumbnailActionsVisible = false)}>
-			<li>
-				<button
-					class="transparent max"
-					onclick={() => {
-						if (queueAction === 'remove') removeVideoFromQueue(video.videoId);
-						else {
-							const thumbnail =
-								'thumbnail' in video ? video.thumbnail : video.videoThumbnails[0]?.url;
-							addVideoToQueue({
-								videoId: video.videoId,
-								title: video.title,
-								author: video.author,
-								thumbnail,
-								viewCountText:
-									'viewCountText' in video
-										? video.viewCountText
-										: 'viewCount' in video && video.viewCount !== undefined
-											? cleanNumber(video.viewCount)
-											: undefined
-							});
-						}
-						thumbnailActionsVisible = false;
-					}}
+	{#if !isAndroidTv()}
+		<Popup
+			bind:this={actionsPopup}
+			title={actionsTitles[actionsView]}
+			width="22rem"
+			onBack={actionsView === 'root' ? undefined : backToRootActions}
+		>
+			{#if actionsView === 'root'}
+				<PopupItem
+					icon={queueAction === 'remove' ? 'playlist_remove' : 'queue'}
+					onclick={onQueueAction}
 				>
-					<i>{queueAction === 'remove' ? 'playlist_remove' : 'queue'}</i>
-					<span>{queueAction === 'remove' ? $_('queue.remove') : $_('queue.add')}</span>
-				</button>
-			</li>
-			<li>
+					{queueAction === 'remove' ? $_('queue.remove') : $_('queue.add')}
+				</PopupItem>
+			{/if}
+			{#if actionsView === 'root' || actionsView === 'share'}
 				<Share
 					shares={[
 						{
@@ -304,115 +342,64 @@
 							path: `/watch?v=${video.videoId}`
 						}
 					]}
-					classes="transparent max"
-					iconOnly={false}
-					onShare={() => (thumbnailActionsVisible = false)}
-				/>
-			</li>
-			<li>
-				<button
-					onclick={async () => {
-						historyRequest++;
-						if (progress) {
-							await deleteWatchHistoryItem(video.videoId);
-							progress = undefined;
-						} else {
-							await saveWatchHistory(video, 1);
-							progress = '0';
-						}
-
-						thumbnailActionsVisible = false;
+					inline={{
+						showOptions: actionsView === 'share',
+						onOpen: () => (actionsView = 'share')
 					}}
-					class="transparent max"
+					onShare={closeActions}
+				/>
+			{/if}
+			{#if actionsView === 'root'}
+				<PopupItem icon={progress ? 'visibility_off' : 'visibility'} onclick={toggleWatched}>
+					{progress ? $_('markAs.unwatched') : $_('markAs.watched')}
+				</PopupItem>
+				<PopupItem icon="disabled_visible" opensView onclick={() => (actionsView = 'filter')}>
+					{$_('layout.filter.addFilter')}
+				</PopupItem>
+			{:else if actionsView === 'filter'}
+				{#if 'authorId' in video && video.authorId}
+					{@const authorId = video.authorId}
+					<PopupItem
+						icon="person_off"
+						onclick={() =>
+							addFilter(
+								'authorId',
+								authorId,
+								$_('layout.filter.channelFiltered', { authorName: video.author })
+							)}
+					>
+						{$_('hideAuthor')}
+					</PopupItem>
+				{/if}
+				<PopupItem
+					icon="visibility_off"
+					onclick={() =>
+						addFilter(
+							'videoId',
+							video.videoId,
+							$_('layout.filter.videoFiltered', {
+								videoTitle: video.title,
+								authorName: video.author
+							})
+						)}
 				>
-					{#if progress}
-						<i>visibility_off</i>
-						<span>{$_('markAs.unwatched')}</span>
-					{:else}
-						<i>visibility</i>
-						<span>{$_('markAs.watched')}</span>
-					{/if}
-				</button>
-			</li>
-			<li>
-				<button class="transparent max">
-					<i>disabled_visible</i>
-					<span>
-						{$_('layout.filter.addFilter')}
-					</span>
-					<menu class="max" data-ui="#hide-menu" id="hide-menu">
-						{#if 'authorId' in video && video.authorId}
-							{@const authorId = video.authorId}
-							<li
-								onclick={() => {
-									filterContentListStore.update((filterList) => [
-										...filterList,
-										{
-											type: 'video',
-											conditions: [
-												{
-													field: 'authorId',
-													operator: 'equals',
-													values: [authorId],
-													note: $_('layout.filter.channelFiltered', { authorName: video.author })
-												}
-											]
-										}
-									]);
-									filterContentUrlAutoUpdateStore.set(false);
-									thumbnailActionsVisible = false;
-								}}
-								role="presentation"
-								data-ui="#hide-menu"
-								class="row"
-							>
-								{$_('hideAuthor')}
-							</li>
-						{/if}
-						<li
-							onclick={() => {
-								filterContentListStore.update((filterList) => [
-									...filterList,
-									{
-										type: 'video',
-										conditions: [
-											{
-												field: 'videoId',
-												operator: 'equals',
-												values: [video.videoId],
-												note: $_('layout.filter.videoFiltered', {
-													videoTitle: video.title,
-													authorName: video.author
-												})
-											}
-										]
-									}
-								]);
-								filterContentUrlAutoUpdateStore.set(false);
-								thumbnailActionsVisible = false;
-							}}
-							role="presentation"
-							data-ui="#hide-menu"
-							class="row"
-						>
-							{$_('hideVideo')}
-						</li>
-					</menu>
-				</button>
-			</li>
-			<li>
+					{$_('hideVideo')}
+				</PopupItem>
+			{/if}
+			{#if actionsView === 'root' || actionsView === 'playlist'}
 				<PlaylistManager
 					mode="toggle"
 					videoId={video.videoId}
-					inline={true}
 					buttonIcon="playlist_add"
 					buttonText={$_('player.addToPlaylist')}
-					buttonClasses="transparent max"
-					menuClasses="max no-wrap"
-					onComplete={() => (thumbnailActionsVisible = false)}
+					inline={{
+						showOptions: actionsView === 'playlist',
+						onOpen: () => (actionsView = 'playlist')
+					}}
+					onComplete={closeActions}
 				/>
-			</li>
-		</menu>
+			{/if}
+		</Popup>
 	{/if}
 	<div id="thumbnail-container">
 		<!-- eslint-disable svelte/no-navigation-without-resolve -->
@@ -451,7 +438,6 @@
 								(async () => {
 									await deleteWatchHistoryItem(video.videoId);
 									progress = undefined;
-									thumbnailActionsVisible = false;
 								})();
 							}}
 						>
@@ -575,7 +561,10 @@
 						</div>
 						{#if !sideways && !isAndroidTv()}
 							<button
-								onclick={() => (thumbnailActionsVisible = !thumbnailActionsVisible)}
+								type="button"
+								onclick={openActions}
+								aria-label={$_('thumbnail.actions')}
+								aria-haspopup="dialog"
 								class="transparent circle"
 							>
 								<i>more_vert</i>
@@ -587,7 +576,10 @@
 		</div>
 		{#if sideways && !isAndroidTv()}
 			<button
-				onclick={() => (thumbnailActionsVisible = !thumbnailActionsVisible)}
+				type="button"
+				onclick={openActions}
+				aria-label={$_('thumbnail.actions')}
+				aria-haspopup="dialog"
 				class="transparent circle sideways-actions"
 			>
 				<i>more_vert</i>
@@ -733,18 +725,6 @@
 	.align-end {
 		flex: 1;
 		align-items: end;
-	}
-
-	.root-menu {
-		bottom: 2rem;
-	}
-
-	.root-menu > li:hover {
-		background-color: transparent;
-	}
-
-	.root-menu > li > button {
-		padding: 0 1rem;
 	}
 
 	.sideways-root,

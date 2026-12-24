@@ -47,7 +47,6 @@
 
 <style>
 	button {
-		/* Not inline: thumbnail menus force `white-space: nowrap` on everything inside them. */
 		display: flex;
 		box-sizing: border-box;
 		block-size: auto;

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { ParsedDescription, Timestamp } from '#lib/description';
-	import { invidiousInstanceStore, sponsorBlockTimelineStore, keybindStore } from '#lib/store';
+	import { invidiousInstanceStore, sponsorBlockTimelineStore } from '#lib/store';
 	import type { Segment } from 'sponsorblock-api';
 	import { Slider } from 'melt/builders';
 	import { _ } from '#lib/i18n/index';
@@ -16,7 +16,7 @@
 	import { videoLength } from '#lib/numbers';
 	import { isAndroidTv, truncate } from '#lib/utils';
 	import { mergeAttrs } from 'melt';
-	import Mousetrap from 'mousetrap';
+	import { bindAction } from '#lib/keybinds';
 
 	let {
 		playerElement,
@@ -128,14 +128,18 @@
 		max: () => playerMaxKnownTime
 	});
 
+	onMount(() => {
+		const unbinds = [
+			bindAction('seekForward', () => playerScrubbingStart(1)),
+			bindAction('seekBack', () => playerScrubbingStart(-1)),
+			bindAction('seekForward', playerScrubbingStop, 'keyup'),
+			bindAction('seekBack', playerScrubbingStop, 'keyup')
+		];
+
+		return () => unbinds.forEach((unbind) => unbind());
+	});
+
 	onMount(async () => {
-		const binds = $keybindStore;
-
-		Mousetrap.bind(binds.seekForward, () => playerScrubbingStart(1));
-		Mousetrap.bind(binds.seekBack, () => playerScrubbingStart(-1));
-		Mousetrap.bind(binds.seekForward, playerScrubbingStop, 'keyup');
-		Mousetrap.bind(binds.seekBack, playerScrubbingStop, 'keyup');
-
 		playerElement?.addEventListener('timeupdate', () => {
 			const buffered = playerElement.buffered;
 
@@ -179,10 +183,6 @@
 
 	onDestroy(() => {
 		playerTimelineThumbnailsCache.clear();
-
-		const binds = $keybindStore;
-		Mousetrap.unbind([binds.seekBack, binds.seekForward]);
-		Mousetrap.unbind([binds.seekBack, binds.seekForward], 'keyup');
 	});
 
 	function getScrubbingSpeeds(duration: number) {

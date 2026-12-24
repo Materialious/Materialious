@@ -28,7 +28,6 @@
 		rawMasterKeyStore,
 		backendInUseStore,
 		hideSearchStore,
-		keybindStore,
 		interfaceMobileBackButtonStore,
 		videoQueueStore,
 		notificationsClearedAtStore
@@ -37,7 +36,7 @@
 	import ui from 'beercss';
 	import { onDestroy, onMount } from 'svelte';
 	import { derived } from 'svelte/store';
-	import Mousetrap from 'mousetrap';
+	import { bindAction } from '#lib/keybinds';
 	import { _ } from '#lib/i18n/index';
 	import { isMaterialiousAccountActive, isYTBackend } from '#lib/backend';
 	import { isAndroidTv, isMobile, keyCodeMap } from '#lib/utils';
@@ -285,76 +284,44 @@
 		}
 	});
 
-	Mousetrap.bind($keybindStore.closePlayer, () => {
-		if (fullscreenExited) return false;
+	const unbindKeys = [
+		bindAction('closePlayer', () => {
+			if (fullscreenExited) return false;
 
-		if ($playerIsInWindowFullscreen) {
-			playerIsInWindowFullscreen.set(false);
-			return false;
-		}
+			if ($playerIsInWindowFullscreen) {
+				playerIsInWindowFullscreen.set(false);
+				return false;
+			}
 
-		if (document.fullscreenElement) {
-			document.exitFullscreen();
-			return false;
-		}
+			if (document.fullscreenElement) {
+				document.exitFullscreen();
+				return false;
+			}
 
-		if (page.url.pathname.includes('/watch')) {
+			if (page.url.pathname.includes('/watch')) {
+				window.history.back();
+				return false;
+			}
+		}),
+		bindAction('pageBack', () => {
 			window.history.back();
 			return false;
-		}
-	});
-
-	Mousetrap.bind($keybindStore.pageBack, () => {
-		window.history.back();
-		return false;
-	});
-
-	Mousetrap.bind($keybindStore.pageForward, () => {
-		window.history.forward();
-		return false;
-	});
-
-	let tabBoundKeys: string[] = [];
-
-	$effect(() => {
-		const tabStoreKeys = [
-			$keybindStore.tab1,
-			$keybindStore.tab2,
-			$keybindStore.tab3,
-			$keybindStore.tab4
-		];
-
-		if (tabBoundKeys.length > 0) {
-			Mousetrap.unbind(tabBoundKeys);
-		}
-
-		tabBoundKeys = [];
-
-		tabStoreKeys.forEach((keyCombo, index) => {
-			if (!keyCombo) return;
-			if (index >= pages.length) return;
-
-			tabBoundKeys.push(keyCombo);
-			Mousetrap.bind(keyCombo, () => {
-				const p = getPages();
-				const tab = p[index];
-				if (tab) {
-					goto(resolvePath(tab.href));
-				}
+		}),
+		bindAction('pageForward', () => {
+			window.history.forward();
+			return false;
+		}),
+		...(['tab1', 'tab2', 'tab3', 'tab4'] as const).map((action, index) =>
+			bindAction(action, () => {
+				const tab = getPages()[index];
+				if (!tab) return;
+				goto(resolvePath(tab.href));
 				return false;
-			});
-		});
-	});
+			})
+		)
+	];
 
-	onDestroy(() => {
-		const unbindKeys = [
-			$keybindStore.closePlayer,
-			$keybindStore.pageBack,
-			$keybindStore.pageForward
-		];
-		if (tabBoundKeys.length > 0) unbindKeys.push(...tabBoundKeys);
-		Mousetrap.unbind(unbindKeys);
-	});
+	onDestroy(() => unbindKeys.forEach((unbind) => unbind()));
 
 	function handleLeftNavKeyDown(event: KeyboardEvent) {
 		if (!isAndroidTv()) return;

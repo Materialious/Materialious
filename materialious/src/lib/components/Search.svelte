@@ -1,13 +1,12 @@
 <script lang="ts">
-	import Mousetrap from 'mousetrap';
+	import { bindAction } from '#lib/keybinds';
 	import { createEventDispatcher, onMount, tick } from 'svelte';
 	import { _ } from '#lib/i18n/index';
 	import { getSearchSuggestions } from '../api';
 	import {
 		interfaceSearchHistoryEnabled,
 		interfaceSearchSuggestionsStore,
-		searchHistoryStore,
-		keybindStore
+		searchHistoryStore
 	} from '../store';
 	import { goToSearch } from '#lib/search';
 	import { page } from '$app/state';
@@ -113,19 +112,16 @@
 		showSearchBox = false;
 	}
 
-	onMount(async () => {
-		const searchKey = $keybindStore.search;
-		const keys = searchKey.startsWith('ctrl')
-			? [searchKey, searchKey.replace('ctrl', 'command')]
-			: searchKey;
-
-		Mousetrap.bind(keys, () => {
+	onMount(() =>
+		bindAction('search', () => {
 			searchBoxEl?.focus();
 			showSearchBox = !showSearchBox;
 			if (!showSearchBox) resetSearch();
 			return false;
-		});
+		})
+	);
 
+	onMount(async () => {
 		if (autoFocus) {
 			showSearchBox = true;
 			await tick();

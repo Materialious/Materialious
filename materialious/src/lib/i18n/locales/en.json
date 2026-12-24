@@ -35,6 +35,10 @@
 	"registrationDisabled": "Registration currently disabled, contact instance owner.",
 	"needLogin": "I need to login",
 	"recommendedVideos": "Recommended Videos",
+	"recommendedUnavailable": {
+		"title": "Couldn't load recommendations",
+		"hint": "Try reloading the page."
+	},
 	"playlistVideos": "Playlist Videos",
 	"invidiousLogin": "Please log in with your Invidious account.",
 	"invidiousSessionExpired": "Your Invidious session is no longer valid. Please log in again.",

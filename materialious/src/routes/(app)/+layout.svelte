@@ -8,7 +8,7 @@
 	import { getFeed, notificationsMarkAsRead } from '#lib/api/index';
 	import type { Notification } from '#lib/api/model';
 	import Logo from '#lib/components/Logo.svelte';
-	import PageLoading from '#lib/components/PageLoading.svelte';
+	import RouteSkeleton from '#lib/components/skeleton/RouteSkeleton.svelte';
 	import Search from '#lib/components/Search.svelte';
 	import Settings from '#lib/components/settings/Settings.svelte';
 	import Thumbnail from '#lib/components/thumbnail/VideoThumbnail.svelte';
@@ -758,7 +758,10 @@
 		{/if}
 
 		{#await navigating.complete}
-			<PageLoading />
+			<RouteSkeleton
+				routeId={navigating.to?.route.id}
+				showPlayer={!$playerState || playerIsPip}
+			/>
 			<!-- eslint-disable-next-line  @typescript-eslint/no-unused-vars -->
 		{:then _}
 			{@render children?.()}

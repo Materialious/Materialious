@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { getChannelContent, searchChannelContent } from '#lib/api/index';
 	import type { ChannelContent, ChannelContentTypes, ChannelSortBy } from '#lib/api/model';
-	import PageLoading from '#lib/components/PageLoading.svelte';
+	import ChannelHeaderSkeleton from '#lib/components/skeleton/ChannelHeaderSkeleton.svelte';
+	import GridSkeleton from '#lib/components/skeleton/GridSkeleton.svelte';
 	import { proxyGoogleImage } from '#lib/images';
 	import { cleanNumber } from '#lib/numbers';
 	import { channelCacheStore } from '#lib/store';
@@ -249,6 +250,8 @@
 			</div>
 		</div>
 	</div>
+{:else}
+	<ChannelHeaderSkeleton />
 {/if}
 
 {#if displayContent}
@@ -259,7 +262,7 @@
 	{/if}
 	<InfiniteLoading on:infinite={loadMore} />
 {:else}
-	<PageLoading />
+	<GridSkeleton />
 {/if}
 
 <style>

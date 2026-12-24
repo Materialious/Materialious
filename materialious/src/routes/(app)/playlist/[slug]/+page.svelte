@@ -13,7 +13,7 @@
 	import { goto } from '$app/navigation';
 	import type { VideoWatchHistory } from '#lib/api/model';
 	import { getWatchHistory } from '#lib/api/index';
-	import PageLoading from '#lib/components/PageLoading.svelte';
+	import PlaylistSkeleton from '#lib/components/skeleton/PlaylistSkeleton.svelte';
 
 	let { data = $bindable() }: { data: any } = $props();
 	let loaded = $state(false);
@@ -52,7 +52,7 @@
 </script>
 
 {#if !loaded}
-	<PageLoading />
+	<PlaylistSkeleton />
 {:else}
 	<article class="border padding">
 		{#if playlist.videos.length > 0}

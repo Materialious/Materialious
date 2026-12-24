@@ -213,7 +213,8 @@ progress:not(.circle) {
 	transform: translate(-50%, -50%);
 }
 
-[data-melt-combobox-content] {
+[data-melt-combobox-content],
+[data-melt-select-content] {
 	background-color: var(--surface-container-high);
 	padding: 1rem;
 	font-size: 1rem;
@@ -222,7 +223,8 @@ progress:not(.circle) {
 	max-height: 200px;
 }
 
-[data-melt-combobox-option] {
+[data-melt-combobox-option],
+[data-melt-select-option] {
 	padding: 0.25rem;
 	cursor: pointer;
 }

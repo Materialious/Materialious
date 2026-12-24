@@ -37,6 +37,7 @@
 	import { isUnrestrictedPlatform } from '#lib/backend';
 	import { isAndroidTv } from '#lib/platform';
 	import ComboBox from '../ComboBox.svelte';
+	import Select from '../Select.svelte';
 
 	const canChooseLocal = $derived($backendInUseStore === 'ivg' && isUnrestrictedPlatform());
 	const playbackFallback = $derived.by(() => {
@@ -97,7 +98,7 @@
 	onChange={(value) => playerDefaultSubtitleLanguage.set(value)}
 />
 
-<ComboBox
+<Select
 	label={$_('player.preferredQuality')}
 	defaultValue={$playerDefaultQualityStore}
 	onChange={(value) => playerDefaultQualityStore.set(value)}
@@ -115,7 +116,7 @@
 />
 
 {#if isAndroidTv()}
-	<ComboBox
+	<Select
 		label={$_('layout.player.videoCodecs')}
 		defaultValue={$playerAndroidTvAllowOtherCodecs ? 'auto' : 'h264'}
 		options={[
@@ -126,7 +127,7 @@
 	/>
 {/if}
 
-<ComboBox
+<Select
 	label={$_('layout.player.defaultPlaybackSpeed')}
 	defaultValue={$playerDefaultPlaybackSpeed.toString()}
 	options={playbackRates.map((rate) => {
@@ -138,7 +139,7 @@
 	onChange={(value) => playerDefaultPlaybackSpeed.set(Number(value))}
 />
 
-<ComboBox
+<Select
 	label={$_('layout.player.playbackFallback')}
 	defaultValue={playbackFallback}
 	options={[

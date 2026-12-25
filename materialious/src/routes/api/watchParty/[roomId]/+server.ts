@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import type { WatchPartyEvent } from '#lib/watchParty';
+import { isOwnBackend } from '#lib/shared/index';
 import {
 	acquireConnection,
 	broadcastWatchParty,
@@ -19,7 +20,9 @@ const SSE_HEADERS = {
 	'X-Accel-Buffering': 'no'
 };
 
-export const GET: RequestHandler = ({ params, getClientAddress }) => {
+export const GET: RequestHandler = ({ params, locals, getClientAddress }) => {
+	if (isOwnBackend()?.requireAuth && !locals.userId) error(401, 'Auth required');
+
 	const { roomId } = params;
 	if (!isValidRoomId(roomId)) error(400, 'Invalid room ID');
 
@@ -94,7 +97,9 @@ export const GET: RequestHandler = ({ params, getClientAddress }) => {
 	return new Response(stream, { headers: SSE_HEADERS });
 };
 
-export const POST: RequestHandler = async ({ params, request }) => {
+export const POST: RequestHandler = async ({ params, locals, request }) => {
+	if (isOwnBackend()?.requireAuth && !locals.userId) error(401, 'Auth required');
+
 	if (!isValidRoomId(params.roomId)) error(400, 'Invalid room ID');
 
 	let body: unknown;

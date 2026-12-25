@@ -347,7 +347,7 @@
 
 <div>
 	<dialog id="dialog-watch-party" class="right surface-container watch-party-dialog">
-		<article class="watch-party">
+		<div class="watch-party">
 			<header class="row">
 				<div class="max">
 					<h4>{$_('watchParty.header')}</h4>
@@ -413,7 +413,7 @@
 					</button>
 				</div>
 			{/if}
-		</article>
+		</div>
 	</dialog>
 </div>
 
@@ -423,13 +423,6 @@
 		min-inline-size: 0;
 		max-width: 100%;
 		padding: 1rem;
-	}
-
-	.watch-party {
-		margin: 0;
-		padding: 0;
-		background: transparent;
-		box-shadow: none;
 	}
 
 	.watch-party header {

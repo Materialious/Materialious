@@ -36,6 +36,7 @@
 	} from '#lib/store';
 	import { Capacitor } from '@capacitor/core';
 	import ui from 'beercss';
+	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { onDestroy, onMount } from 'svelte';
 	import { derived } from 'svelte/store';
 	import { bindAction } from '#lib/keybinds';
@@ -685,7 +686,11 @@
 			>
 		</header>
 		{#if newNotifications.length === 0}
-			<p class="notifications-empty">{$_('layout.noNewNotifications')}</p>
+			<EmptyState
+				icon="notifications"
+				title={$_('layout.noNewNotifications')}
+				description={$_('layout.noNewNotificationsDescription')}
+			/>
 		{:else}
 			<div class="notifications-list">
 				{#each newNotifications as notification (notification)}
@@ -923,10 +928,6 @@
 		min-width: 0;
 		margin: 0;
 		background: var(--surface-container-highest);
-	}
-
-	.notifications-empty {
-		opacity: 0.7;
 	}
 
 	@media only screen and (max-width: 993px) {

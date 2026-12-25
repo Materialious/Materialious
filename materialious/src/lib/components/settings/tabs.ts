@@ -20,6 +20,7 @@ import Engine from './Engine.svelte';
 import Binds from './Binds.svelte';
 import ExportImport from './ExportImport.svelte';
 import Account from './Account.svelte';
+import Sync from './Sync.svelte';
 import Admin from './Admin.svelte';
 import Update from './Update.svelte';
 import DeviceTransfer from './DeviceTransfer.svelte';
@@ -35,6 +36,7 @@ export type SettingsTabCategories =
 	| 'about'
 	| 'engine'
 	| 'account'
+	| 'sync'
 	| 'admin'
 	| 'filters'
 	| 'export'
@@ -151,7 +153,7 @@ export function updateAccountTabs(tabs: SettingsTab[]): SettingsTab[] {
 		});
 	}
 
-	if (!isMaterialiousAccountActive() && !isInvidiousAccountActive()) {
+	if (!isMaterialiousAccountActive()) {
 		removeTab(tabs, 'account');
 	} else if (!tabs.find((tab) => tab.id === 'account')) {
 		tabs.splice(tabs.length - 1, 0, {
@@ -159,6 +161,17 @@ export function updateAccountTabs(tabs: SettingsTab[]): SettingsTab[] {
 			label: translated('layout.materialiousAccount'),
 			icon: 'person',
 			component: Account
+		});
+	}
+
+	if (!isMaterialiousAccountActive() && !isInvidiousAccountActive()) {
+		removeTab(tabs, 'sync');
+	} else if (!tabs.find((tab) => tab.id === 'sync')) {
+		tabs.splice(tabs.length - 1, 0, {
+			id: 'sync',
+			label: translated('layout.sync'),
+			icon: 'sync',
+			component: Sync
 		});
 	}
 

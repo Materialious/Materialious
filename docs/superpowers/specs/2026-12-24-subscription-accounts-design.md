@@ -112,12 +112,12 @@ account keeps using the instance's own feed.
 
 | Setting | Place | Default |
 |---|---|---|
-| Save subscriptions to | Account, "Accounts and sync" | All logged-in accounts |
-| Send watch history to Invidious | Account, "Accounts and sync" | On |
-| Copy missing subscriptions | Account, "Accounts and sync" | Button |
+| Save subscriptions to | Sync | All logged-in accounts |
+| Send watch history to Invidious | Sync | On |
+| Copy missing subscriptions | Sync | Button |
 | Local subscription videos from | Engine, "Feed" | Invidious instance |
 
-The Account tab appears when logged in to either account.
+The Sync tab appears when logged in to either account.
 
 The three stored settings join settings export, sync and `docs/SETTINGS.md`. Changing where
 subscriptions are saved, or the feed source, refreshes the feed.

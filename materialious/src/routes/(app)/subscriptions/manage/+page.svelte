@@ -4,6 +4,7 @@
 	import { deleteUnsubscribe } from '#lib/api/index';
 	import Fuse from 'fuse.js';
 	import { _ } from '#lib/i18n/index';
+	import { isAndroidTv } from '#lib/utils';
 	import NoResults from '#lib/components/NoResults.svelte';
 	import AuthorAvatar from '#lib/components/AuthorAvatar.svelte';
 	import { filterByCategory, resolveSelectedCategory, allCategories } from '#lib/categories';
@@ -150,7 +151,7 @@
 		bind:this={pageElement}
 		onkeydown={(event) => pageElement && moveTvFocus(event, pageElement, true)}
 	>
-		<div class="search-actions">
+		<div class={['search-actions', { 'compact-actions': !isAndroidTv() }]}>
 			<div class="field prefix fill no-margin search round">
 				<i class="front">search</i><input
 					bind:value={search}
@@ -167,7 +168,7 @@
 					<CategoryTabs selected={categoryId} onselect={selectCategory} />
 				</div>
 				{#if category}
-					<nav class="category-actions">
+					<nav class={['category-actions', { 'compact-actions': !isAndroidTv() }]}>
 						<button
 							class="small surface-container-highest"
 							aria-haspopup="dialog"

@@ -102,21 +102,21 @@
 	}
 </script>
 
-<nav class="search-actions">
-	<details open={filtersOpen}>
-	<summary>
-		<nav>
-			<button
-				class="surface-container-highest"
-				onclick={() => {
-					filtersOpen = !filtersOpen;
-				}}
-			>
-				<i>filter_alt</i>
-				<span>{$_('filters.filters')}</span>
-			</button>
-		</nav>
-	</summary>
+<nav class={['search-actions', { 'compact-actions': !isAndroidTv() }]}>
+	<button
+		class="surface-container-highest"
+		aria-expanded={filtersOpen}
+		onclick={() => (filtersOpen = !filtersOpen)}
+	>
+		<i>filter_alt</i>
+		<span>{$_('filters.filters')}</span>
+	</button>
+	{#if !isAndroidTv() && ($searchCacheStore[data.searchStoreId]?.length ?? 0) > 0}
+		<BulkToggle bind:active={multipleActions} />
+	{/if}
+</nav>
+
+{#if filtersOpen}
 	<article class="scroll medium">
 		<div class="grid">
 			{#each filters as filter (filter)}
@@ -152,16 +152,16 @@
 			{/each}
 		</div>
 	</article>
-	</details>
-	{#if !isAndroidTv() && ($searchCacheStore[data.searchStoreId]?.length ?? 0) > 0}
-	<BulkToggle bind:active={multipleActions} />
-	{/if}
-</nav>
+{/if}
 
 <div class="space"></div>
 
 {#if $searchCacheStore[data.searchStoreId]}
-	<ItemsList items={$searchCacheStore[data.searchStoreId]} bind:multipleActions showActionButton={false} />
+	<ItemsList
+		items={$searchCacheStore[data.searchStoreId]}
+		bind:multipleActions
+		showActionButton={false}
+	/>
 {:else}
 	<GridSkeleton />
 {/if}
@@ -170,13 +170,6 @@
 
 <style>
 	.search-actions {
-		display: flex;
-		align-items: flex-start;
-		gap: 0.5rem;
-	}
-
-	.search-actions details {
-		flex: 1;
-		min-width: 0;
+		justify-content: space-between;
 	}
 </style>

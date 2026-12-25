@@ -50,7 +50,7 @@
 {#if data.videos.length > 0 || data.unfinished}
 	<nav class={['right-align history-actions', { 'compact-actions': !isAndroidTv() }]}>
 		<button
-			class="surface-container-highest keep-label unfinished"
+			class="surface-container-highest"
 			aria-pressed={data.unfinished}
 			onclick={toggleUnfinished}
 		>
@@ -69,7 +69,8 @@
 				onclick={(event) => deletePopup?.show(event.currentTarget)}
 			>
 				<i>clear_all</i>
-				<span>{$_('deleteAllHistory')}</span>
+				<span class="wide">{$_('deleteAllHistory')}</span>
+				<span class="narrow">{$_('delete')}</span>
 			</button>
 		{/if}
 	</nav>
@@ -94,20 +95,28 @@
 		flex-wrap: wrap;
 	}
 
-	/* A filter like the subscription categories, so it sits and looks like them. */
+	.narrow {
+		display: none;
+	}
+
+	/* The short label keeps the buttons together on one line. */
 	@media screen and (max-width: 1000px) {
+		.compact-actions .wide {
+			display: none;
+		}
+		.compact-actions .narrow {
+			display: inline;
+		}
 		.history-actions.compact-actions {
-			flex-wrap: nowrap;
+			gap: 0.5rem;
+		}
+	}
+	@media screen and (max-width: 400px) {
+		.history-actions.compact-actions {
 			gap: 0.25rem;
 		}
-		.compact-actions .unfinished {
-			block-size: 2rem;
-			margin: 0 auto 0 0.25rem;
-			padding: 0 0.75rem;
-		}
-		.compact-actions .unfinished[aria-pressed='true'] {
-			background-color: var(--primary) !important;
-			color: var(--on-primary) !important;
+		.history-actions.compact-actions > :global(button) {
+			padding: 0 0.5rem;
 		}
 	}
 </style>

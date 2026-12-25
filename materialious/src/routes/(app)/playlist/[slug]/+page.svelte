@@ -99,7 +99,7 @@
 		<div class="space"></div>
 
 		{#if !isAndroidTv()}
-			<nav class="right-align">
+			<nav class="right-align compact-actions">
 				{#if playlist.videos.length > 0}
 					<PlaylistManager
 						mode="clone"

@@ -177,7 +177,7 @@
 	class:row-container={row}
 >
 	{#if showActionButton && visibleItems.length > 0 && !isAndroidTv()}
-		<div class="bulk-actions right-align">
+		<div class="bulk-actions right-align compact-actions">
 			<BulkToggle bind:active={multipleActions} />
 		</div>
 	{/if}

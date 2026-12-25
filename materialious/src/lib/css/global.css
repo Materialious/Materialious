@@ -80,25 +80,26 @@ article {
 	margin: 0.3em;
 }
 
-/* Page actions become plain icons on the mobile layout, so give each one an `aria-label`. */
+/* Page actions are shorter on the mobile layout. */
 @media screen and (max-width: 1000px) {
 	.compact-actions {
-		gap: 0.25rem;
+		flex-wrap: wrap;
+		gap: 0.5rem;
 	}
 
-	.compact-actions > :is(button, .button):not(.keep-label) {
-		inline-size: 2.5rem;
+	.compact-actions > :is(button, .button) {
+		block-size: 2rem;
 		margin: 0;
-		padding: 0;
+		padding: 0 0.75rem;
 	}
 
-	.compact-actions > :is(button, .button):not(.keep-label, [aria-pressed='true']) {
-		background-color: transparent !important;
-		box-shadow: none;
+	.compact-actions > :is(button, .button) > i {
+		--_size: 1.25rem;
 	}
 
-	.compact-actions > :is(button, .button):not(.keep-label) > span {
-		display: none;
+	.compact-actions > [aria-pressed='true'] {
+		background-color: var(--primary) !important;
+		color: var(--on-primary) !important;
 	}
 }
 

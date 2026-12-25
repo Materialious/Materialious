@@ -10,7 +10,7 @@
 
 <button
 	type="button"
-	class={['surface-container-highest keep-label bulk-toggle', { round }]}
+	class={['surface-container-highest bulk-toggle', { round }]}
 	aria-pressed={active}
 	onclick={() => {
 		active = !active;
@@ -39,16 +39,6 @@
 
 		.narrow {
 			display: inline;
-		}
-
-		:global(.compact-actions) > button {
-			margin: 0;
-			padding: 0 0.5rem;
-		}
-
-		:global(.compact-actions) > button:not([aria-pressed='true']) {
-			background-color: transparent !important;
-			box-shadow: none;
 		}
 	}
 </style>

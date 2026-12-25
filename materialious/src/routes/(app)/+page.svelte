@@ -311,7 +311,7 @@
 			if (pageElement && headerElement) moveTvFocusAboveGrid(event, pageElement, headerElement);
 		}}
 	>
-		<nav class="right-align" bind:this={headerElement}>
+		<nav class={['right-align', { 'compact-actions': !isAndroidTv() }]} bind:this={headerElement}>
 			{@render customizeButton()}
 		</nav>
 

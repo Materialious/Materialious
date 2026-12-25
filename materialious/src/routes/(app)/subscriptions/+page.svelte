@@ -138,12 +138,13 @@
 				<CategoryTabs selected={selectedCategory} onselect={selectCategory} />
 			</div>
 		{/if}
-		<nav class="right-align feed-actions">
+		<nav class={['right-align feed-actions', { 'compact-actions': !isAndroidTv() }]}>
 			{#if !isAndroidTv() && shownVideos.length > 0}
 				<BulkToggle bind:active={multipleActions} />
 			{/if}
 			<a class="button surface-container-highest" href={resolve('/(app)/subscriptions/manage')}>
-				{$_('subscriptions.manageSubscriptions')}
+				<i>tune</i>
+				<span>{$_('subscriptions.manageSubscriptions')}</span>
 			</a>
 		</nav>
 	</div>

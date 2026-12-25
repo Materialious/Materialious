@@ -28,6 +28,7 @@
 		materialiousBackendStore,
 		rawMasterKeyStore,
 		backendInUseStore,
+		feedLastItemId,
 		hideSearchStore,
 		searchQueryStore,
 		interfaceMobileBackButtonStore,
@@ -751,6 +752,7 @@
 										activePlayer.data.playlistId ?? undefined
 									)}
 									aria-label={activePlayer.data.video.title}
+									onclick={() => feedLastItemId.set(activePlayer.data.video.videoId)}
 								></a>
 							{/if}
 						</div>

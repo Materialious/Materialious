@@ -2,7 +2,7 @@
 	import { resolveWatchPath } from '#lib/paths';
 	import { _ } from '#lib/i18n/index';
 	import { goToNextVideo, goToPreviousVideo } from '#lib/player/index';
-	import { playerState, videoQueueStore, type PlayerState } from '#lib/store';
+	import { feedLastItemId, playerState, videoQueueStore, type PlayerState } from '#lib/store';
 	import { truncate } from '#lib/utils';
 	import Author from '#lib/components/Author.svelte';
 
@@ -17,6 +17,7 @@
 		<a
 			class="max pip-title"
 			href={resolveWatchPath(activePlayer.data.video.videoId, activePlayer.data.playlistId ?? undefined)}
+			onclick={() => feedLastItemId.set(activePlayer.data.video.videoId)}
 		>
 			<h6>{truncate(activePlayer.data.video.title, 25)}</h6>
 		</a>

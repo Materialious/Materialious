@@ -24,6 +24,8 @@
 		classes?: string;
 		multipleActions?: boolean;
 		showActionButton?: boolean;
+		/** Off for lists inside the player, so they leave the feed's return position alone. */
+		rememberLastItem?: boolean;
 	}
 
 	let {
@@ -31,7 +33,8 @@
 		playlistId = '',
 		classes = 'page right active',
 		multipleActions = $bindable(false),
-		showActionButton = true
+		showActionButton = true,
+		rememberLastItem = true
 	}: Props = $props();
 
 	let gridElement: HTMLElement | undefined = $state();
@@ -170,13 +173,13 @@
 	}
 
 	function handleItemSelect(event: Event, uniqueItemId: string) {
-		feedLastItemId.set(uniqueItemId);
+		if (rememberLastItem) feedLastItemId.set(uniqueItemId);
 
 		if (event instanceof KeyboardEvent && event.key === 'Enter') goToItem(uniqueItemId);
 	}
 
 	onMount(async () => {
-		if ($feedLastItemId) {
+		if (rememberLastItem && $feedLastItemId) {
 			const element = document.getElementById($feedLastItemId);
 
 			if (isAndroidTv()) {
@@ -189,7 +192,7 @@
 					return;
 				}
 
-				focusCard(element);
+				focusCard(element, 'center');
 				return;
 			}
 

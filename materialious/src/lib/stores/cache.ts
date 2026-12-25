@@ -21,6 +21,8 @@ export const feedLoadingStore: Writable<boolean> = writable(false);
 export const feedCacheStore: Writable<{
 	[key: string]: (VideoBase | Video | PlaylistPageVideo)[];
 }> = writable({});
+/** How many pages `feedCacheStore.subscription` holds. */
+export const subscriptionFeedPagesStore: Writable<number> = writable(1);
 export const searchCacheStore: Writable<{
 	[searchTypeAndQuery: string]: SearchResults;
 }> = writable({});

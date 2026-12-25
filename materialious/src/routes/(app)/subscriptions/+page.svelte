@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { getFeed } from '#lib/api/index';
 	import type { PlaylistPageVideo, Video, VideoBase } from '#lib/api/model';
-	import { feedCacheStore, feedLoadingStore } from '#lib/store';
+	import { feedCacheStore, feedLoadingStore, subscriptionFeedPagesStore } from '#lib/store';
 	import InfiniteLoading, { type InfiniteEvent } from '#lib/components/InfiniteLoading.svelte';
 	import ItemsList from '#lib/components/layout/ItemsList.svelte';
 	import { resolve } from '$app/paths';
@@ -15,7 +15,6 @@
 	import { get } from 'svelte/store';
 
 	let { data } = $props();
-	let currentPage = 1;
 	let multipleActions = $state(false);
 	let videos: (VideoBase | Video | PlaylistPageVideo)[] = $derived(
 		$feedCacheStore.subscription ?? []
@@ -25,7 +24,7 @@
 	let refreshVersion = 0;
 
 	async function refreshFeed() {
-		const pageCount = currentPage;
+		const pageCount = get(subscriptionFeedPagesStore);
 		const previousFeed = get(feedCacheStore).subscription;
 		const version = ++refreshVersion;
 		const { signal } = feedController;
@@ -34,16 +33,12 @@
 			if (
 				signal.aborted ||
 				version !== refreshVersion ||
-				pageCount !== currentPage ||
+				pageCount !== get(subscriptionFeedPagesStore) ||
 				previousFeed !== get(feedCacheStore).subscription
 			) {
 				return;
 			}
-			if (pageCount === 1) {
-				feedCacheStore.update((cache) => ({ ...cache, subscription: refreshedVideos }));
-			} else {
-				videos = refreshedVideos;
-			}
+			feedCacheStore.update((cache) => ({ ...cache, subscription: refreshedVideos }));
 		} catch (error) {
 			if (!signal.aborted) console.error('Failed to update subscription feed', error);
 		}
@@ -66,7 +61,7 @@
 		if (signal.aborted) return;
 
 		try {
-			const nextPage = currentPage + 1;
+			const nextPage = get(subscriptionFeedPagesStore) + 1;
 			const feed = await getFeed(100, nextPage, { signal });
 			if (signal.aborted) return;
 			// Invidious puts unread videos in `notifications`, so a full page can have no `videos`.
@@ -76,8 +71,18 @@
 				return;
 			}
 
-			currentPage = nextPage;
-			videos = [...videos, ...newVideos];
+			const cachedVideos = get(feedCacheStore).subscription;
+			// Cleared by an account change: a later page on its own must not become the cached feed.
+			if (!cachedVideos) {
+				event.detail.complete();
+				return;
+			}
+
+			subscriptionFeedPagesStore.set(nextPage);
+			feedCacheStore.update((cache) => ({
+				...cache,
+				subscription: [...cachedVideos, ...newVideos]
+			}));
 			event.detail.loaded();
 		} catch (error) {
 			if (signal.aborted) return;

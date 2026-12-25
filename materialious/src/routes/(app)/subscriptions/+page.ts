@@ -1,7 +1,7 @@
 import { getFeed } from '#lib/api/index';
 import type { PlaylistPageVideo, Video, VideoBase } from '#lib/api/model';
 import { localDb } from '#lib/dexie';
-import { feedCacheStore, feedLoadingStore } from '#lib/store';
+import { feedCacheStore, feedLoadingStore, subscriptionFeedPagesStore } from '#lib/store';
 import { isAndroidTv } from '#lib/utils';
 import { error } from '@sveltejs/kit';
 import { get } from 'svelte/store';
@@ -48,6 +48,7 @@ export async function load() {
 
 	try {
 		const videos = await _fetchSubscriptionVideos(100);
+		subscriptionFeedPagesStore.set(1);
 		feedCacheStore.update((cache) => ({ ...cache, subscription: videos }));
 	} catch (e) {
 		error(500, e instanceof Error ? e.message : String(e));

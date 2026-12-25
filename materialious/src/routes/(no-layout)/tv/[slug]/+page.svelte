@@ -665,14 +665,18 @@
 			{#if hasPlaylist}
 				<section class="info-section">
 					<h5>{$_('playlistVideos')}</h5>
-					<ItemsList classes="" items={$playlistCacheStore[data.playlistId!].videos} />
+					<ItemsList
+						classes=""
+						items={$playlistCacheStore[data.playlistId!].videos}
+						rememberLastItem={false}
+					/>
 				</section>
 			{/if}
 
 			{#if hasRecommended}
 				<section class="info-section">
 					<h5>{$_('recommendedVideos')}</h5>
-					<ItemsList classes="" items={data.video.recommendedVideos} />
+					<ItemsList classes="" items={data.video.recommendedVideos} rememberLastItem={false} />
 				</section>
 			{/if}
 		</div>

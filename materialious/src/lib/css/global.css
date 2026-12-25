@@ -80,6 +80,29 @@ article {
 	margin: 0.3em;
 }
 
+/* Page actions are shorter on the mobile layout. */
+@media screen and (max-width: 1000px) {
+	.compact-actions {
+		flex-wrap: wrap;
+		gap: 0.5rem;
+	}
+
+	.compact-actions > :is(button, .button) {
+		block-size: 2rem;
+		margin: 0;
+		padding: 0 0.75rem;
+	}
+
+	.compact-actions > :is(button, .button) > i {
+		--_size: 1.25rem;
+	}
+
+	.compact-actions > [aria-pressed='true'] {
+		background-color: var(--primary) !important;
+		color: var(--on-primary) !important;
+	}
+}
+
 .no-round,
 .square,
 .top-round,
@@ -112,6 +135,21 @@ main.root {
 
 .row {
 	padding: 1em !important;
+}
+
+/* The header holds the top padding, including the status bar inset, so content scrolling
+   behind it stays hidden. */
+dialog.right {
+	padding-top: 0 !important;
+}
+
+dialog.right header.row {
+	position: sticky;
+	top: 0;
+	z-index: 11;
+	margin-top: 0;
+	padding-top: calc(var(--safe-area-inset-top) + 1rem) !important;
+	background-color: var(--surface-container);
 }
 
 .video-placeholder {
@@ -231,6 +269,10 @@ progress:not(.circle) {
 	max-height: 200px;
 }
 
+[data-melt-combobox-content] {
+	max-height: min(var(--list-max-height), var(--melt-popover-available-height));
+}
+
 [data-melt-combobox-option],
 [data-melt-select-option] {
 	padding: 0.25rem;
@@ -260,7 +302,7 @@ progress:not(.circle) {
 		border-radius: 0 !important;
 	}
 
-	dialog {
+	dialog:not(.right) {
 		padding-top: calc(var(--safe-area-inset-top) + 1rem) !important;
 	}
 }

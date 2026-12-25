@@ -1,5 +1,6 @@
 <script lang="ts">
 	import ui from 'beercss';
+	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { _ } from '#lib/i18n/index';
 	import { videoQueueStore } from '#lib/store';
 	import { onMount } from 'svelte';
@@ -55,7 +56,11 @@
 
 {#snippet queueItems()}
 	{#if $videoQueueStore.length === 0}
-		<p class="queue-empty">{$_('queue.empty')}</p>
+		<EmptyState
+			icon="queue_music"
+			title={$_('queue.empty')}
+			description={$_('queue.emptyDescription')}
+		/>
 	{:else}
 		<div class="queue-list">
 			{#each $videoQueueStore as video, index (video.videoId)}
@@ -128,9 +133,5 @@
 		width: 100%;
 		min-width: 0;
 		padding-top: 0.5rem;
-	}
-
-	.queue-empty {
-		opacity: 0.7;
 	}
 </style>

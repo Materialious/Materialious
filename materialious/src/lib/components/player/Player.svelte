@@ -1928,9 +1928,9 @@
 		}
 		if (!playerElement) return;
 		settlePendingStart();
-		// A load (or SABR recovery reload) has not reached its start position
-		// yet; saving now would overwrite the stored progress with 0.
-		if (pendingStartTime !== undefined) return;
+		// Nothing has loaded, or a load (or SABR recovery reload) has not reached
+		// its start position yet; saving now would overwrite the stored progress with 0.
+		if (!streamLoaded || pendingStartTime !== undefined) return;
 
 		updateWatchHistory(historyVideo.videoId, playerElement.currentTime);
 	}

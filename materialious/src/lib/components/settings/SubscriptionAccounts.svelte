@@ -106,9 +106,6 @@
 </script>
 
 {#if showSubscriptions || logins.invidious}
-	<h5 class="no-margin">{$_('subscriptionAccounts.title')}</h5>
-	<div class="space"></div>
-
 	{#if showSubscriptions}
 		<Select
 			label={$_('subscriptionAccounts.saveTo')}

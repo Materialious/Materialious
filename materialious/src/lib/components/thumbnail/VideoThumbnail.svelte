@@ -21,10 +21,11 @@
 	} from '#lib/store';
 	import { relativeTimestamp } from '#lib/time';
 	import { queueGetWatchHistory } from '#lib/api/historyPool';
-	import { getDeArrow, getThumbnailDeArrow } from '#lib/api/dearrow';
+	import { getDeArrow, getThumbnailDeArrow, pickDeArrow } from '#lib/api/dearrow';
 	import AuthorAvatar from '../AuthorAvatar.svelte';
 	import Share from '../Share.svelte';
 	import PlaylistManager from '../PlaylistManager.svelte';
+	import CategoryOptions from '../categories/CategoryOptions.svelte';
 	import Popup from '../popup/Popup.svelte';
 	import PopupItem from '../popup/PopupItem.svelte';
 	import { deleteWatchHistoryItem, saveWatchHistory } from '#lib/api/index';
@@ -38,6 +39,7 @@
 		sideways?: boolean;
 		forceSideways?: boolean;
 		queueAction?: 'add' | 'remove';
+		showAvatar?: boolean;
 	}
 
 	let {
@@ -45,7 +47,8 @@
 		playlistId = '',
 		sideways = $bindable(false),
 		forceSideways = false,
-		queueAction = 'add'
+		queueAction = 'add',
+		showAvatar = true
 	}: Props = $props();
 
 	function getRelativePublished() {
@@ -83,27 +86,13 @@
 	if (get(deArrowEnabledStore)) {
 		try {
 			getDeArrow(video.videoId, { priority: 'low' }).then(async (deArrow) => {
-				for (const title of deArrow.titles) {
-					if (title.locked || title.votes > 0 || !title.original) {
-						video = {
-							...video,
-							title: title.title.replace('>', '')
-						};
-						break;
-					}
-				}
-
-				for (const thumbnail of deArrow.thumbnails) {
-					if (
-						thumbnail.timestamp !== null &&
-						(thumbnail.locked || thumbnail.votes > 0 || !thumbnail.original)
-					) {
-						deArrowThumbnailSelected = true;
-						thumbnailSrc = await getThumbnailDeArrow(video.videoId, thumbnail.timestamp, {
-							priority: 'low'
-						});
-						break;
-					}
+				const picked = pickDeArrow(deArrow);
+				if (picked.title) video = { ...video, title: picked.title };
+				if (picked.timestamp !== undefined) {
+					deArrowThumbnailSelected = true;
+					thumbnailSrc = await getThumbnailDeArrow(video.videoId, picked.timestamp, {
+						priority: 'low'
+					});
 				}
 			});
 		} catch {
@@ -147,22 +136,26 @@
 	}
 
 	let actionsPopup: Popup | undefined = $state();
-	let actionsView: 'root' | 'share' | 'filter' | 'playlist' = $state('root');
+	let actionsView: 'root' | 'share' | 'filter' | 'playlist' | 'category' = $state('root');
+	let creatingCategory = $state(false);
 
 	const actionsTitles = $derived({
 		root: $_('thumbnail.actions'),
 		share: $_('player.share.title'),
 		filter: $_('layout.filter.addFilter'),
-		playlist: $_('player.addToPlaylist')
+		playlist: $_('player.addToPlaylist'),
+		category: $_('categories.title')
 	});
 
 	function openActions(event: MouseEvent & { currentTarget: HTMLButtonElement }) {
 		actionsView = 'root';
+		creatingCategory = false;
 		actionsPopup?.show(event.currentTarget);
 	}
 
-	function backToRootActions() {
-		actionsView = 'root';
+	function backFromView() {
+		if (creatingCategory) creatingCategory = false;
+		else actionsView = 'root';
 	}
 
 	function closeActions() {
@@ -190,14 +183,20 @@
 		});
 	}
 
+	async function markWatched() {
+		// Live videos have no length.
+		const watched = Math.max(1, video.lengthSeconds || 0);
+		await saveWatchHistory(video, watched);
+		progress = String(watched);
+	}
+
 	async function toggleWatched() {
 		historyRequest++;
 		if (progress) {
 			await deleteWatchHistoryItem(video.videoId);
 			progress = undefined;
 		} else {
-			await saveWatchHistory(video, 1);
-			progress = '0';
+			await markWatched();
 		}
 		closeActions();
 	}
@@ -312,7 +311,7 @@
 			bind:this={actionsPopup}
 			title={actionsTitles[actionsView]}
 			width="22rem"
-			onBack={actionsView === 'root' ? undefined : backToRootActions}
+			onBack={actionsView === 'root' ? undefined : backFromView}
 		>
 			{#if actionsView === 'root'}
 				<PopupItem
@@ -399,6 +398,15 @@
 					onComplete={closeActions}
 				/>
 			{/if}
+			{#if window.indexedDB && 'authorId' in video && video.authorId}
+				{#if actionsView === 'root'}
+					<PopupItem icon="label" opensView onclick={() => (actionsView = 'category')}>
+						{$_('categories.title')}
+					</PopupItem>
+				{:else if actionsView === 'category'}
+					<CategoryOptions channelIds={[video.authorId]} bind:creating={creatingCategory} />
+				{/if}
+			{/if}
 		</Popup>
 	{/if}
 	<div id="thumbnail-container">
@@ -451,8 +459,7 @@
 								e.preventDefault();
 								historyRequest++;
 								(async () => {
-									await saveWatchHistory(video, 1);
-									progress = '0';
+									await markWatched();
 								})();
 							}}
 						>
@@ -518,7 +525,7 @@
 			{/if}
 
 			<nav class="align-end no-margin">
-				{#if !sideways && !isAndroidTv()}
+				{#if showAvatar && !sideways && !isAndroidTv()}
 					<AuthorAvatar
 						author={video.author}
 						authorId={'authorId' in video ? (video.authorId ?? '') : ''}

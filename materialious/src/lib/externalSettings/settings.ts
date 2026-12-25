@@ -12,6 +12,7 @@ import {
 	interfaceAutoExpandDesc,
 	interfaceHideShorts,
 	interfaceDefaultPage,
+	homeSectionsStore,
 	interfaceDisplayThumbnailAvatars,
 	interfaceForceCase,
 	interfaceRegionStore,
@@ -74,6 +75,7 @@ import {
 	subtitleSettings
 } from '#lib/store';
 import { feedSources, subscriptionTargets } from '#lib/accountProviders';
+import { homeSectionLayouts, MAX_GRID_ROWS } from '#lib/homeSections';
 import { isOwnBackend } from '#lib/shared/index';
 import { SUPPORTED_THEME_KEYS } from '#lib/shared/theme';
 
@@ -120,6 +122,18 @@ export const zSubtitles = z.object({
 	alignment: z.enum(['start', 'center', 'end']).optional().default('center'),
 	backgroundOpacity: z.number().min(0).max(1).optional().default(0.8)
 });
+
+export const zHomeSections = z
+	.array(
+		z.object({
+			id: z.string().max(50),
+			enabled: z.boolean(),
+			layout: z.enum(homeSectionLayouts).optional(),
+			maxRows: z.number().int().min(1).max(MAX_GRID_ROWS).optional()
+		})
+	)
+	.max(50)
+	.nullable();
 
 export const persistedStores: PersistedStore<any>[] = [
 	{
@@ -292,6 +306,12 @@ export const persistedStores: PersistedStore<any>[] = [
 		name: 'defaultPage',
 		store: interfaceDefaultPage,
 		schema: zString
+	},
+	{
+		name: 'homeSections',
+		store: homeSectionsStore,
+		schema: zHomeSections,
+		serialize: JSON.stringify
 	},
 	{
 		name: 'defaultQuality',

@@ -9,6 +9,7 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import { _ } from '#lib/i18n/index';
 	import { isAndroidTv } from '#lib/platform';
+	import { moveTvFocus } from '#lib/tvFocus';
 	import { swipeToClose } from './swipeToClose';
 
 	let {
@@ -68,12 +69,13 @@
 		const rect = anchor.getBoundingClientRect();
 		const above = rect.top - ANCHOR_GAP;
 		const below = window.innerHeight - rect.bottom - ANCHOR_GAP;
-		const right = Math.max(ANCHOR_GAP, document.documentElement.clientWidth - rect.right);
+		// Lines up with the anchor's right edge, unless that would push it off the left of the screen.
+		const right = `max(${ANCHOR_GAP}px, min(${document.documentElement.clientWidth - rect.right}px, 100vw - var(--popup-width) - ${ANCHOR_GAP}px))`;
 
 		position =
 			above >= below
-				? `--popup-inset: auto ${right}px ${window.innerHeight - above}px auto; --popup-space: ${above}px`
-				: `--popup-inset: ${rect.bottom + ANCHOR_GAP}px ${right}px auto auto; --popup-space: ${below}px`;
+				? `--popup-inset: auto ${right} ${window.innerHeight - above}px auto; --popup-space: ${above}px`
+				: `--popup-inset: ${rect.bottom + ANCHOR_GAP}px ${right} auto auto; --popup-space: ${below}px`;
 	}
 
 	// The backdrop belongs to the dialog element, as does the dialog's own padding.
@@ -130,7 +132,10 @@
 	onpointerdown={(event) => (pressedOutside = isOutside(event))}
 	{onclick}
 	{onclose}
-	onkeydown={(event) => event.stopPropagation()}
+	onkeydown={(event) => {
+		event.stopPropagation();
+		if (dialog) moveTvFocus(event, dialog);
+	}}
 	{@attach isOpen && canSwipe && swipe}
 >
 	{#if isOpen}

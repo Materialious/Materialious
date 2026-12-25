@@ -1,9 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { isOwnBackend } from '#lib/shared/index';
-import {
-	getQuickConnectCredentials,
-	setQuickConnectCredentials
-} from '#lib/server/quickConnect';
+import { getQuickConnectCredentials, setQuickConnectCredentials } from '#lib/server/quickConnect';
 import z from 'zod';
 
 const zCredentials = z.object({
@@ -21,10 +18,13 @@ export async function GET({ params }) {
 	return Response.json({ cipher });
 }
 
-export async function POST({ request, params }) {
+export async function POST({ request, params, locals }) {
 	if (!isOwnBackend()?.internalAuth || !isOwnBackend()?.quickConnect) {
 		throw error(500);
 	}
+
+	// Credentials come from the signed-in device; only the receiver is anonymous.
+	if (!locals.userId) throw error(401);
 
 	const body = zCredentials.safeParse(await request.json());
 	if (!body.success) throw error(400);

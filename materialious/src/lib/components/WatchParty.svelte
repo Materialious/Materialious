@@ -4,7 +4,8 @@
 	import { page } from '$app/state';
 	import { _ } from '#lib/i18n/index';
 	import { playerState } from '#lib/store';
-	import { getMaterialiousBackendUrl } from '#lib/backend';
+	import { backendFetch } from '#lib/api/backend/request';
+	import { openEventStream, type EventStream } from '#lib/eventStream';
 	import { shareURL } from '#lib/download';
 	import sodium from 'libsodium-wrappers-sumo';
 	import { onDestroy, onMount } from 'svelte';
@@ -14,7 +15,7 @@
 
 	let { onLeave }: { onLeave?: () => void } = $props();
 
-	let room: { id: string; source: EventSource; clientId?: string } | undefined = $state();
+	let room: { id: string; source: EventStream; clientId?: string } | undefined = $state();
 	let creating = $state(false);
 	let connectionState = $state<'connecting' | 'connected' | 'reconnecting'>('connecting');
 	let roomCode = $state('');
@@ -57,29 +58,30 @@
 		connectionState = 'connecting';
 		baselineVideoId = announceCurrent ? undefined : currentWatchVideoId();
 
-		const source = new EventSource(`${getMaterialiousBackendUrl()}/api/watchParty/${roomId}`);
+		const source = openEventStream({
+			connect: (signal) =>
+				backendFetch(`/api/watchParty/${encodeURIComponent(roomId)}`, { signal }),
+			onMessage: (data) => {
+				let payload: unknown;
+				try {
+					payload = JSON.parse(data);
+				} catch {
+					return;
+				}
 
-		source.onmessage = (event) => {
-			let payload: unknown;
-			try {
-				payload = JSON.parse(event.data);
-			} catch {
-				return;
+				if (isHello(payload)) {
+					room = { id: roomId, source, clientId: payload.clientId };
+					connectionState = 'connected';
+					suppressUntil = Date.now() + 4000;
+					return;
+				}
+
+				handleActionData(payload);
+			},
+			onDisconnect: () => {
+				connectionState = 'reconnecting';
 			}
-
-			if (isHello(payload)) {
-				room = { id: roomId, source, clientId: payload.clientId };
-				connectionState = 'connected';
-				suppressUntil = Date.now() + 4000;
-				return;
-			}
-
-			handleActionData(payload);
-		};
-
-		source.onerror = () => {
-			connectionState = 'reconnecting';
-		};
+		});
 
 		room = { id: roomId, source };
 	}
@@ -192,7 +194,7 @@
 		const currentRoom = room;
 		if (!currentRoom?.clientId) return;
 
-		fetch(`${getMaterialiousBackendUrl()}/api/watchParty/${currentRoom.id}`, {
+		backendFetch(`/api/watchParty/${encodeURIComponent(currentRoom.id)}`, {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify({ ...message, clientId: currentRoom.clientId })
@@ -347,7 +349,7 @@
 
 <div>
 	<dialog id="dialog-watch-party" class="right surface-container watch-party-dialog">
-		<article class="watch-party">
+		<div class="watch-party">
 			<header class="row">
 				<div class="max">
 					<h4>{$_('watchParty.header')}</h4>
@@ -413,7 +415,7 @@
 					</button>
 				</div>
 			{/if}
-		</article>
+		</div>
 	</dialog>
 </div>
 
@@ -423,13 +425,6 @@
 		min-inline-size: 0;
 		max-width: 100%;
 		padding: 1rem;
-	}
-
-	.watch-party {
-		margin: 0;
-		padding: 0;
-		background: transparent;
-		box-shadow: none;
 	}
 
 	.watch-party header {

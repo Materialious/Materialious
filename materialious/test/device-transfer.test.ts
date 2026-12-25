@@ -10,6 +10,7 @@ import {
 } from '../src/lib/deviceTransfer/code.ts';
 import {
 	historyLimit,
+	mergeCategories,
 	mergeFavourites,
 	mergeHistory,
 	mergePlaylists,
@@ -56,11 +57,26 @@ const playlist = (title: string, updated: number, ids: string[], created = 1) =>
 	videos: ids.map((id) => entry(id))
 });
 
+const category = (
+	id: string,
+	name: string,
+	updated: number,
+	channelIds: string[],
+	created = 1
+) => ({
+	id,
+	name,
+	channelIds,
+	created: new Date(created),
+	updated: new Date(updated)
+});
+
 const data = (): TransferData => ({
 	history: [watched('dQw4w9WgXcQ', 5000, 12)],
 	subscriptions: [{ channelId: 'channel', channelName: 'Author' }],
 	favourites: [{ channelId: 'channel', created: new Date(1000) }],
-	playlists: [playlist('Mix', 3000, ['a', 'b'])]
+	playlists: [playlist('Mix', 3000, ['a', 'b'])],
+	categories: [category('1', 'Music', 3000, ['channel'])]
 });
 
 test('generated codes are valid and differ', () => {
@@ -211,4 +227,32 @@ test('both devices agree, and merging again changes nothing', () => {
 	const historyA = mergeHistory(here.history, other.history);
 	assert.deepEqual(historyA, mergeHistory(other.history, here.history));
 	assert.deepEqual(mergeHistory(historyA, historyA), historyA);
+});
+
+test('accepts data from versions without categories', () => {
+	const payload = JSON.parse(serializeTransferData(data()));
+	delete payload.categories;
+	assert.deepEqual(parseTransferPayload(JSON.stringify(payload)), {
+		data: { ...data(), categories: [] }
+	});
+});
+
+test('the newer category name wins and channels are combined', () => {
+	const older = category('1', 'Old', 100, ['a', 'b']);
+	const newer = category('1', 'New', 200, ['c', 'b'], 2);
+	const expected = [category('1', 'New', 200, ['c', 'b', 'a'])];
+	assert.deepEqual(mergeCategories([older], [newer]), expected);
+	assert.deepEqual(mergeCategories([newer], [older]), expected);
+});
+
+test('categories sharing a name become one on both devices', () => {
+	const here = [category('1', 'Music', 100, ['a'], 1), category('3', 'Tech', 100, ['t'], 3)];
+	const there = [category('2', 'music', 200, ['b'], 2)];
+	const merged = mergeCategories(here, there);
+	assert.deepEqual(merged, [
+		category('1', 'Music', 200, ['a', 'b'], 1),
+		category('3', 'Tech', 100, ['t'], 3)
+	]);
+	assert.deepEqual(mergeCategories(there, here), merged);
+	assert.deepEqual(mergeCategories(merged, merged), merged);
 });

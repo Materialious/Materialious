@@ -1,4 +1,5 @@
 import z from 'zod';
+import { maxCategoryNameLength } from '../categories.ts';
 
 export const transferVersion = 1;
 export const maxPayloadBytes = 10 * 1024 * 1024;
@@ -16,6 +17,14 @@ const imageUrl = z
 	.string()
 	.max(4000)
 	.refine((url) => url === '' || /^(https?:)?\/\//i.test(url));
+
+export const categorySchema = z.object({
+	id,
+	name: z.string().trim().min(1).max(maxCategoryNameLength),
+	channelIds: z.array(id),
+	created: date,
+	updated: date
+});
 
 const transferSchema = z.object({
 	history: z
@@ -55,7 +64,9 @@ const transferSchema = z.object({
 				})
 			)
 		})
-	)
+	),
+	// Missing from versions without categories.
+	categories: z.array(categorySchema).default([])
 });
 
 export type TransferData = z.output<typeof transferSchema>;

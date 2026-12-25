@@ -1,4 +1,5 @@
 <script lang="ts">
+	import BulkToggle from '#lib/components/BulkToggle.svelte';
 	import { resolve } from '$app/paths';
 	import { resolveWatchPath } from '#lib/paths';
 	import { isAndroidTv, unsafeRandomItem } from '#lib/utils';
@@ -33,7 +34,7 @@
 
 		let lastHistory: VideoWatchHistory[] = [];
 
-		let page = 0;
+		let page = 1;
 		while (true) {
 			const historyPage = await getWatchHistory({ page, videoIds });
 
@@ -98,7 +99,7 @@
 		<div class="space"></div>
 
 		{#if !isAndroidTv()}
-			<nav class="right-align">
+			<nav class="right-align compact-actions">
 				{#if playlist.videos.length > 0}
 					<PlaylistManager
 						mode="clone"
@@ -106,14 +107,7 @@
 						buttonIcon="content_copy"
 						buttonText={$_('playlist.cloneToPlaylist')}
 					/>
-					<button
-						class="surface-container-highest"
-						aria-label="Bulk actions"
-						aria-pressed={multipleActions}
-						onclick={() => (multipleActions = !multipleActions)}
-					>
-						<i>checklist</i><span class="m l">Bulk actions</span>
-					</button>
+					<BulkToggle bind:active={multipleActions} />
 				{/if}
 				{#if !isMaterialiousPlaylist(slug) && !isLocalPlaylist(slug)}
 					<Share

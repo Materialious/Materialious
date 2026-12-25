@@ -1,14 +1,21 @@
 import { localDb, requestPersistentStorage } from '#lib/dexie';
 import { watchHistoryEnabledStore } from '#lib/store';
 import { get } from 'svelte/store';
-import { mergeFavourites, mergeHistory, mergePlaylists, mergeSubscriptions } from './merge';
+import {
+	mergeCategories,
+	mergeFavourites,
+	mergeHistory,
+	mergePlaylists,
+	mergeSubscriptions
+} from './merge';
 import type { TransferData } from './payload';
 
 const tables = [
 	localDb.watchHistory,
 	localDb.channelSubscriptions,
 	localDb.favouriteChannels,
-	localDb.playlists
+	localDb.playlists,
+	localDb.categories
 ];
 
 /** Stored history can hold nulls or missing fields from older versions. */
@@ -53,7 +60,8 @@ export async function readTransferData(): Promise<TransferData> {
 			({ channelId, channelName }) => ({ channelId, channelName })
 		),
 		favourites: await localDb.favouriteChannels.toArray(),
-		playlists: cleanPlaylists(await localDb.playlists.toArray())
+		playlists: cleanPlaylists(await localDb.playlists.toArray()),
+		categories: await localDb.categories.toArray()
 	}));
 }
 
@@ -80,5 +88,9 @@ export async function applyTransferData(remote: TransferData, includeHistory: bo
 		await localDb.playlists.bulkPut(
 			mergePlaylists(await localDb.playlists.toArray(), remote.playlists)
 		);
+
+		const categories = mergeCategories(await localDb.categories.toArray(), remote.categories);
+		await localDb.categories.clear();
+		await localDb.categories.bulkPut(categories);
 	});
 }

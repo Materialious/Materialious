@@ -1,15 +1,16 @@
 import { _ } from '#lib/i18n/index';
 import { get } from 'svelte/store';
-import { isYTBackend } from './backend';
+import { findDefaultPage } from './defaultPage';
+import { interfaceDefaultPage } from './store';
 
 export type Pages = { icon: string; href: string; name: string }[];
 
 // Must be a func do to how i18n is loaded
 export function getPages(): Pages {
-	const pages: Pages = [
+	return [
 		{
 			icon: 'home',
-			href: !isYTBackend() ? '/' : '/subscriptions',
+			href: '/',
 			name: get(_)('pages.home')
 		},
 		{
@@ -28,7 +29,11 @@ export function getPages(): Pages {
 			name: get(_)('pages.history')
 		}
 	];
+}
 
-	// With the YouTube engine, home already is the subscription feed.
-	return isYTBackend() ? pages.filter((page) => page.icon !== 'subscriptions') : pages;
+export function getDefaultPage(): string {
+	return findDefaultPage(
+		get(interfaceDefaultPage),
+		getPages().map((page) => page.href)
+	);
 }

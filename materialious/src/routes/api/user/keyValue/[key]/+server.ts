@@ -1,10 +1,11 @@
+import { categoriesKey } from '#lib/categories';
 import { persistedStoreKeys } from '#lib/externalSettings/settings';
 import { getUser } from '#lib/server/user';
 import { error } from '@sveltejs/kit';
 import z from 'zod';
 
 function keyAllowed(key: string) {
-	if (!persistedStoreKeys.includes(key)) throw error(400);
+	if (key !== categoriesKey && !persistedStoreKeys.includes(key)) throw error(400);
 }
 
 export async function GET({ locals, params }) {
@@ -24,8 +25,12 @@ export async function DELETE({ locals, params }) {
 	return new Response();
 }
 
+// MySQL's TEXT holds 65,535 bytes. Settings are small, but categories list many channels.
+const maxCategoriesLength = 60_000;
+const maxSettingLength = 3000;
+
 const zUpdateKeyStore = z.object({
-	valueCipher: z.string().max(3000),
+	valueCipher: z.string().max(maxCategoriesLength),
 	valueNonce: z.string().max(255)
 });
 
@@ -37,6 +42,9 @@ export async function POST({ locals, params, request }) {
 	const keyValue = zUpdateKeyStore.safeParse(await request.json());
 
 	if (!keyValue.success) throw error(400);
+	if (params.key !== categoriesKey && keyValue.data.valueCipher.length > maxSettingLength) {
+		throw error(400);
+	}
 
 	await user.addOrUpdateKeyValue(params.key, keyValue.data.valueCipher, keyValue.data.valueNonce);
 

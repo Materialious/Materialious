@@ -132,6 +132,7 @@ import { localDb } from '#lib/dexie';
 import { getBestThumbnail } from '#lib/images';
 import type { ThumbnailVideo } from '#lib/thumbnail';
 import { backendFetch } from './backend/request';
+import { historyOffset, isUnfinished } from '../watchProgress';
 
 export async function getPopular(fetchOptions?: RequestInit): Promise<Video[]> {
 	// Doesn't exist in YTjs.
@@ -396,7 +397,12 @@ export async function deleteUnsubscribe(
 }
 
 export async function getWatchHistory(
-	options: { page?: number; videoIds?: string[]; fetchOptions?: RequestInit } = {
+	options: {
+		page?: number;
+		videoIds?: string[];
+		unfinished?: boolean;
+		fetchOptions?: RequestInit;
+	} = {
 		page: undefined,
 		videoIds: undefined,
 		fetchOptions: undefined
@@ -425,10 +431,11 @@ export async function getWatchHistory(
 		watchHistory = watchHistory.slice(0, cullAfter);
 	}
 
+	if (options.unfinished) watchHistory = watchHistory.filter(isUnfinished);
+
 	const maxResults = 100;
 
-	const page = options.page ?? 1; // default to page 1
-	const start = (page - 1) * maxResults;
+	const start = historyOffset(options.page, maxResults);
 	const end = start + maxResults;
 
 	watchHistory = watchHistory.slice(start, end);

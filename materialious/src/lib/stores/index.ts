@@ -60,6 +60,7 @@ export {
 	interfaceAmoledTheme,
 	interfaceDisplayThumbnailAvatars,
 	interfaceDefaultPage,
+	homeSectionsStore,
 	interfaceSearchHistoryEnabled,
 	interfaceAllowInsecureRequests,
 	interfaceCustomTitleBar,
@@ -125,6 +126,8 @@ export {
 	feedCacheStore,
 	searchCacheStore,
 	feedLastItemId,
+	subscriptionFeedPagesStore,
+	selectedCategoryStore,
 	playlistCacheStore,
 	channelCacheStore,
 	personalPlaylistsCacheStore

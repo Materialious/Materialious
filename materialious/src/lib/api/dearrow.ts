@@ -10,6 +10,18 @@ export async function getDeArrow(videoId: string, fetchOptions?: RequestInit): P
 	return await resp.json();
 }
 
+/** The title and the moment for the thumbnail that DeArrow would show, if it has better ones. */
+export function pickDeArrow(deArrow: DeArrow): { title?: string; timestamp?: number } {
+	const title = deArrow.titles.find(
+		({ locked, votes, original }) => locked || votes > 0 || !original
+	);
+	const thumbnail = deArrow.thumbnails.find(
+		({ timestamp, locked, votes, original }) =>
+			timestamp !== null && (locked || votes > 0 || !original)
+	);
+	return { title: title?.title.replace('>', ''), timestamp: thumbnail?.timestamp ?? undefined };
+}
+
 export async function getThumbnailDeArrow(
 	videoId: string,
 	time: number,

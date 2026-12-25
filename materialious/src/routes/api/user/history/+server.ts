@@ -1,7 +1,8 @@
 import { getSequelize } from '#lib/server/database';
 import { error } from '@sveltejs/kit';
 import z from 'zod';
-import { Op } from 'sequelize';
+import { col, literal, Op, where } from 'sequelize';
+import { historyOffset, MIN_REMAINING_SECONDS, MIN_WATCHED_SECONDS } from '#lib/watchProgress';
 import { HISTORY_CULLING } from '$app/env/private';
 
 const zUserHistory = z.object({
@@ -101,8 +102,6 @@ export async function GET({ locals, url }) {
 	if (!locals.userId) throw error(401, 'Unauthorized');
 
 	const limit = 100;
-	const page = Number(url.searchParams.get('page') ?? 0);
-
 	const videoHashes = url.searchParams.get('videoHashes');
 	let videoHashesList: string[] = [];
 
@@ -118,10 +117,20 @@ export async function GET({ locals, url }) {
 		whereClause.id = { [Op.in]: videoHashesList };
 	}
 
+	if (url.searchParams.get('unfinished') === 'true') {
+		whereClause.progress = { [Op.gte]: MIN_WATCHED_SECONDS };
+		// Same rule as isUnfinished, so pages are full.
+		whereClause[Op.and] = where(
+			literal(`progress + ${MIN_REMAINING_SECONDS}`),
+			Op.lt,
+			col('lengthSeconds')
+		);
+	}
+
 	const history = await getSequelize().UserHistoryTable.findAll({
 		where: whereClause,
 		limit,
-		offset: page > 0 ? limit * page : undefined,
+		offset: historyOffset(url.searchParams.get('page'), limit),
 		order: [['watched', 'DESC']]
 	});
 
@@ -129,6 +138,8 @@ export async function GET({ locals, url }) {
 }
 
 export async function DELETE({ locals }) {
+	if (!locals.userId) throw error(401, 'Unauthorized');
+
 	await getSequelize().UserHistoryTable.destroy({
 		where: {
 			UserId: locals.userId

@@ -321,7 +321,8 @@
 	/* Beside the controls where there is room. Otherwise its lower part stays in view while the
 	   colors below it are changed. */
 	@media (min-width: 1200px) {
-		:global(dialog#dialog-settings:has(.theme-editor)) {
+		/* Other tabs only hide the editor, so it has to be in the open tab to widen the dialog. */
+		:global(dialog#dialog-settings:has([role='tabpanel']:not([hidden]) .theme-editor)) {
 			width: min(1300px, 95vw);
 			max-width: none;
 		}

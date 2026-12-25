@@ -4,6 +4,7 @@ import type { VideoWatchHistory } from '../model';
 import { getBestThumbnail } from '#lib/images';
 import type { ThumbnailVideo } from '#lib/thumbnail';
 import { backendFetch } from './request';
+import { isUnfinished } from '#lib/watchProgress';
 
 export async function updateWatchHistoryBackend(videoId: string, progress: number) {
 	await sodium.ready;
@@ -81,7 +82,12 @@ export async function getVideoWatchHistoryBackend(
 }
 
 export async function getWatchHistoryBackend(
-	options: { page?: number; videoIds?: string[]; fetchOptions?: RequestInit } = {
+	options: {
+		page?: number;
+		videoIds?: string[];
+		unfinished?: boolean;
+		fetchOptions?: RequestInit;
+	} = {
 		page: undefined,
 		videoIds: undefined,
 		fetchOptions: undefined
@@ -108,6 +114,8 @@ export async function getWatchHistoryBackend(
 		params.set('videoHashes', videoHashes.join(','));
 	}
 
+	if (options.unfinished) params.set('unfinished', 'true');
+
 	const resp = await backendFetch(`/api/user/history?${params.toString()}`, options.fetchOptions);
 	if (!resp.ok) return [];
 
@@ -119,7 +127,8 @@ export async function getWatchHistoryBackend(
 		history.push(await decryptWatchHistory(item));
 	}
 
-	return history;
+	// Older servers ignore the parameter.
+	return options.unfinished ? history.filter(isUnfinished) : history;
 }
 
 export async function deleteWatchHistoryBackend() {

@@ -25,11 +25,7 @@
 	import { Capacitor } from '@capacitor/core';
 	import colorTheme, { convertToHexColorCode } from '#lib/android/plugins/colorTheme';
 	import { Browser } from '@capacitor/browser';
-	import {
-		bookmarkletLoadFromUrl,
-		loadSettingsFromEnv,
-		syncSettingsToBackend
-	} from '#lib/externalSettings/index';
+	import { bookmarkletLoadFromUrl, syncSettingsToBackend } from '#lib/externalSettings/index';
 	import { configBackend, loadTvBackendConfig } from '#lib/api/backend/index';
 	import { configBackendCache } from '#lib/stores/backend';
 	import { isTransferLink, parseTransferInput, transferLinkHost } from '#lib/deviceTransfer/code';
@@ -38,6 +34,7 @@
 		readTransferCodeFromAddress
 	} from '#lib/deviceTransfer/scannedCode';
 	import { isOwnBackend } from '#lib/shared/index';
+	import { appLaunch } from '#lib/defaultPage';
 	import Update from '#lib/components/settings/Update.svelte';
 	import { isDesktopUpdateBuild, isTvUpdateBuild } from '#lib/updater';
 	import BrowserCompanionRequired from '#lib/components/access/BrowserCompanionRequired.svelte';
@@ -161,9 +158,8 @@
 			});
 		}
 
-		await loadSettingsFromEnv();
-		// Should always be loaded after env settings
-		// So user preferences overwrite instance preferences.
+		// The root load already applied the env settings, so user preferences
+		// overwrite instance preferences.
 		bookmarkletLoadFromUrl();
 
 		applyTheme();
@@ -190,6 +186,10 @@
 			replaceState(window.location.pathname + window.location.search, {});
 	}
 	afterNavigate(removeTransferCodeFromAddress);
+
+	afterNavigate(({ to }) => {
+		if (to) appLaunch.pageShown(to.url.pathname);
+	});
 
 	// Opening a transfer link in a tab that already shows Materialious only changes the hash.
 	onMount(() => {

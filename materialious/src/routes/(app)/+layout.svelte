@@ -6,6 +6,7 @@
 
 	import { navigating, page } from '$app/state';
 	import { notificationsMarkAsRead } from '#lib/api/index';
+	import { startCategorySync } from '#lib/categorySync';
 	import { getFeedInvidious } from '#lib/api/invidious/feed';
 	import type { Notification } from '#lib/api/model';
 	import Logo from '#lib/components/Logo.svelte';
@@ -16,6 +17,7 @@
 	import Player from '#lib/components/player/Player.svelte';
 	import { AndroidPictureInPicture } from '#lib/android/plugins/androidPictureInPicture';
 	import { getPages } from '#lib/navPages';
+	import { findDefaultPage } from '#lib/defaultPage';
 	import {
 		invidiousAuthStore,
 		invidiousInstanceStore,
@@ -28,6 +30,7 @@
 		materialiousBackendStore,
 		rawMasterKeyStore,
 		backendInUseStore,
+		feedLastItemId,
 		hideSearchStore,
 		searchQueryStore,
 		interfaceMobileBackButtonStore,
@@ -36,6 +39,7 @@
 	} from '#lib/store';
 	import { Capacitor } from '@capacitor/core';
 	import ui from 'beercss';
+	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { onDestroy, onMount } from 'svelte';
 	import { derived } from 'svelte/store';
 	import { bindAction } from '#lib/keybinds';
@@ -99,6 +103,12 @@
 	let lastMainFocus: HTMLElement | undefined;
 
 	let pages = $state(getPages());
+	const defaultPage = $derived(
+		findDefaultPage(
+			$interfaceDefaultPage,
+			pages.map((navPage) => navPage.href)
+		)
+	);
 	let pictureInPictureListener: { remove: () => Promise<void> } | undefined;
 
 	// The desktop app draws its own top toolbar unless the user picks the native title bar.
@@ -122,6 +132,12 @@
 	function windowControl(action: 'minimize' | 'maximize' | 'close') {
 		window.electronAPI?.windowControl(action);
 	}
+
+	onMount(() =>
+		startCategorySync(() => {
+			addToast({ data: { text: $_('categories.syncTooLarge'), icon: 'error' } });
+		})
+	);
 
 	onMount(async () => {
 		if (Capacitor.getPlatform() === 'android') {
@@ -380,7 +396,7 @@
 		if (active && active !== document.body && active.id !== 'main-content') return;
 
 		const main = document.getElementById('main-content');
-		const cards = Array.from(main?.querySelectorAll<HTMLElement>('article.item-select') ?? []);
+		const cards = Array.from(main?.querySelectorAll<HTMLElement>('.item-select') ?? []);
 		const target =
 			cards.find((card) => card.getBoundingClientRect().bottom > 0) ??
 			main?.querySelector<HTMLElement>('a, button, input, [tabindex="0"]') ??
@@ -408,11 +424,7 @@
 	>
 		{#if !isAndroidTv()}
 			<header class="small-padding no-margin">
-				<a
-					href={resolvePath($interfaceDefaultPage)}
-					tabindex="-1"
-					data-sveltekit-preload-data="false"
-				>
+				<a href={resolvePath(defaultPage)} tabindex="-1" data-sveltekit-preload-data="false">
 					<Logo />
 				</a>
 			</header>
@@ -525,7 +537,7 @@
 		>
 			{#if $playerTheatreModeIsActive}
 				<header role="presentation" style="cursor: pointer;" tabindex="-1" class="small-padding">
-					<a href={resolvePath($interfaceDefaultPage)}>
+					<a href={resolvePath(defaultPage)}>
 						<Logo />
 					</a>
 				</header>
@@ -685,7 +697,11 @@
 			>
 		</header>
 		{#if newNotifications.length === 0}
-			<p class="notifications-empty">{$_('layout.noNewNotifications')}</p>
+			<EmptyState
+				icon="notifications"
+				title={$_('layout.noNewNotifications')}
+				description={$_('layout.noNewNotificationsDescription')}
+			/>
 		{:else}
 			<div class="notifications-list">
 				{#each newNotifications as notification (notification)}
@@ -746,6 +762,7 @@
 										activePlayer.data.playlistId ?? undefined
 									)}
 									aria-label={activePlayer.data.video.title}
+									onclick={() => feedLastItemId.set(activePlayer.data.video.videoId)}
 								></a>
 							{/if}
 						</div>
@@ -923,10 +940,6 @@
 		min-width: 0;
 		margin: 0;
 		background: var(--surface-container-highest);
-	}
-
-	.notifications-empty {
-		opacity: 0.7;
 	}
 
 	@media only screen and (max-width: 993px) {

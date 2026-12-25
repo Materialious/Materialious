@@ -3,6 +3,7 @@ import { persist } from '@macfja/svelte-persistent-store';
 import { createStorage } from './storage';
 import { normalizeContentRegion } from '../regions';
 import type { TitleCase } from '../letterCasing';
+import type { SavedHomeSections } from '../homeSections';
 import type { CustomTheme, LegacyCustomTheme, SavedColors } from '../theme/variants';
 
 /** `null` follows the device's color scheme. */
@@ -74,6 +75,12 @@ export const interfaceDisplayThumbnailAvatars = persist(
 	'disableThumbnailAvatars'
 );
 export const interfaceDefaultPage = persist(writable('/'), createStorage(), 'defaultPage');
+/** `null` until home is customized. */
+export const homeSectionsStore: Writable<SavedHomeSections> = persist(
+	writable(null),
+	createStorage(),
+	'homeSections'
+);
 export const interfaceSearchHistoryEnabled = persist(
 	writable(false),
 	createStorage(),

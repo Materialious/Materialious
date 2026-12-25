@@ -19,8 +19,24 @@
 		onChange?: (value: string) => void;
 	} = $props();
 
+	const LIST_MAX_HEIGHT = 200;
+	const LIST_GAP = 8;
+
 	let syncingDefault = false;
 	const combobox = new Combobox<string>({
+		floatingConfig: () => ({
+			// The list shrinks to the space left by the on-screen keyboard. Pick its side using the
+			// height it wants, or a shrunken list would count as fitting and stay on the tighter side.
+			flip: {
+				get padding() {
+					const list = document.getElementById(combobox.ids.content);
+					if (!list) return LIST_GAP;
+					const wantedHeight = Math.min(LIST_MAX_HEIGHT, list.scrollHeight);
+					const padding = Math.max(0, wantedHeight - list.offsetHeight) + LIST_GAP;
+					return { top: padding, bottom: padding };
+				}
+			}
+		}),
 		onValueChange: (value) => {
 			if (!syncingDefault && value) onChange?.(value);
 		}
@@ -96,7 +112,7 @@
 		{/if}
 		<i>keyboard_arrow_down</i>
 
-		<div {...combobox.content}>
+		<div {...combobox.content} style:--list-max-height="{LIST_MAX_HEIGHT}px">
 			{#each filtered as option (option)}
 				<div {...combobox.getOption(option.value)}>
 					{option.label}

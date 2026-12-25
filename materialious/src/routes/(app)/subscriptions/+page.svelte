@@ -1,4 +1,5 @@
 <script lang="ts">
+	import BulkToggle from '#lib/components/BulkToggle.svelte';
 	import type { PlaylistPageVideo, Video, VideoBase } from '#lib/api/model';
 	import {
 		feedCacheStore,
@@ -139,14 +140,7 @@
 		{/if}
 		<nav class="right-align feed-actions">
 			{#if !isAndroidTv() && shownVideos.length > 0}
-				<button
-					class="button surface-container-highest bulk-toggle"
-					aria-label="Bulk actions"
-					aria-pressed={multipleActions}
-					onclick={() => (multipleActions = !multipleActions)}
-				>
-					<i>checklist</i><span class="m l">Bulk actions</span>
-				</button>
+				<BulkToggle bind:active={multipleActions} />
 			{/if}
 			<a class="button surface-container-highest" href={resolve('/(app)/subscriptions/manage')}>
 				{$_('subscriptions.manageSubscriptions')}
@@ -194,18 +188,15 @@
 		}
 	}
 	@media screen and (max-width: 1000px) {
+		/* The categories get a row of their own, next to the videos they filter. */
 		.feed-header {
 			display: flex;
 			flex-direction: column-reverse;
 			gap: 0.5rem;
 		}
 		.feed-header:not(.tv) .feed-actions {
-			/* Overrides BeerCSS's `right-align`, and lines up with the categories. */
-			justify-content: flex-start !important;
-			padding-inline: 0.25rem;
-		}
-		.bulk-toggle {
-			order: 1;
+			/* BeerCSS adds a top margin to navs that follow something. */
+			margin: 0 !important;
 		}
 	}
 </style>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import BulkToggle from '#lib/components/BulkToggle.svelte';
 	import { resolve } from '$app/paths';
 	import { resolveWatchPath } from '#lib/paths';
 	import { isAndroidTv, unsafeRandomItem } from '#lib/utils';
@@ -106,14 +107,7 @@
 						buttonIcon="content_copy"
 						buttonText={$_('playlist.cloneToPlaylist')}
 					/>
-					<button
-						class="surface-container-highest"
-						aria-label="Bulk actions"
-						aria-pressed={multipleActions}
-						onclick={() => (multipleActions = !multipleActions)}
-					>
-						<i>checklist</i><span class="m l">Bulk actions</span>
-					</button>
+					<BulkToggle bind:active={multipleActions} />
 				{/if}
 				{#if !isMaterialiousPlaylist(slug) && !isLocalPlaylist(slug)}
 					<Share

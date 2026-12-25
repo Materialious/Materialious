@@ -1,7 +1,7 @@
 import { get } from 'svelte/store';
 import { getFeed } from './api';
 import type { PlaylistPageVideo, Video, VideoBase } from './api/model';
-import { onSubscriptionFeedUpdated } from './api/youtubejs/subscriptions';
+import { ensureRefreshRunning, onSubscriptionFeedUpdated } from './api/youtubejs/subscriptions';
 import { getSubscriptionProvider } from './backend';
 import type { InfiniteEvent } from './components/InfiniteLoading.svelte';
 import { localDb } from './dexie';
@@ -104,6 +104,18 @@ export async function loadSubscriptionFeed() {
 	if (startedIn !== generation) return;
 	subscriptionFeedPagesStore.set(1);
 	feedCacheStore.update((cache) => ({ ...cache, subscription: videos }));
+}
+
+/**
+ * A feed built on this device starts empty and fills in as channels are fetched. Wait for them
+ * before treating it as empty.
+ */
+export async function loadFirstVideos() {
+	const isEmpty = () => get(feedCacheStore).subscription?.length === 0;
+	if (!isEmpty() || getSubscriptionProvider() === 'invidious') return;
+	await ensureRefreshRunning();
+	// Cleared or filled in the meantime.
+	if (isEmpty()) await loadSubscriptionFeed();
 }
 
 let refreshVersion = 0;

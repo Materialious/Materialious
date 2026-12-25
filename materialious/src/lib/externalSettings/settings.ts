@@ -75,6 +75,7 @@ import {
 	subtitleSettings
 } from '#lib/store';
 import { feedSources, subscriptionTargets } from '#lib/accountProviders';
+import { homeSectionLayouts, MAX_GRID_ROWS } from '#lib/homeSections';
 import { isOwnBackend } from '#lib/shared/index';
 import { SUPPORTED_THEME_KEYS } from '#lib/shared/theme';
 
@@ -123,7 +124,14 @@ export const zSubtitles = z.object({
 });
 
 export const zHomeSections = z
-	.array(z.object({ id: z.string().max(50), enabled: z.boolean() }))
+	.array(
+		z.object({
+			id: z.string().max(50),
+			enabled: z.boolean(),
+			layout: z.enum(homeSectionLayouts).optional(),
+			maxRows: z.number().int().min(1).max(MAX_GRID_ROWS).optional()
+		})
+	)
 	.max(50)
 	.nullable();
 

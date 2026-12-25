@@ -1,4 +1,5 @@
 <script lang="ts">
+	import BulkToggle from '#lib/components/BulkToggle.svelte';
 	import { resolve } from '$app/paths';
 	import { deleteUnsubscribe } from '#lib/api/index';
 	import Fuse from 'fuse.js';
@@ -158,17 +159,7 @@
 					placeholder={$_('searchPlaceholder')}
 				/>
 			</div>
-			<button
-				class="surface-container-highest round"
-				aria-label="Bulk actions"
-				aria-pressed={multipleActions}
-				onclick={() => {
-					multipleActions = !multipleActions;
-					clearSelection();
-				}}
-			>
-				<i>checklist</i><span class="m l">Bulk actions</span>
-			</button>
+			<BulkToggle bind:active={multipleActions} round onchange={clearSelection} />
 		</div>
 		{#if $categoriesStore.length > 0}
 			<div class="categories">
@@ -361,8 +352,7 @@
 		min-width: 0;
 		--_background: var(--surface-container-highest);
 	}
-	.search-actions > button {
-		flex: 0 0 auto;
+	.search-actions > :global(.bulk-toggle) {
 		margin: 0;
 	}
 	.bulk-actions {
@@ -397,9 +387,6 @@
 	@media screen and (max-width: 590px) {
 		.search-actions {
 			gap: 0.5rem;
-		}
-		.search-actions > button span {
-			display: none;
 		}
 		article nav {
 			flex-direction: column;

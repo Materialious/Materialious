@@ -37,26 +37,34 @@ finished. Today it is only Popular on Invidious, and a redirect to Subscriptions
 
 ## Page
 
-- Visible sections are shown in the saved order. All but the last are a single sideways-scrolling
-  row with a title and a "See all" link. The last is the full grid.
-- The last grid loads more as you scroll where its source has pages. Popular and Favourite channels
-  do not. **(call)**
+Changed after the first version, at the user's request: each section has a layout, and the look is
+"Spotlight", chosen from three prototypes.
+
+- Visible sections are shown in the saved order, each under a heading that links to the rest.
+- A section is a spotlight, a row that scrolls sideways (with chevron buttons for a mouse), or a grid.
+  Continue watching defaults to the spotlight, favourites and subscriptions to a row, Popular to a grid.
+- The spotlight is one large video with a resume button and the next four beside it. On phones the
+  next ones are a row to swipe. On Android TV there are three, so everything fits on the screen.
+- On Android TV a link to the rest is the last card of a section, as remotes move card to card.
+- A grid at the bottom loads more as you scroll where its source has pages. Above other sections it
+  shows the first 12 videos and "See all", except Popular, which has no page to link to. **(call)**
+- A grid can be limited to 1 to 10 rows. The number of videos follows the screen's columns, and a
+  limited grid does not load more at the bottom.
 - A row holds up to 20 videos. **(call)**
 - Sections load separately, each with its own placeholder. Empty sections are hidden. A failed one
   shows a short error with a retry button. **(call)**
-- If the last section is empty, the one before it becomes the full grid. **(call)**
+- A feed built on the device starts empty, so it counts as loading until its channels are fetched.
 - If nothing can be shown, home is the current logo and search page. Android TV keeps its current
   redirects in that case.
-- With a single section there is no title, so the default looks like today. **(call)**
 
 ## Sections
 
 | Section | Source | See all | Default |
 |---|---|---|---|
-| Continue watching | Watch history, unfinished only | History, filtered to unfinished | Hidden |
-| Favourite channels | Loaded subscription feed, favourites only | Subscriptions | Hidden |
-| Subscriptions | Subscription feed | Subscriptions | Shown on YouTube |
-| Popular | Invidious popular feed | None | Shown on Invidious |
+| Continue watching | Watch history, unfinished only | History, filtered to unfinished | Shown |
+| Favourite channels | Loaded subscription feed, favourites only | Subscriptions | Shown |
+| Subscriptions | Subscription feed | Subscriptions | Shown |
+| Popular | Invidious popular feed | None | Hidden |
 
 - **Popular is not available on the YouTube engine**, which has no such feed. It is left out of the
   list there, and its saved position is kept for when the user switches back.
@@ -70,8 +78,8 @@ finished. Today it is only Popular on Invidious, and a redirect to Subscriptions
 - A Customize button on home opens a dialog listing the sections, each with a switch and up/down
   buttons. No drag and drop, so it works with a keyboard and a TV remote. **(call)**
 - The same list is in Settings, under Interface.
-- Saved as one setting, `homeSections`: an ordered list of section ids with an on/off flag. Unset
-  means the default for the engine in use. It syncs, exports and can be preset like other settings.
+- Saved as one setting, `homeSections`: an ordered list of section ids with an on/off flag and a layout. Unset
+  means the defaults above. It syncs, exports and can be preset like other settings.
 - Unknown ids are ignored. Sections added in later versions appear hidden at the end.
 
 ## Navigation

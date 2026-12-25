@@ -21,7 +21,7 @@
 	} from '#lib/store';
 	import { relativeTimestamp } from '#lib/time';
 	import { queueGetWatchHistory } from '#lib/api/historyPool';
-	import { getDeArrow, getThumbnailDeArrow } from '#lib/api/dearrow';
+	import { getDeArrow, getThumbnailDeArrow, pickDeArrow } from '#lib/api/dearrow';
 	import AuthorAvatar from '../AuthorAvatar.svelte';
 	import Share from '../Share.svelte';
 	import PlaylistManager from '../PlaylistManager.svelte';
@@ -39,6 +39,7 @@
 		sideways?: boolean;
 		forceSideways?: boolean;
 		queueAction?: 'add' | 'remove';
+		showAvatar?: boolean;
 	}
 
 	let {
@@ -46,7 +47,8 @@
 		playlistId = '',
 		sideways = $bindable(false),
 		forceSideways = false,
-		queueAction = 'add'
+		queueAction = 'add',
+		showAvatar = true
 	}: Props = $props();
 
 	function getRelativePublished() {
@@ -84,27 +86,13 @@
 	if (get(deArrowEnabledStore)) {
 		try {
 			getDeArrow(video.videoId, { priority: 'low' }).then(async (deArrow) => {
-				for (const title of deArrow.titles) {
-					if (title.locked || title.votes > 0 || !title.original) {
-						video = {
-							...video,
-							title: title.title.replace('>', '')
-						};
-						break;
-					}
-				}
-
-				for (const thumbnail of deArrow.thumbnails) {
-					if (
-						thumbnail.timestamp !== null &&
-						(thumbnail.locked || thumbnail.votes > 0 || !thumbnail.original)
-					) {
-						deArrowThumbnailSelected = true;
-						thumbnailSrc = await getThumbnailDeArrow(video.videoId, thumbnail.timestamp, {
-							priority: 'low'
-						});
-						break;
-					}
+				const picked = pickDeArrow(deArrow);
+				if (picked.title) video = { ...video, title: picked.title };
+				if (picked.timestamp !== undefined) {
+					deArrowThumbnailSelected = true;
+					thumbnailSrc = await getThumbnailDeArrow(video.videoId, picked.timestamp, {
+						priority: 'low'
+					});
 				}
 			});
 		} catch {
@@ -537,7 +525,7 @@
 			{/if}
 
 			<nav class="align-end no-margin">
-				{#if !sideways && !isAndroidTv()}
+				{#if showAvatar && !sideways && !isAndroidTv()}
 					<AuthorAvatar
 						author={video.author}
 						authorId={'authorId' in video ? (video.authorId ?? '') : ''}

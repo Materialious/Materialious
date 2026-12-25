@@ -1,4 +1,5 @@
 <script lang="ts">
+	import BulkToggle from '#lib/components/BulkToggle.svelte';
 	import {
 		feedLastItemId,
 		filterContentListStore,
@@ -7,13 +8,14 @@
 	import ContentColumn from '#lib/components/layout/ContentColumn.svelte';
 	import { onMount, tick } from 'svelte';
 	import Thumbnail from '#lib/components/thumbnail/VideoThumbnail.svelte';
+	import { cardOf, focusCard, moveBetweenCards, restoreLastItem } from '#lib/cardFocus';
+	import { _ } from '#lib/i18n/index';
 	import { extractUniqueId, type FeedItems } from '#lib/feed';
-	import { isAndroidTv, isMobile, keyCodeMap, timeout } from '#lib/utils';
+	import { isAndroidTv, isMobile } from '#lib/utils';
 	import ChannelThumbnail from '#lib/components/thumbnail/ChannelThumbnail.svelte';
 	import PlaylistThumbnail from '#lib/components/thumbnail/PlaylistThumbnail.svelte';
 	import HashtagThumbnail from '#lib/components/thumbnail/HashtagThumbnail.svelte';
 	import NoResults from '#lib/components/NoResults.svelte';
-	import { getNextFocus } from '@bbc/tv-lrud-spatial';
 	import { isItemFiltered } from '#lib/filtering/index';
 	import PlaylistManager from '#lib/components/PlaylistManager.svelte';
 	import { SvelteSet } from 'svelte/reactivity';
@@ -30,6 +32,8 @@
 		row?: boolean;
 		/** Keeps element ids unique when a page has several lists. Must start with `row:`. */
 		idPrefix?: string;
+		/** Ends the list with a link to the rest, for remotes that cannot reach one above it. */
+		moreHref?: string;
 	}
 
 	let {
@@ -40,7 +44,8 @@
 		showActionButton = true,
 		rememberLastItem = true,
 		row = false,
-		idPrefix = ''
+		idPrefix = '',
+		moreHref
 	}: Props = $props();
 
 	let gridElement: HTMLElement | undefined = $state();
@@ -111,13 +116,6 @@
 		finishSelection();
 	}
 
-	const cardOf = (el: Element | null) => el?.closest<HTMLElement>('article.item-select') ?? null;
-
-	function focusCard(card: HTMLElement, block: ScrollLogicalPosition = 'nearest') {
-		card.focus({ preventScroll: true });
-		card.scrollIntoView({ block, inline: 'nearest' });
-	}
-
 	$effect.pre(() => {
 		if (!tvItemKeys) return;
 		const card = cardOf(document.activeElement);
@@ -129,65 +127,18 @@
 		});
 	});
 
-	/** The closest card in the list above or below, on pages with several lists. */
-	function cardInNextList(card: HTMLElement, direction: -1 | 1): HTMLElement | null {
-		const lists = [
-			...(gridElement
-				?.closest('[data-item-lists]')
-				?.querySelectorAll<HTMLElement>('[data-item-list]') ?? [])
-		].filter((list) => list === gridElement || list.querySelector('article.item-select'));
-		const list = lists[lists.indexOf(gridElement!) + direction];
-		if (!list) return null;
-
-		const cards = [...list.querySelectorAll<HTMLElement>('article.item-select')].map((element) => {
-			const { top, left, width } = element.getBoundingClientRect();
-			return { element, top, center: left + width / 2 };
-		});
-		const edge = (direction === 1 ? Math.min : Math.max)(...cards.map(({ top }) => top));
-		const { left, width } = card.getBoundingClientRect();
-		const distance = (center: number) => Math.abs(center - left - width / 2);
-		// The focused card is scaled up, so tops in one line can differ slightly.
-		return cards
-			.filter(({ top }) => Math.abs(top - edge) < 30)
-			.reduce((best, next) => (distance(next.center) < distance(best.center) ? next : best))
-			.element;
-	}
-
 	function handleKeyDown(event: KeyboardEvent) {
 		const card = cardOf(event.target as Element);
 
-		if (event.key === 'Enter' && card) {
+		// The link to the rest opens by itself.
+		if (event.key === 'Enter' && card && !card.matches('a')) {
 			event.preventDefault();
 			if (multipleActions) toggleSelection(card.id);
 			else handleItemSelect(event, card.id);
 			return;
 		}
 
-		const keyCode = keyCodeMap[event.key];
-		if (!keyCode) return;
-
-		// Move card to card: links/buttons inside a card are not separate stops.
-		const vertical = event.key === 'ArrowUp' || event.key === 'ArrowDown';
-		const nearest = cardOf(getNextFocus(card ?? (event.target as Element), keyCode, gridElement));
-		const next =
-			card && vertical && (!nearest || nearest === card)
-				? cardInNextList(card, event.key === 'ArrowDown' ? 1 : -1)
-				: nearest;
-
-		if (next && next !== card) {
-			event.preventDefault();
-			focusCard(next, 'center');
-			return;
-		}
-
-		// Left edge of the grid: go to the side menu (native spatial nav loses focus here).
-		const menuItem =
-			document.querySelector<HTMLElement>('#left-nav a.active') ??
-			document.querySelector<HTMLElement>('#left-nav a');
-		if (!next && keyCode === 37 && isAndroidTv() && menuItem) {
-			event.preventDefault();
-			menuItem.focus();
-		}
+		moveBetweenCards(event, gridElement);
 	}
 
 	// Focus arriving from outside (native spatial nav) can land on a link inside a card.
@@ -213,46 +164,8 @@
 		if (event instanceof KeyboardEvent && event.key === 'Enter') goToItem(uniqueItemId);
 	}
 
-	onMount(async () => {
-		if (rememberLastItem && $feedLastItemId) {
-			// Belongs to another list on the page, which may still be loading.
-			const inRow = $feedLastItemId.startsWith('row:');
-			if (idPrefix ? !$feedLastItemId.startsWith(idPrefix) : inRow) return;
-
-			const element = document.getElementById($feedLastItemId);
-
-			if (isAndroidTv()) {
-				feedLastItemId.set(undefined);
-				if (!element || !gridElement?.contains(element)) return;
-
-				await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-				const active = document.activeElement;
-				if (!element.isConnected || (active !== document.body && active?.id !== 'main-content')) {
-					return;
-				}
-
-				focusCard(element, 'center');
-				return;
-			}
-
-			if (element) {
-				await timeout(100);
-
-				element.scrollIntoView({
-					behavior: 'instant',
-					block: 'start',
-					inline: 'nearest'
-				});
-
-				await timeout(0);
-				const focusable = element.querySelector('a, button, [tabindex]');
-				if (focusable instanceof HTMLElement) {
-					focusable.focus();
-				}
-			}
-
-			feedLastItemId.set(undefined);
-		}
+	onMount(() => {
+		if (rememberLastItem) void restoreLastItem(gridElement, idPrefix);
 	});
 </script>
 
@@ -265,14 +178,7 @@
 >
 	{#if showActionButton && visibleItems.length > 0 && !isAndroidTv()}
 		<div class="bulk-actions right-align">
-			<button
-				class="surface-container-highest"
-				aria-label="Bulk actions"
-				aria-pressed={multipleActions}
-				onclick={() => (multipleActions = !multipleActions)}
-			>
-				<i>checklist</i><span class="m l">Bulk actions</span>
-			</button>
+			<BulkToggle bind:active={multipleActions} />
 		</div>
 	{/if}
 	{#if multipleActions}
@@ -349,7 +255,7 @@
 						>
 							{#if item.type === 'video' || item.type === 'shortVideo' || item.type === 'stream' || item.type === 'historyVideo'}
 								{#key item.videoId}
-									<Thumbnail video={item} {playlistId} />
+									<Thumbnail video={item} {playlistId} showAvatar={!row} />
 								{/key}
 							{:else if item.type === 'channel'}
 								<ChannelThumbnail channel={item} />
@@ -361,13 +267,26 @@
 						</article>
 					{/snippet}
 					{#if row}
-						<div class="row-item">{@render card()}</div>
+						<div class="row-item" class:tv={isAndroidTv()}>{@render card()}</div>
 					{:else}
 						<ContentColumn>{@render card()}</ContentColumn>
 					{/if}
 				{/if}
 			{/each}
 		{/key}
+		{#if moreHref}
+			{#snippet more()}
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+				<a class="item-select more surface-container-highest" href={moreHref}>
+					<span>{$_('home.seeAll')}</span><i>chevron_right</i>
+				</a>
+			{/snippet}
+			{#if row}
+				<div class="row-item" class:tv={isAndroidTv()}>{@render more()}</div>
+			{:else}
+				<ContentColumn>{@render more()}</ContentColumn>
+			{/if}
+		{/if}
 	</div>
 </div>
 
@@ -450,12 +369,43 @@
 		overflow-x: auto;
 		padding: 0.75rem 1rem;
 		scroll-padding: 1rem;
-		scrollbar-width: thin;
+		overscroll-behavior-x: contain;
+		scrollbar-width: none;
 	}
 
 	.row-item {
-		flex: 0 0 clamp(15rem, 24%, 22rem);
+		flex: 0 0 clamp(15rem, 19%, 20rem);
 		min-width: 0;
+	}
+
+	.row-item.tv {
+		flex-basis: clamp(15rem, 24%, 22rem);
+	}
+
+	/* Keeps the menu button inside narrow cards when the details are long. */
+	.row-item :global(.author-details nav > div) {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.row-item :global(.video-title .bold) {
+		/* Rounded corners would cut into the first and last letters. */
+		border-radius: 0 !important;
+		display: -webkit-box;
+		overflow: hidden;
+		line-height: 1.3;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+	}
+
+	.more {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		height: 100%;
+		min-height: 8rem;
+		border-radius: var(--border-radius);
 	}
 
 	.item-row:focus,

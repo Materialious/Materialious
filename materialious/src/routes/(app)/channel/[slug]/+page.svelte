@@ -1,4 +1,5 @@
 <script lang="ts">
+	import BulkToggle from '#lib/components/BulkToggle.svelte';
 	import { getChannelContent, searchChannelContent } from '#lib/api/index';
 	import type { ChannelContent, ChannelContentTypes, ChannelSortBy } from '#lib/api/model';
 	import ChannelHeaderSkeleton from '#lib/components/skeleton/ChannelHeaderSkeleton.svelte';
@@ -215,7 +216,7 @@
 					>
 				{/each}
 			</nav>
-			<div class="channel-toolbar-actions">
+			<div class={['channel-toolbar-actions', { 'compact-actions': !isAndroidTv() }]}>
 				{#if !isYTBackend()}
 					{#if showSearch}
 						<div
@@ -238,14 +239,7 @@
 					{/if}
 				{/if}
 				{#if !isAndroidTv() && displayContent && ('videos' in displayContent ? displayContent.videos.length > 0 : 'playlists' in displayContent && displayContent.playlists.length > 0)}
-					<button
-						class="surface-container-highest"
-						aria-label="Bulk actions"
-						aria-pressed={multipleActions}
-						onclick={() => (multipleActions = !multipleActions)}
-					>
-						<i>checklist</i><span class="m l">Bulk actions</span>
-					</button>
+					<BulkToggle bind:active={multipleActions} />
 				{/if}
 			</div>
 		</div>

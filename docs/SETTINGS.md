@@ -237,14 +237,20 @@ The page also opens after setup or sign-in. Reloading Home stays on Home, and un
 
 ### Home sections
 
-Sets what Home shows, in order. The last visible section shows its full feed and the others show one
-row. Sections that are left out are hidden. By default Home shows `popular`, or `subscriptions` with
-the YouTube backend, which has no popular feed.
+Sets what Home shows, in order. Sections that are left out are hidden. By default Home
+shows every section except `popular`, which the YouTube backend does not have.
 
 The sections are `continueWatching`, `favourites`, `subscriptions` and `popular`.
 
+`layout` is `spotlight` for one large video with the next ones beside it, `row` for one line that
+scrolls sideways, or `grid`. It defaults to `spotlight` for `continueWatching`, `row` for
+`favourites` and `subscriptions`, and `grid` for `popular`. A grid at the bottom of Home keeps loading as you
+scroll. Above other sections, it shows the first videos and links to the rest.
+
+`maxRows` limits a grid to 1 to 10 rows, wherever it is on Home.
+
 ```json
-{"homeSections": [{"id": "continueWatching", "enabled": true}, {"id": "popular", "enabled": true}]}
+{"homeSections": [{"id": "continueWatching", "enabled": true, "layout": "spotlight"}, {"id": "popular", "enabled": true, "layout": "grid"}]}
 ```
 
 ### Translation and navigation

@@ -441,7 +441,8 @@ async function refreshStaleChannels(): Promise<void> {
 	await Promise.all(staleChannels.map((channelId) => parseChannelRSS(channelId)));
 }
 
-function ensureRefreshRunning(): Promise<void> {
+/** Resolves once every channel that is due has been fetched, right away if none are. */
+export function ensureRefreshRunning(): Promise<void> {
 	if (!refreshPromise) {
 		const refresh = refreshStaleChannels()
 			.catch((error) => console.error('Failed to refresh subscriptions', error))

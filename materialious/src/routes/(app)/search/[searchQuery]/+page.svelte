@@ -1,4 +1,5 @@
 <script lang="ts">
+	import BulkToggle from '#lib/components/BulkToggle.svelte';
 	import { getSearch } from '#lib/api/index';
 	import GridSkeleton from '#lib/components/skeleton/GridSkeleton.svelte';
 	import { searchCacheStore } from '#lib/store';
@@ -153,15 +154,7 @@
 	</article>
 	</details>
 	{#if !isAndroidTv() && ($searchCacheStore[data.searchStoreId]?.length ?? 0) > 0}
-	<button
-		class="surface-container-highest"
-		aria-label="Bulk actions"
-		aria-pressed={multipleActions}
-		onclick={() => (multipleActions = !multipleActions)}
-	>
-		<i>checklist</i>
-		<span class="m l">Bulk actions</span>
-	</button>
+	<BulkToggle bind:active={multipleActions} />
 	{/if}
 </nav>
 

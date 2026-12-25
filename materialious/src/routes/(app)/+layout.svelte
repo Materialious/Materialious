@@ -396,7 +396,7 @@
 		if (active && active !== document.body && active.id !== 'main-content') return;
 
 		const main = document.getElementById('main-content');
-		const cards = Array.from(main?.querySelectorAll<HTMLElement>('article.item-select') ?? []);
+		const cards = Array.from(main?.querySelectorAll<HTMLElement>('.item-select') ?? []);
 		const target =
 			cards.find((card) => card.getBoundingClientRect().bottom > 0) ??
 			main?.querySelector<HTMLElement>('a, button, input, [tabindex="0"]') ??

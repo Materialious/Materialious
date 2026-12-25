@@ -70,6 +70,12 @@ export function getBestLandscapeThumbnail(images: Image[] | null): string {
 	return landscape[0].url;
 }
 
+/** The largest size of a YouTube thumbnail. It does not exist for every video. */
+export function largeThumbnail(source: string, videoId: string): string | undefined {
+	const match = source.match(/^(.*\/vi)(?:_webp)?\/([^/?]+)\/[^/?]+\.(?:jpg|webp)(?:\?.*)?$/);
+	return match?.[2] === videoId ? `${match[1]}/${videoId}/maxresdefault.jpg` : undefined;
+}
+
 export function proxyGoogleImage(source: string): string {
 	if (source.startsWith('//')) source = `https:${source}`;
 

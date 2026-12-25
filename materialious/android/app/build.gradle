@@ -20,8 +20,8 @@ android {
         applicationId "us.materialio.app"
         if (System.getenv('ANDROID_TV_BUILD') == 'true') applicationIdSuffix ".tv"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 324
-        versionName "1.19.19"
+        versionCode 325
+        versionName "1.19.20"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

@@ -3,26 +3,22 @@ import { test } from 'node:test';
 
 import { createLaunchTracker, findDefaultPage } from '../src/lib/defaultPage.ts';
 
-const invidiousPages = ['/', '/subscriptions', '/playlists', '/history'];
-const youtubePages = ['/subscriptions', '/playlists', '/history'];
+const pages = ['/', '/subscriptions', '/playlists', '/history'];
 
 test('uses the saved page when it exists', () => {
-	assert.equal(findDefaultPage('/history', invidiousPages), '/history');
-	assert.equal(findDefaultPage('/', invidiousPages), '/');
+	assert.equal(findDefaultPage('/history', pages), '/history');
+	assert.equal(findDefaultPage('/', pages), '/');
 });
 
 test('accepts hand-written values without the exact slashes', () => {
-	assert.equal(findDefaultPage('history', invidiousPages), '/history');
-	assert.equal(findDefaultPage('/history/', invidiousPages), '/history');
+	assert.equal(findDefaultPage('history', pages), '/history');
+	assert.equal(findDefaultPage('/history/', pages), '/history');
 });
 
 test('falls back to home for removed, external or missing pages', () => {
 	for (const saved of ['/trending', 'https://example.com', '//example.com', '', null, undefined]) {
-		assert.equal(findDefaultPage(saved, invidiousPages), '/');
-		// Home is the subscription feed on the YouTube engine.
-		assert.equal(findDefaultPage(saved, youtubePages), '/subscriptions');
+		assert.equal(findDefaultPage(saved, pages), '/');
 	}
-	assert.equal(findDefaultPage('/', youtubePages), '/subscriptions');
 });
 
 test('opening the app at home is a launch until a page is shown', () => {

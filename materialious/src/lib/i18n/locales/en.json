@@ -153,6 +153,23 @@
 	"subscriptions": {
 		"manageSubscriptions": "Manage subscriptions"
 	},
+	"home": {
+		"customize": "Customize home",
+		"sections": "Home sections",
+		"sectionsDescription": "The last section shows its full feed. The others show one row.",
+		"continueWatching": "Continue watching",
+		"favourites": "Favourite channels",
+		"subscriptions": "Subscriptions",
+		"popular": "Popular",
+		"needsHistory": "Turn on watch history and saved playback positions to use this.",
+		"show": "Show {{section}}",
+		"moveUp": "Move {{section}} up",
+		"moveDown": "Move {{section}} down",
+		"seeAll": "See all",
+		"done": "Done",
+		"loadFailed": "Could not load this section.",
+		"unfinishedOnly": "Unfinished only"
+	},
 	"playlist": {
 		"createPlaylist": "Create playlist",
 		"public": "Public",

@@ -38,6 +38,7 @@ change to the defaults.
   - [Watch on YouTube button](#watch-on-youtube-button)
   - [Hide Shorts](#hide-shorts)
   - [Default page](#default-page)
+  - [Home sections](#home-sections)
   - [Translation and navigation](#translation-and-navigation)
 - [Player](#player)
   - [Autoplay video](#autoplay-video)
@@ -227,12 +228,23 @@ Hides Shorts from Invidious video lists. Disabled by default.
 ### Default page
 
 Sets the default landing page when opening Materialious. Use `/` for Home or `/history` for History.
-On Invidious, `/subscriptions` and `/playlists` require sign-in. With the YouTube backend, Home opens
-`/subscriptions`.
+On Invidious, `/subscriptions` and `/playlists` require sign-in.
 The page also opens after setup or sign-in. Reloading Home stays on Home, and unknown pages open Home.
 
 ```json
 {"defaultPage": "/history"}
+```
+
+### Home sections
+
+Sets what Home shows, in order. The last visible section shows its full feed and the others show one
+row. Sections that are left out are hidden. By default Home shows `popular`, or `subscriptions` with
+the YouTube backend, which has no popular feed.
+
+The sections are `continueWatching`, `favourites`, `subscriptions` and `popular`.
+
+```json
+{"homeSections": [{"id": "continueWatching", "enabled": true}, {"id": "popular", "enabled": true}]}
 ```
 
 ### Translation and navigation

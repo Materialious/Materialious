@@ -190,14 +190,20 @@
 		});
 	}
 
+	async function markWatched() {
+		// Live videos have no length.
+		const watched = Math.max(1, video.lengthSeconds || 0);
+		await saveWatchHistory(video, watched);
+		progress = String(watched);
+	}
+
 	async function toggleWatched() {
 		historyRequest++;
 		if (progress) {
 			await deleteWatchHistoryItem(video.videoId);
 			progress = undefined;
 		} else {
-			await saveWatchHistory(video, 1);
-			progress = '0';
+			await markWatched();
 		}
 		closeActions();
 	}
@@ -451,8 +457,7 @@
 								e.preventDefault();
 								historyRequest++;
 								(async () => {
-									await saveWatchHistory(video, 1);
-									progress = '0';
+									await markWatched();
 								})();
 							}}
 						>

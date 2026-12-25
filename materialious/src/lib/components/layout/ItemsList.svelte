@@ -26,6 +26,10 @@
 		showActionButton?: boolean;
 		/** Off for lists inside the player, so they leave the feed's return position alone. */
 		rememberLastItem?: boolean;
+		/** Show the items as one row that scrolls sideways. */
+		row?: boolean;
+		/** Keeps element ids unique when a page has several lists. Must start with `row:`. */
+		idPrefix?: string;
 	}
 
 	let {
@@ -34,7 +38,9 @@
 		classes = 'page right active',
 		multipleActions = $bindable(false),
 		showActionButton = true,
-		rememberLastItem = true
+		rememberLastItem = true,
+		row = false,
+		idPrefix = ''
 	}: Props = $props();
 
 	let gridElement: HTMLElement | undefined = $state();
@@ -123,6 +129,30 @@
 		});
 	});
 
+	/** The closest card in the list above or below, on pages with several lists. */
+	function cardInNextList(card: HTMLElement, direction: -1 | 1): HTMLElement | null {
+		const lists = [
+			...(gridElement
+				?.closest('[data-item-lists]')
+				?.querySelectorAll<HTMLElement>('[data-item-list]') ?? [])
+		].filter((list) => list === gridElement || list.querySelector('article.item-select'));
+		const list = lists[lists.indexOf(gridElement!) + direction];
+		if (!list) return null;
+
+		const cards = [...list.querySelectorAll<HTMLElement>('article.item-select')].map((element) => {
+			const { top, left, width } = element.getBoundingClientRect();
+			return { element, top, center: left + width / 2 };
+		});
+		const edge = (direction === 1 ? Math.min : Math.max)(...cards.map(({ top }) => top));
+		const { left, width } = card.getBoundingClientRect();
+		const distance = (center: number) => Math.abs(center - left - width / 2);
+		// The focused card is scaled up, so tops in one line can differ slightly.
+		return cards
+			.filter(({ top }) => Math.abs(top - edge) < 30)
+			.reduce((best, next) => (distance(next.center) < distance(best.center) ? next : best))
+			.element;
+	}
+
 	function handleKeyDown(event: KeyboardEvent) {
 		const card = cardOf(event.target as Element);
 
@@ -137,7 +167,12 @@
 		if (!keyCode) return;
 
 		// Move card to card: links/buttons inside a card are not separate stops.
-		const next = cardOf(getNextFocus(card ?? (event.target as Element), keyCode, gridElement));
+		const vertical = event.key === 'ArrowUp' || event.key === 'ArrowDown';
+		const nearest = cardOf(getNextFocus(card ?? (event.target as Element), keyCode, gridElement));
+		const next =
+			card && vertical && (!nearest || nearest === card)
+				? cardInNextList(card, event.key === 'ArrowDown' ? 1 : -1)
+				: nearest;
 
 		if (next && next !== card) {
 			event.preventDefault();
@@ -180,6 +215,10 @@
 
 	onMount(async () => {
 		if (rememberLastItem && $feedLastItemId) {
+			// Belongs to another list on the page, which may still be loading.
+			const inRow = $feedLastItemId.startsWith('row:');
+			if (idPrefix ? !$feedLastItemId.startsWith(idPrefix) : inRow) return;
+
 			const element = document.getElementById($feedLastItemId);
 
 			if (isAndroidTv()) {
@@ -222,6 +261,7 @@
 	onfocusin={handleFocusIn}
 	class={classes}
 	class:item-container={!isMobile() || isAndroidTv()}
+	class:row-container={row}
 >
 	{#if showActionButton && visibleItems.length > 0 && !isAndroidTv()}
 		<div class="bulk-actions right-align">
@@ -280,20 +320,27 @@
 	{#if items.length === 0}
 		<NoResults />
 	{/if}
-	<div class="grid" bind:this={gridElement} role="navigation" tabindex="-1">
+	<div
+		class:grid={!row}
+		class:item-row={row}
+		data-item-list
+		bind:this={gridElement}
+		role="navigation"
+		tabindex="-1"
+	>
 		{#key $filterContentListStore?.length}
 			{#each items as item, index (tvItemKeys?.[index] ?? index)}
 				{#if !isItemFiltered(item)}
 					{@const uniqueItemId = extractUniqueId(item)}
-					<ContentColumn>
+					{#snippet card()}
 						<article
 							onclick={(event) => {
 								if (multipleActions) {
 									event.preventDefault();
 									toggleSelection(uniqueItemId);
-								} else handleItemSelect(event, uniqueItemId);
+								} else handleItemSelect(event, idPrefix + uniqueItemId);
 							}}
-							id={uniqueItemId}
+							id={idPrefix + uniqueItemId}
 							class="no-padding item-select border"
 							class:bulk-selection={multipleActions}
 							class:selected={multipleActions && selectedIds.has(uniqueItemId)}
@@ -312,7 +359,12 @@
 								<HashtagThumbnail hashtag={item} />
 							{/if}
 						</article>
-					</ContentColumn>
+					{/snippet}
+					{#if row}
+						<div class="row-item">{@render card()}</div>
+					{:else}
+						<ContentColumn>{@render card()}</ContentColumn>
+					{/if}
 				{/if}
 			{/each}
 		{/key}
@@ -322,6 +374,10 @@
 <style>
 	.item-container {
 		padding: 0 1em;
+	}
+
+	.item-container.row-container {
+		padding: 0;
 	}
 
 	.item-select {
@@ -387,6 +443,22 @@
 		outline: 1px solid var(--primary) !important;
 	}
 
+	/* The padding leaves room for the focused card, which grows. */
+	.item-row {
+		display: flex;
+		gap: 1rem;
+		overflow-x: auto;
+		padding: 0.75rem 1rem;
+		scroll-padding: 1rem;
+		scrollbar-width: thin;
+	}
+
+	.row-item {
+		flex: 0 0 clamp(15rem, 24%, 22rem);
+		min-width: 0;
+	}
+
+	.item-row:focus,
 	.grid:focus {
 		outline: none !important;
 		box-shadow: none !important;

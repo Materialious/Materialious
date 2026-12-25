@@ -86,3 +86,8 @@ export function getFeedSource(): FeedSource {
 		source: get(localFeedSourceStore)
 	});
 }
+
+/** Only Invidious has a popular feed. */
+export function isPopularAvailable(): boolean {
+	return !isYTBackend() && !!get(invidiousInstanceStore);
+}

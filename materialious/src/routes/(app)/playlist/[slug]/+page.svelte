@@ -33,7 +33,7 @@
 
 		let lastHistory: VideoWatchHistory[] = [];
 
-		let page = 0;
+		let page = 1;
 		while (true) {
 			const historyPage = await getWatchHistory({ page, videoIds });
 

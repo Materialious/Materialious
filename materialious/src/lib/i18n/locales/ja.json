@@ -253,7 +253,10 @@
             "localPlaybackThenEmbed": "ローカル再生、続いて YouTube 埋め込み",
             "alwaysUseLocalPlayback": "常にローカル再生を使用する",
             "alwaysUseLocalPlaybackThenEmbed": "常にローカル再生を使用し、その次に YouTube 埋め込みを使用する",
-            "youtubeEmbedFallback": "YouTube 埋め込みフォールバック"
+            "youtubeEmbedFallback": "YouTube 埋め込みフォールバック",
+            "videoCodecs": "ビデオコーデック",
+            "preferH264": "H.264 を優先",
+            "allowOtherVideoCodecs": "AV1、VP9、その他の対応コーデックを許可"
         },
         "bookmarklet": "ブックマーク",
         "instanceUrl": "インスタンスのURL",
@@ -271,7 +274,46 @@
             "automatic": "自動スキップ",
             "manual": "手動スキップ",
             "timeline": "タイムラインのみ",
-            "musicOffTopic": "非音楽セグメント"
+            "musicOffTopic": "非音楽セグメント",
+            "enableSegmentSubmissions": "セグメントの送信を有効にする",
+            "sponsorBlockUsername": "SponsorBlock ユーザー名",
+            "setSponsorBlockUsername": "SponsorBlock ユーザー名を設定",
+            "failedToSetUsername": "SponsorBlock ユーザー名の設定に失敗しました",
+            "failedToRetrieveUsername": "SponsorBlock ユーザー名の取得に失敗しました",
+            "openSubmissionMenu": "送信メニューを開く",
+            "clearSegments": "セグメントをクリア",
+            "cancelSegmentCreation": "セグメントの作成をキャンセル",
+            "startSegmentNow": "今すぐセグメントを開始",
+            "stopSegmentNow": "今すぐセグメントを停止",
+            "segmentLabel": "セグメント {{index}}",
+            "segmentTimeRange": "{{start}} ～ {{end}}",
+            "noCategorySelected": "カテゴリがありません",
+            "setSegmentStart": "開始",
+            "setSegmentEnd": "停止",
+            "chooseCategory": "カテゴリを選択",
+            "submit": "送信",
+            "back": "戻る",
+            "submitting": "送信中...",
+            "confirmSubmit": "送信を確認",
+            "segmentsSubmitted": "SponsorBlock セグメントを送信しました",
+            "submissionUnconfirmed": "送信を確認できませんでした",
+            "checkSubmission": "送信を確認",
+            "checkingSubmission": "送信を確認中...",
+            "discardDrafts": "下書きを破棄",
+            "failedToSubmitSegments": "SponsorBlockセグメントの送信に失敗しました",
+            "cancelledSegment": "{{time}} から開始された現在のセグメントをキャンセルしました",
+            "errors": {
+                "urlNotConfigured": "SponsorBlock URL が設定されていません",
+                "secureRandomUnavailable": "暗号学的に安全な乱数が利用できません",
+                "invalidDuration": "無効な動画の長さ",
+                "noSegments": "送信するセグメントがありません",
+                "missingCategory": "セグメントのカテゴリがありません",
+                "invalidTimestamps": "無効なセグメントのタイムスタンプ",
+                "submissionFailed": "SponsorBlock の送信がステータス {{status}} で失敗しました",
+                "invalidReceipt": "SponsorBlock はリクエストを受理しましたが、無効なレシートを返しました。再試行する前に送信内容を確認してください。",
+                "emptyUsername": "SponsorBlock ユーザー名は空にできません",
+                "usernameUpdateFailed": "SponsorBlock ユーザー名の更新がステータス {{status}} で失敗しました"
+            }
         },
         "deArrow": {
             "title": "DeArrow",
@@ -601,5 +643,14 @@
         "exporting": "再生リストをエクスポート中…",
         "finished": "再生リストをエクスポートしました。"
     },
-    "registrationFailed": "登録に失敗しました。サーバー設定を確認し、再度試してください。"
+    "registrationFailed": "登録に失敗しました。サーバー設定を確認し、再度試してください。",
+    "donateBanner": {
+        "message": "メリークリスマス！ Materialious は無料でオープンソースです。お役に立った場合は、寄付をご検討ください。寄付は完全に任意であり、クリスマスの前後にのみお願いします。",
+        "statsLabel": "ボットを除いた今年の統計",
+        "prsMerged": "PR が統合されました",
+        "issuesClosed": "クローズされた問題",
+        "releases": "リリース",
+        "dismiss": "閉じる",
+        "maybeNextYear": "いいえ、結構です"
+    }
 }

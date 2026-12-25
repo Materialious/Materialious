@@ -27,11 +27,18 @@
 <div class="field no-margin">
 	<nav class="no-padding">
 		<div class="max">
-			<h6>{$_('layout.disableSettingsSync')}</h6>
-			<div class="small-text">{$_('layout.disableSettingsSyncDescription')}</div>
+			<h6>{$_('layout.syncSettings')}</h6>
+			<div class="small-text">{$_('layout.syncSettingsDescription')}</div>
 		</div>
 		<label class="switch">
-			<input type="checkbox" role="switch" bind:checked={$disableSettingsSyncStore} />
+			<input
+				type="checkbox"
+				role="switch"
+				aria-label={$_('layout.syncSettings')}
+				bind:checked={
+					() => !$disableSettingsSyncStore, (enabled) => ($disableSettingsSyncStore = !enabled)
+				}
+			/>
 			<span></span>
 		</label>
 	</nav>

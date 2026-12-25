@@ -112,7 +112,7 @@
 			enabled.map((id) => [id, items[id]?.filter((item) => !isItemFiltered(item))])
 		) as Partial<Record<HomeSectionId, FeedItems>>;
 	});
-	const visible = $derived(
+	const withVideos = $derived(
 		enabled.filter((id) => failed[sources[id]] || unfiltered[id]?.length !== 0)
 	);
 	const maxRows = $derived(
@@ -120,16 +120,28 @@
 			Record<HomeSectionId, number>
 		>
 	);
-	/** The grid at the bottom, which can keep loading unless its rows are limited. */
-	const fullSection = $derived(
-		visible.slice(-1).find((id) => layouts[id] === 'grid' && !maxRows[id])
+	/** Leaves out sections whose only videos are already shown in another one. */
+	const visible = $derived(
+		withVideos.filter(
+			(id) =>
+				failed[sources[id]] ||
+				!unfiltered[id] ||
+				id === findFullSection(withVideos) ||
+				previewItems(id).length > 0
+		)
 	);
+	const fullSection = $derived(findFullSection(visible));
+
+	/** The grid at the bottom, which can keep loading unless its rows are limited. */
+	function findFullSection(ids: HomeSectionId[]): HomeSectionId | undefined {
+		return ids.slice(-1).find((id) => layouts[id] === 'grid' && !maxRows[id]);
+	}
 
 	/** For sections that do not show everything. */
 	function previewItems(id: HomeSectionId): FeedItems {
 		let preview = unfiltered[id] ?? [];
 		// The feed starts with favourites, which would repeat their own section.
-		if (id === 'subscriptions' && visible.includes('favourites')) {
+		if (id === 'subscriptions' && withVideos.includes('favourites')) {
 			preview = preview.filter(
 				(item) => !('authorId' in item && favouriteIds.has(item.authorId ?? ''))
 			);

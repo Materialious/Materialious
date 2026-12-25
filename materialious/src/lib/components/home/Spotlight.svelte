@@ -22,9 +22,12 @@
 	// TVs report a width close to a tablet's, but have the shape of a desktop.
 	const stacked = $derived(!tv && (innerWidth.current ?? 0) <= 1000);
 	const queueLength = $derived(stacked ? 10 : tv ? 3 : 4);
-	const videos = $derived(
-		(items.filter((item) => 'videoId' in item) as ThumbnailVideo[]).slice(0, queueLength + 1)
-	);
+	const videos = $derived.by(() => {
+		const all = items.filter((item) => 'videoId' in item) as ThumbnailVideo[];
+		// A feed can repeat a video, but the list below needs unique keys.
+		const unique = new Map(all.map((video) => [video.videoId, video]));
+		return [...unique.values()].slice(0, queueLength + 1);
+	});
 	const [lead, ...queue] = $derived(videos);
 
 	let element: HTMLElement | undefined = $state();

@@ -44,7 +44,6 @@
 	import Select from '../Select.svelte';
 	import AllowInsecureRequests from '../AllowInsecureRequests.svelte';
 	import LogoutButton from './LogoutButton.svelte';
-	import HomeSections from './HomeSections.svelte';
 
 	let invidiousInstance = $derived($invidiousInstanceStore ?? '');
 
@@ -464,10 +463,6 @@
 	})}
 	onChange={(value) => interfaceDefaultPage.set(value)}
 />
-
-<div class="space"></div>
-<h6>{$_('home.sections')}</h6>
-<HomeSections />
 
 {#if !Capacitor.isNativePlatform()}
 	<div class="space"></div>

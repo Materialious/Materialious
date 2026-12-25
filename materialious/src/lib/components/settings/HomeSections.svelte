@@ -22,7 +22,6 @@
 	);
 	const historyMissing = $derived(!$watchHistoryEnabledStore || !$playerSavePlaybackPositionStore);
 
-	// The list can be open in Settings and on home, so ids have to differ.
 	const uid = $props.id();
 
 	function setMaxRows(id: HomeSectionId, input: HTMLInputElement) {

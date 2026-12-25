@@ -77,7 +77,6 @@ Changed after the first version, at the user's request: each section has a layou
 
 - A Customize button on home opens a dialog listing the sections, each with a switch and up/down
   buttons. No drag and drop, so it works with a keyboard and a TV remote. **(call)**
-- The same list is in Settings, under Interface.
 - Saved as one setting, `homeSections`: an ordered list of section ids with an on/off flag and a layout. Unset
   means the defaults above. It syncs, exports and can be preset like other settings.
 - Unknown ids are ignored. Sections added in later versions appear hidden at the end.

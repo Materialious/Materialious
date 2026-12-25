@@ -25,6 +25,7 @@
 	import AuthorAvatar from '../AuthorAvatar.svelte';
 	import Share from '../Share.svelte';
 	import PlaylistManager from '../PlaylistManager.svelte';
+	import CategoryOptions from '../categories/CategoryOptions.svelte';
 	import Popup from '../popup/Popup.svelte';
 	import PopupItem from '../popup/PopupItem.svelte';
 	import { deleteWatchHistoryItem, saveWatchHistory } from '#lib/api/index';
@@ -147,22 +148,26 @@
 	}
 
 	let actionsPopup: Popup | undefined = $state();
-	let actionsView: 'root' | 'share' | 'filter' | 'playlist' = $state('root');
+	let actionsView: 'root' | 'share' | 'filter' | 'playlist' | 'category' = $state('root');
+	let creatingCategory = $state(false);
 
 	const actionsTitles = $derived({
 		root: $_('thumbnail.actions'),
 		share: $_('player.share.title'),
 		filter: $_('layout.filter.addFilter'),
-		playlist: $_('player.addToPlaylist')
+		playlist: $_('player.addToPlaylist'),
+		category: $_('categories.title')
 	});
 
 	function openActions(event: MouseEvent & { currentTarget: HTMLButtonElement }) {
 		actionsView = 'root';
+		creatingCategory = false;
 		actionsPopup?.show(event.currentTarget);
 	}
 
-	function backToRootActions() {
-		actionsView = 'root';
+	function backFromView() {
+		if (creatingCategory) creatingCategory = false;
+		else actionsView = 'root';
 	}
 
 	function closeActions() {
@@ -318,7 +323,7 @@
 			bind:this={actionsPopup}
 			title={actionsTitles[actionsView]}
 			width="22rem"
-			onBack={actionsView === 'root' ? undefined : backToRootActions}
+			onBack={actionsView === 'root' ? undefined : backFromView}
 		>
 			{#if actionsView === 'root'}
 				<PopupItem
@@ -404,6 +409,15 @@
 					}}
 					onComplete={closeActions}
 				/>
+			{/if}
+			{#if window.indexedDB && 'authorId' in video && video.authorId}
+				{#if actionsView === 'root'}
+					<PopupItem icon="label" opensView onclick={() => (actionsView = 'category')}>
+						{$_('categories.title')}
+					</PopupItem>
+				{:else if actionsView === 'category'}
+					<CategoryOptions channelIds={[video.authorId]} bind:creating={creatingCategory} />
+				{/if}
 			{/if}
 		</Popup>
 	{/if}

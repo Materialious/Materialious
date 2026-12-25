@@ -30,6 +30,7 @@
 		getFavouriteChannelIds,
 		loadSubscriptionFeed
 	} from '#lib/subscriptionFeed';
+	import { moveTvFocusAboveGrid } from '#lib/tvFocus';
 	import { isAndroidTv } from '#lib/utils';
 	import { onDestroy, untrack } from 'svelte';
 	import { get } from 'svelte/store';
@@ -49,6 +50,8 @@
 
 	let customizeDialog: HTMLDialogElement | undefined = $state();
 	let customizing = $state(false);
+	let pageElement: HTMLElement | undefined = $state();
+	let headerElement: HTMLElement | undefined = $state();
 	let multipleActions = $state(false);
 	let history: VideoWatchHistory[] | undefined = $state.raw();
 	let historyPage = 1;
@@ -232,63 +235,71 @@
 {/snippet}
 
 {#if fullSection}
-	<nav class="right-align">
-		{#if !isAndroidTv() && unfiltered[fullSection]?.length}
-			<button
-				class="surface-container-highest"
-				aria-label="Bulk actions"
-				aria-pressed={multipleActions}
-				onclick={() => (multipleActions = !multipleActions)}
-			>
-				<i>checklist</i><span class="m l">Bulk actions</span>
-			</button>
-		{/if}
-		{#if fullSection === 'subscriptions'}
-			<a class="button surface-container-highest" href={resolve('/(app)/subscriptions/manage')}>
-				{$_('subscriptions.manageSubscriptions')}
-			</a>
-		{/if}
-		{@render customizeButton()}
-	</nav>
-	<div class="space"></div>
+	<!-- svelte-ignore a11y_no_static_element_interactions -->
+	<div
+		bind:this={pageElement}
+		onkeydown={(event) => {
+			if (pageElement && headerElement) moveTvFocusAboveGrid(event, pageElement, headerElement);
+		}}
+	>
+		<nav class="right-align" bind:this={headerElement}>
+			{#if !isAndroidTv() && unfiltered[fullSection]?.length}
+				<button
+					class="surface-container-highest"
+					aria-label="Bulk actions"
+					aria-pressed={multipleActions}
+					onclick={() => (multipleActions = !multipleActions)}
+				>
+					<i>checklist</i><span class="m l">Bulk actions</span>
+				</button>
+			{/if}
+			{#if fullSection === 'subscriptions'}
+				<a class="button surface-container-highest" href={resolve('/(app)/subscriptions/manage')}>
+					{$_('subscriptions.manageSubscriptions')}
+				</a>
+			{/if}
+			{@render customizeButton()}
+		</nav>
+		<div class="space"></div>
 
-	<div data-item-lists>
-		{#each visible as id (id)}
-			{@const full = id === fullSection}
-			{@const path = seeAllPath(id)}
-			<section aria-label={$_(`home.${id}`)}>
-				{#if visible.length > 1}
-					<header>
-						<h6>{$_(`home.${id}`)}</h6>
-						{#if path && !full}
-							<a class="button transparent" href={path}>
-								<span>{$_('home.seeAll')}</span><i>chevron_right</i>
-							</a>
-						{/if}
-					</header>
-				{/if}
-
-				{#if failed[sources[id]]}
-					<div class="failed">
-						<p>{$_('home.loadFailed')}</p>
-						<button class="surface-container-highest" onclick={() => loaders[sources[id]]()}>
-							<i>refresh</i><span>{$_('player.retry')}</span>
-						</button>
-					</div>
-				{:else if !unfiltered[id]}
-					<GridSkeleton count={full ? undefined : isAndroidTv() ? 3 : 6} />
-				{:else if full}
-					<ItemsList items={items[id]} bind:multipleActions showActionButton={false} />
-					{#if id === 'subscriptions'}
-						<InfiniteLoading on:infinite={subscriptionFeed.loadMore} />
-					{:else if id === 'continueWatching'}
-						<InfiniteLoading on:infinite={loadMoreHistory} />
+		<div data-item-lists>
+			{#each visible as id (id)}
+				{@const full = id === fullSection}
+				{@const path = seeAllPath(id)}
+				<section aria-label={$_(`home.${id}`)}>
+					{#if visible.length > 1}
+						<header>
+							<h6>{$_(`home.${id}`)}</h6>
+							{#if path && !full}
+								<a class="button transparent" href={path}>
+									<span>{$_('home.seeAll')}</span><i>chevron_right</i>
+								</a>
+							{/if}
+						</header>
 					{/if}
-				{:else}
-					<ItemsList items={rowItems(id)} row idPrefix="row:{id}:" showActionButton={false} />
-				{/if}
-			</section>
-		{/each}
+
+					{#if failed[sources[id]]}
+						<div class="failed">
+							<p>{$_('home.loadFailed')}</p>
+							<button class="surface-container-highest" onclick={() => loaders[sources[id]]()}>
+								<i>refresh</i><span>{$_('player.retry')}</span>
+							</button>
+						</div>
+					{:else if !unfiltered[id]}
+						<GridSkeleton count={full ? undefined : isAndroidTv() ? 3 : 6} />
+					{:else if full}
+						<ItemsList items={items[id]} bind:multipleActions showActionButton={false} />
+						{#if id === 'subscriptions'}
+							<InfiniteLoading on:infinite={subscriptionFeed.loadMore} />
+						{:else if id === 'continueWatching'}
+							<InfiniteLoading on:infinite={loadMoreHistory} />
+						{/if}
+					{:else}
+						<ItemsList items={rowItems(id)} row idPrefix="row:{id}:" showActionButton={false} />
+					{/if}
+				</section>
+			{/each}
+		</div>
 	</div>
 {:else if !isAndroidTv()}
 	<nav class="right-align">{@render customizeButton()}</nav>

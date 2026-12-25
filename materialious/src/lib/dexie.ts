@@ -50,6 +50,15 @@ export interface ChannelAvatars {
 	updated: Date;
 }
 
+/** A named group of channels. They need not be subscribed to, so resubscribing restores them. */
+export interface ChannelCategory {
+	id: string;
+	name: string;
+	channelIds: string[];
+	created: Date;
+	updated: Date;
+}
+
 export class MaterialiousDb extends Dexie {
 	favouriteChannels!: Table<FavouriteChannels>;
 	channelSubscriptions!: Table<ChannelSubscriptions>;
@@ -58,6 +67,7 @@ export class MaterialiousDb extends Dexie {
 	channelAvatars!: Table<ChannelAvatars>;
 	channelFetchState!: Table<ChannelFetchState>;
 	playlists!: Table<LocalPlaylist>;
+	categories!: Table<ChannelCategory>;
 
 	constructor() {
 		super('materialious');
@@ -84,6 +94,7 @@ export class MaterialiousDb extends Dexie {
 					}))
 				);
 			});
+		this.version(7).stores({ categories: 'id' });
 	}
 }
 

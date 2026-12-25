@@ -1,4 +1,5 @@
 import { localDb, requestPersistentStorage, type LocalPlaylist } from '#lib/dexie';
+import { createId } from '#lib/id';
 import { getBestThumbnail } from '#lib/images';
 import type { PlaylistPage, PlaylistPageVideo } from '../model';
 
@@ -6,12 +7,6 @@ const prefix = 'local-';
 const pageSize = 100;
 
 export const isLocalPlaylist = (id: string) => id.startsWith(prefix);
-
-// `crypto.randomUUID` is missing on instances served over plain HTTP.
-function createId(): string {
-	const bytes = crypto.getRandomValues(new Uint8Array(16));
-	return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
 
 function toPlaylistPage(playlist: LocalPlaylist): PlaylistPage {
 	const videos = playlist.videos.map(

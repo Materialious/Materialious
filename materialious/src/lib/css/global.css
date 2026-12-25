@@ -246,6 +246,10 @@ progress:not(.circle) {
 	max-height: 200px;
 }
 
+[data-melt-combobox-content] {
+	max-height: min(var(--list-max-height), var(--melt-popover-available-height));
+}
+
 [data-melt-combobox-option],
 [data-melt-select-option] {
 	padding: 0.25rem;

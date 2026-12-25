@@ -31,8 +31,23 @@ export async function runSequelizeMigrations(sequelize: Sequelize) {
 		});
 	}
 
+	await widenKeyValues(sequelize);
 	await hashLegacyPasswordHashes(sequelize);
 	await deleteOrphanedUserData(sequelize);
+}
+
+// Values were limited to 255 characters, too few for channel categories. SQLite never
+// enforced it, and changing a column there means rebuilding the table.
+async function widenKeyValues(sequelize: Sequelize) {
+	if (sequelize.getDialect() === 'sqlite') return;
+	const queryInterface = sequelize.getQueryInterface();
+	const table = sequelize.models.UserKeyValue.getTableName();
+	const { valueCipher } = await queryInterface.describeTable(table);
+	if (/text/i.test(valueCipher.type)) return;
+	await queryInterface.changeColumn(table, 'valueCipher', {
+		type: DataTypes.TEXT,
+		allowNull: false
+	});
 }
 
 // Older versions stored the browser's login hash as-is. Wrap each one in the

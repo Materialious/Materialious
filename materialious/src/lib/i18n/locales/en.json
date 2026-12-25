@@ -153,6 +153,22 @@
 	"subscriptions": {
 		"manageSubscriptions": "Manage subscriptions"
 	},
+	"categories": {
+		"title": "Categories",
+		"all": "All",
+		"uncategorised": "Uncategorised",
+		"new": "New category",
+		"name": "Category name",
+		"nameTaken": "You already have a category with this name",
+		"rename": "Rename",
+		"deleteConfirm": "Delete {{name}}? You'll stay subscribed to its channels.",
+		"updateFailed": "Couldn't update categories",
+		"syncTooLarge": "Too many categories to sync. They are still saved on this device.",
+		"noVideos": "No recent videos",
+		"noVideosDescription": "The latest videos in your feed aren't from this category.",
+		"noChannels": "No channels here",
+		"noChannelsDescription": "Use the label button next to a channel under All to add it."
+	},
 	"playlist": {
 		"createPlaylist": "Create playlist",
 		"public": "Public",

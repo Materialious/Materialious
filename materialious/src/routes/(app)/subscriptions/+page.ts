@@ -2,6 +2,7 @@ import { getFeed } from '#lib/api/index';
 import type { PlaylistPageVideo, Video, VideoBase } from '#lib/api/model';
 import { localDb } from '#lib/dexie';
 import { feedCacheStore, feedLoadingStore, subscriptionFeedPagesStore } from '#lib/store';
+import { feedPageSize, restartSubscriptionFeed } from '#lib/subscriptionFeed';
 import { isAndroidTv } from '#lib/utils';
 import { error } from '@sveltejs/kit';
 import { get } from 'svelte/store';
@@ -44,10 +45,11 @@ export async function load() {
 		return { refreshCachedFeed: true };
 	}
 
+	restartSubscriptionFeed();
 	feedLoadingStore.set(true);
 
 	try {
-		const videos = await _fetchSubscriptionVideos(100);
+		const videos = await _fetchSubscriptionVideos(feedPageSize);
 		subscriptionFeedPagesStore.set(1);
 		feedCacheStore.update((cache) => ({ ...cache, subscription: videos }));
 	} catch (e) {

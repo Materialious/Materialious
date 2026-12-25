@@ -109,7 +109,7 @@ export function getSequelize(): {
 				allowNull: false
 			},
 			valueCipher: {
-				type: DataTypes.STRING,
+				type: DataTypes.TEXT,
 				allowNull: false
 			},
 			valueNonce: {

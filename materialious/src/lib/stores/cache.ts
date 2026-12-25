@@ -1,6 +1,7 @@
 import { writable, type Writable } from 'svelte/store';
 import { persist } from '@macfja/svelte-persistent-store';
 import { createStorage } from './storage';
+import { allCategories } from '../categories';
 import type {
 	ChannelContent,
 	ChannelPage,
@@ -23,6 +24,8 @@ export const feedCacheStore: Writable<{
 }> = writable({});
 /** How many pages `feedCacheStore.subscription` holds. */
 export const subscriptionFeedPagesStore: Writable<number> = writable(1);
+/** The category shown on the subscriptions page. */
+export const selectedCategoryStore: Writable<string> = writable(allCategories);
 export const searchCacheStore: Writable<{
 	[searchTypeAndQuery: string]: SearchResults;
 }> = writable({});

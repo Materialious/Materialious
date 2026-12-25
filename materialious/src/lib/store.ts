@@ -107,6 +107,7 @@ export {
 	searchCacheStore,
 	feedLastItemId,
 	subscriptionFeedPagesStore,
+	selectedCategoryStore,
 	playlistCacheStore,
 	channelCacheStore,
 	personalPlaylistsCacheStore

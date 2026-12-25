@@ -9,6 +9,7 @@
 	import { onMount } from 'svelte';
 	import { Avatar } from 'melt/builders';
 	import { mergeAttrs } from 'melt';
+	import CategoryPicker from '#lib/components/categories/CategoryPicker.svelte';
 	import { addToast } from '#lib/components/Toast.svelte';
 	import { subscriptionProviderLabel } from '#lib/subscriptionAccounts';
 	import type { SubscriptionProvider } from '#lib/accountProviders';
@@ -23,6 +24,7 @@
 
 	let favoritedChannel = $state(false);
 	let subscribed = $state(false);
+	let categoryPicker: CategoryPicker | undefined = $state();
 
 	const favoriteChannelItem = localDb.favouriteChannels.filter((item) => {
 		return item.channelId === channel.authorId;
@@ -122,6 +124,15 @@
 			</button>
 			{#if window.indexedDB && subscribed}
 				<button
+					class="circle surface-container-highest"
+					aria-label={$_('categories.title')}
+					aria-haspopup="dialog"
+					onclick={(event) => categoryPicker?.show([channel.authorId], event.currentTarget)}
+				>
+					<i>label</i>
+					<div class="tooltip">{$_('categories.title')}</div>
+				</button>
+				<button
 					class:primary={!favoritedChannel}
 					class:surface-container-highest={favoritedChannel}
 					onclick={toggleFavourited}
@@ -136,6 +147,10 @@
 		</nav>
 	{/if}
 </nav>
+
+{#if !hideSubscribe}
+	<CategoryPicker bind:this={categoryPicker} />
+{/if}
 
 <style>
 	/* BeerCSS gives nav children `flex: none`, so on narrow screens the row

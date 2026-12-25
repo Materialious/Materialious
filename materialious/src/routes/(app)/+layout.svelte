@@ -6,6 +6,7 @@
 
 	import { navigating, page } from '$app/state';
 	import { notificationsMarkAsRead } from '#lib/api/index';
+	import { startCategorySync } from '#lib/categorySync';
 	import { getFeedInvidious } from '#lib/api/invidious/feed';
 	import type { Notification } from '#lib/api/model';
 	import Logo from '#lib/components/Logo.svelte';
@@ -131,6 +132,12 @@
 	function windowControl(action: 'minimize' | 'maximize' | 'close') {
 		window.electronAPI?.windowControl(action);
 	}
+
+	onMount(() =>
+		startCategorySync(() => {
+			addToast({ data: { text: $_('categories.syncTooLarge'), icon: 'error' } });
+		})
+	);
 
 	onMount(async () => {
 		if (Capacitor.getPlatform() === 'android') {

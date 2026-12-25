@@ -27,8 +27,7 @@
 <div class="field no-margin">
 	<nav class="no-padding">
 		<div class="max">
-			<h6>{$_('layout.syncSettings')}</h6>
-			<div class="small-text">{$_('layout.syncSettingsDescription')}</div>
+			<div>{$_('layout.syncSettings')}</div>
 		</div>
 		<label class="switch">
 			<input

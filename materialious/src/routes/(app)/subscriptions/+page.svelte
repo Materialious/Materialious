@@ -216,9 +216,10 @@
 			flex-direction: column-reverse;
 			gap: 0.5rem;
 		}
-		.feed-header:not(.tv) .feed-categories {
-			align-self: flex-end;
-			max-width: 100%;
+		.feed-header:not(.tv) .feed-actions {
+			/* Overrides BeerCSS's `right-align`, and lines up with the categories. */
+			justify-content: flex-start !important;
+			padding-inline: 0.25rem;
 		}
 		.bulk-toggle {
 			order: 1;

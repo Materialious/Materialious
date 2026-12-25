@@ -229,6 +229,7 @@ Hides Shorts from Invidious video lists. Disabled by default.
 Sets the default landing page when opening Materialious. Use `/` for Home or `/history` for History.
 On Invidious, `/subscriptions` and `/playlists` require sign-in. With the YouTube backend, Home opens
 `/subscriptions`.
+The page also opens after setup or sign-in. Reloading Home stays on Home, and unknown pages open Home.
 
 ```json
 {"defaultPage": "/history"}

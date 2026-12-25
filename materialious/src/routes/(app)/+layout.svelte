@@ -16,6 +16,7 @@
 	import Player from '#lib/components/player/Player.svelte';
 	import { AndroidPictureInPicture } from '#lib/android/plugins/androidPictureInPicture';
 	import { getPages } from '#lib/navPages';
+	import { findDefaultPage } from '#lib/defaultPage';
 	import {
 		invidiousAuthStore,
 		invidiousInstanceStore,
@@ -101,6 +102,12 @@
 	let lastMainFocus: HTMLElement | undefined;
 
 	let pages = $state(getPages());
+	const defaultPage = $derived(
+		findDefaultPage(
+			$interfaceDefaultPage,
+			pages.map((navPage) => navPage.href)
+		)
+	);
 	let pictureInPictureListener: { remove: () => Promise<void> } | undefined;
 
 	// The desktop app draws its own top toolbar unless the user picks the native title bar.
@@ -410,11 +417,7 @@
 	>
 		{#if !isAndroidTv()}
 			<header class="small-padding no-margin">
-				<a
-					href={resolvePath($interfaceDefaultPage)}
-					tabindex="-1"
-					data-sveltekit-preload-data="false"
-				>
+				<a href={resolvePath(defaultPage)} tabindex="-1" data-sveltekit-preload-data="false">
 					<Logo />
 				</a>
 			</header>
@@ -527,7 +530,7 @@
 		>
 			{#if $playerTheatreModeIsActive}
 				<header role="presentation" style="cursor: pointer;" tabindex="-1" class="small-padding">
-					<a href={resolvePath($interfaceDefaultPage)}>
+					<a href={resolvePath(defaultPage)}>
 						<Logo />
 					</a>
 				</header>

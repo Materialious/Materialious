@@ -11,6 +11,7 @@
 	import { timeout, isMobile, isAndroidTv } from '#lib/utils';
 	import { shareURL } from '#lib/download';
 	import { getPages, type Pages } from '#lib/navPages';
+	import { findDefaultPage } from '#lib/defaultPage';
 	import {
 		setInvidiousInstance,
 		invidiousLogout,
@@ -102,6 +103,9 @@
 
 	let pages: Pages = $state([]);
 	invidiousAuthStore.subscribe(() => {
+		pages = getPages();
+	});
+	backendInUseStore.subscribe(() => {
 		pages = getPages();
 	});
 </script>
@@ -447,7 +451,10 @@
 
 <Select
 	label={$_('defaultPage')}
-	defaultValue={$interfaceDefaultPage}
+	defaultValue={findDefaultPage(
+		$interfaceDefaultPage,
+		pages.map((page) => page.href)
+	)}
 	options={pages.map((page) => {
 		return {
 			label: page.name,

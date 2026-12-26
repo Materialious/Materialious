@@ -89,7 +89,7 @@
             "materialiousLink": "Materialious リンクコピー",
             "invidiousRedirect": "Invidious リンクコピー",
             "youtubeLink": "YouTube リンクコピー",
-            "includeTimestamp": "タイムスタンプ",
+            "includeTimestamp": "開始",
             "copiedSuccess": "クリップボードにコピーされました",
             "copyXLink": "{{linkType}} リンクをコピー"
         },
@@ -320,7 +320,7 @@
             "thumbnailInstanceUrl": "サムネイル用のインスタンスのURL",
             "titleOnly": "題名のみ"
         },
-        "noNewNotifications": "新着通知なし",
+        "noNewNotifications": "すべて確認済みです",
         "customize": "カスタマイズ",
         "disableAutoUpdate": "自動更新しない",
         "about": "Materialious について",
@@ -580,7 +580,7 @@
     "transcriptLoadError": "文字起こしを読み込めませんでした。言語を選択して、もう一度試してください。",
     "queue": {
         "header": "次へ",
-        "empty": "キューは空です。",
+        "empty": "キューは空です",
         "add": "キューに追加",
         "remove": "キューから削除",
         "moveUp": "キュー内で上に移動",

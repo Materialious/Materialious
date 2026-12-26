@@ -1,0 +1,25 @@
+<i>Materialious</i> は、マテリアルデザインを採用した <a href='https://github.com/iv-org'>Invidious</a> のクライアントです。
+動画の閲覧や視聴、再生リストの管理、チャンネルの利用ができます。
+
+<b>機能:</b>
+<ul>
+  <li>Invidious companion に対応</li>
+  <li>Invidious API の拡張連携</li>
+  <li>デスクトップ版と Android 版では、Invidious で動画の読み込みに失敗した場合に YouTube.js で代替</li>
+  <li>ホームラボ利用者向けに、証明書の検証を無効にする設定に対応</li>
+  <li>Invidious のセッション間で視聴の進捗を同期</li>
+  <li>同期グループでの視聴</li>
+  <li>Sponsorblock を内蔵</li>
+  <li>Return YouTube Dislike を内蔵</li>
+  <li>DeArrow を内蔵 (ローカル処理による代替にも対応)</li>
+  <li>広告なし</li>
+  <li>トラッキングなし</li>
+  <li>ライト/ダークテーマ</li>
+  <li>カスタムカラーテーマ</li>
+  <li>Invidious の登録チャンネルや視聴履歴などと連携</li>
+  <li>ライブ配信に対応</li>
+  <li>Dash に対応</li>
+  <li>チャプター</li>
+  <li>音声のみモード</li>
+  <li>再生リスト</li>
+</ul>

@@ -118,7 +118,7 @@
 						<span class="max small-text">{playlistProviderLabel(playlist.playlistId, $_)}</span>
 						<button
 							onclick={(event) => openRename(playlist, event.currentTarget)}
-							class="tertiary"
+							class="surface-container-highest"
 							aria-haspopup="dialog"
 							aria-label={$_('playlist.rename')}
 						>
@@ -126,7 +126,7 @@
 						</button>
 						<button
 							onclick={async () => await removePlaylistItem(playlist.playlistId)}
-							class="tertiary"
+							class="surface-container-highest"
 						>
 							<i>delete</i>
 						</button>

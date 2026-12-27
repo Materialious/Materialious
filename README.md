@@ -170,7 +170,7 @@ Help [translate Materialious via Weblate](https://toolate.othing.xyz/projects/ma
 
 ## Android TV Home
 
-<p align="center"><img src="./previews/android-tv-home.png" width="640" alt="Preview of subscriptions page on Android TV" /></p>
+<p align="center"><img src="./previews/android-tv-home.png" width="640" alt="Preview of home page on Android TV" /></p>
 
 ## Android TV Player
 

@@ -184,10 +184,10 @@ I've commented out places what aren't relevant but might be in the future.-->
     </td>
   </tr>
   <tr>
-    <td>Linux (tarball)</td>
+    <td>Linux (zip)</td>
     <td>
-      <a href="https://github.com/Materialious/Materialious/releases/latest/download/Materialious-linux-x64.7z">
-        <img width="220" alt="Tarball Download" src="https://user-images.githubusercontent.com/61944859/169456985-e0ba1fd4-10e8-4cc0-ab94-337acc6e0295.png">
+      <a href="https://github.com/Materialious/Materialious/releases/latest/download/Materialious-linux-x64.zip">
+        <img width="220" alt="Linux zip download" src="https://user-images.githubusercontent.com/61944859/169456985-e0ba1fd4-10e8-4cc0-ab94-337acc6e0295.png">
       </a>
     </td>
   </tr>

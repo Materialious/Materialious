@@ -1,152 +1,100 @@
 ### Development Environment Setup
 
+This guide runs Materialious with its own backend, the same setup as the `wardpearce/materialious-full` Docker image. The Vite development server serves both the web app and the API routes, so you don't need Docker, a reverse proxy or a separate database server.
+
 #### Prerequisites
-- [Docker](https://docs.docker.com/engine/install/) & [Docker Compose](https://docs.docker.com/compose/install/)
-- [Caddy](https://caddyserver.com/docs/install)
-- [Node.js](https://nodejs.org/) (latest LTS recommended)
 
-#### Invidious Deployment (Optional) 
-
-Deploy Invidious locally using Docker Compose:
-
-```yaml
-services:
-  invidious:
-    image: quay.io/invidious/invidious:latest
-    # For ARM64/AArch64 devices, uncomment the line below:
-    # image: quay.io/invidious/invidious:latest-arm64
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:3000:3000"
-    environment:
-      INVIDIOUS_CONFIG: |
-        db:
-          dbname: invidious
-          user: kemal
-          password: kemal
-          host: invidious-db
-          port: 5432
-        check_tables: true
-        https_only: true
-        external_port: 443
-        use_innertube_for_captions: true
-        domain: invidious.localhost
-        hmac_key: "some-insecure-or-secure-key-for-local-development"
-    healthcheck:
-      test: wget -nv --tries=1 --spider http://127.0.0.1:3000/api/v1/trending || exit 1
-      interval: 30s
-      timeout: 5s
-      retries: 2
-    logging:
-      options:
-        max-size: "1G"
-        max-file: "4"
-    depends_on:
-      - invidious-db
-
-  invidious-db:
-    image: docker.io/library/postgres:14
-    restart: unless-stopped
-    volumes:
-      - postgresdata:/var/lib/postgresql/data
-    ports:
-      - 5432:5432
-    environment:
-      POSTGRES_DB: invidious
-      POSTGRES_USER: kemal
-      POSTGRES_PASSWORD: kemal
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
-
-volumes:
-  postgresdata:
-```
-
-#### Caddy Configuration
-
-Configure Caddy to reverse proxy Invidious and Materialious with the necessary CORS and COOP/COEP headers:
-
-```caddy
-invidious.localhost {
-    @cors_preflight {
-        method OPTIONS
-    }
-    respond @cors_preflight 204
-
-    header Access-Control-Allow-Credentials true
-    header Access-Control-Allow-Origin "https://materialious.localhost" {
-        defer
-    }
-    header Access-Control-Allow-Methods "GET,POST,OPTIONS,HEAD,PATCH,PUT,DELETE"
-    header Access-Control-Allow-Headers "User-Agent,Authorization,Content-Type"
-    header /ggpht/* Cross-Origin-Resource-Policy cross-origin
-
-    reverse_proxy localhost:3000
-}
-
-materialious.localhost {
-    reverse_proxy localhost:5173
-
-    header {
-        Cross-Origin-Opener-Policy "same-origin"
-        Cross-Origin-Embedder-Policy "require-corp"
-    }
-}
-```
+- [Git](https://git-scm.com/)
+- [Node.js](https://nodejs.org/) 26, the version used in CI
 
 #### Install Materialious
 
-1. Clone the repository:
+1. Clone the repository and enter the web app's directory:
 
    ```bash
    git clone https://github.com/Materialious/Materialious.git
-   ```
-
-2. Navigate into the project directory:
-
-   ```bash
    cd Materialious/materialious
    ```
 
-3. Install dependencies (this also runs the `postinstall` script which patches Shaka Player for local playback):
+2. Install dependencies (this also runs the `postinstall` script, which patches Shaka Player for local playback):
 
    ```bash
    npm install
    ```
 
-4. Create a `.env` file:
+3. Create a `.env` file in the same directory:
 
    ```bash
-   VITE_DEFAULT_INVIDIOUS_INSTANCE="https://invidious.localhost"
+   # Turns the backend on.
+   PUBLIC_BUILD_WITH_BACKEND="true"
+
+   # Stored in the current directory and ignored by Git.
+   DATABASE_CONNECTION_URI="sqlite:materialious-dev.db"
+
+   # Signs session cookies. Must be at least 16 characters.
+   COOKIE_SECRET="only-for-local-development"
+
+   # Lets you register an account. "admin" gets admin privileges.
+   PUBLIC_REGISTRATION_ALLOWED="true"
+   PUBLIC_ADMIN_USERNAMES="admin"
+
+   # Convenient locally. Don't use these on a public instance.
+   PUBLIC_CAPTCHA_DISABLED="true"
+   RATE_LIMIT_DISABLED="true"
    ```
 
-   Other supported environment variables:
-
-   | Variable | Description |
-   |----------|-------------|
-   | `VITE_DEFAULT_COMPANION_INSTANCE` | Default [Invidious Companion](https://github.com/iv-org/invidious-companion) instance |
-   | `VITE_DEFAULT_SPONSERBLOCK_INSTANCE` | Default SponsorBlock instance |
-   | `VITE_DEFAULT_DEARROW_INSTANCE` | Default DeArrow instance |
-   | `VITE_DEFAULT_DEARROW_THUMBNAIL_INSTANCE` | Default DeArrow thumbnail instance |
-   | `VITE_DEFAULT_RETURNYTDISLIKES_INSTANCE` | Default Return YouTube Dislike instance |
-   | `VITE_DEFAULT_SETTINGS` | JSON string of default settings (see [SETTINGS](./SETTINGS.md)) |
-
-5. Start the Vite development server:
+4. Start the development server:
 
    ```bash
    npm run dev
    ```
 
-#### Access the Applications
+5. Open `http://localhost:5173` and register an account with the username `admin`.
 
-- Visit `https://invidious.localhost` in your browser and click "Continue."
-- Visit `https://materialious.localhost` in your browser and click "Continue."
+The database tables are created and migrated on the first request. To start again with an empty database, stop the server and delete `materialious-dev.db`.
+
+#### Backend Configuration
+
+Restart the development server after changing `.env`. These are the settings you're most likely to need:
+
+| Variable | Description |
+|----------|-------------|
+| `PUBLIC_INTERNAL_AUTH` | Set to `"false"` to run without accounts. Also set `PUBLIC_REQUIRE_AUTH` to `"false"`; no database or cookie secret is needed. |
+| `PUBLIC_REQUIRE_AUTH` | Set to `"false"` to use the app and its proxy without logging in |
+| `PUBLIC_DEFAULT_INVIDIOUS_INSTANCE` | Invidious instance to use, for example `"http://localhost:3000"`. Requests go through the backend's proxy, so Invidious needs no CORS configuration. |
+| `PUBLIC_DEFAULT_RETURNYTDISLIKES_INSTANCE` | Return YouTube Dislike instance |
+| `PUBLIC_DEFAULT_SPONSERBLOCK_INSTANCE` | SponsorBlock instance |
+| `PUBLIC_DEFAULT_DEARROW_INSTANCE` | DeArrow instance |
+| `PUBLIC_DEFAULT_SETTINGS` | JSON string of default settings (see [SETTINGS](./SETTINGS.md)) |
+
+See [DOCKER-FULL](./DOCKER-FULL.md#docker-compose) for the rest. All variables are declared in [`src/env.ts`](../materialious/src/env.ts); add new ones there.
+
+#### Where the Backend Lives
+
+| Path | Contents |
+|------|----------|
+| [`src/hooks.server.ts`](../materialious/src/hooks.server.ts) | Runs on every request: rate limits, database setup and session lookup |
+| [`src/routes/api/`](../materialious/src/routes/api/) | API routes, including accounts, the proxy, downloads and PoTokens |
+| [`src/lib/server/`](../materialious/src/lib/server/) | Server-only code, including the database models (`database.ts`) and migrations (`migrations.ts`) |
+| [`shared/`](../materialious/shared/) | `@materialious/shared`, code used by the web server, Electron and Android. `npm run dev` builds it once at startup, so restart after changing it. |
+
+#### Testing a Production Build
+
+`npm run build` reads `PUBLIC_BUILD_WITH_BACKEND` from the shell, not from `.env`. Without it you get the static site instead of the server:
+
+```bash
+PUBLIC_BUILD_WITH_BACKEND=true npm run build
+ORIGIN=http://localhost:3000 node --env-file=.env build
+```
+
+Then open `http://localhost:3000`.
 
 #### Running Checks
 
-Before submitting a pull request, run the same checks that are executed in CI:
+Before submitting a pull request, run the tests and the checks that are executed in CI:
 
 ```bash
+npm test            # Unit tests (not run in CI)
 npm run check       # Svelte type-checking
 npm run eslint      # Linting
 npm run build       # Production build
@@ -193,7 +141,7 @@ const adapter = useSsr
 - Set `PUBLIC_BUILD_WITH_BACKEND=true` before building (export in shell or set in Dockerfile).
 - Uses `adapterNode` — the SvelteKit server handles both API routes and SSR.
 - Provides an account system, proxy, proof-of-work captcha, and database support (PostgreSQL, MySQL, SQLite).
-- Runtime configuration is handled natively by SvelteKit's `$env/dynamic/public`.
+- Runtime configuration is handled natively by SvelteKit's `$app/env/public` and `$app/env/private`.
 - Published as `wardpearce/materialious-full` on Docker Hub.
 
 #### Desktop (Electron via Capacitor)

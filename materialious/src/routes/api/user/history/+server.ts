@@ -11,11 +11,11 @@ const zUserHistory = z.object({
 	progress: z.number().max(115200),
 	lengthSeconds: z.number().max(115200),
 	title: z.object({
-		cipher: z.string().max(255),
+		cipher: z.string().max(4096),
 		nonce: z.string().max(255)
 	}),
 	author: z.object({
-		cipher: z.string().max(255),
+		cipher: z.string().max(4096),
 		nonce: z.string().max(255)
 	}),
 	authorId: z

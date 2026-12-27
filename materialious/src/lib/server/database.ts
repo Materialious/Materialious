@@ -56,7 +56,8 @@ export function getSequelize(): {
 		{
 			...twoFactorColumns,
 			id: {
-				type: DataTypes.UUIDV4,
+				// Not UUID: ids are looked up by username too, which PostgreSQL rejects for that type.
+				type: DataTypes.STRING(36),
 				allowNull: false,
 				primaryKey: true,
 				unique: true
@@ -188,7 +189,7 @@ export function getSequelize(): {
 			allowNull: false
 		},
 		titleCipher: {
-			type: DataTypes.STRING,
+			type: DataTypes.TEXT,
 			allowNull: false
 		},
 		titleNonce: {
@@ -196,7 +197,7 @@ export function getSequelize(): {
 			allowNull: false
 		},
 		authorCipher: {
-			type: DataTypes.STRING,
+			type: DataTypes.TEXT,
 			allowNull: false
 		},
 		authorNonce: {
@@ -212,7 +213,7 @@ export function getSequelize(): {
 			allowNull: true
 		},
 		thumbnailCipher: {
-			type: DataTypes.STRING,
+			type: DataTypes.TEXT,
 			allowNull: false
 		},
 		thumbnailNonce: {

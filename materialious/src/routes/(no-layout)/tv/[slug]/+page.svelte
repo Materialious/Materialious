@@ -1,23 +1,18 @@
 <script lang="ts">
-	import ContentColumn from '#lib/components/layout/ContentColumn.svelte';
 	import Player from '#lib/components/player/Player.svelte';
 	import TvControls from '#lib/components/player/TvControls.svelte';
+	import TvInfo from '#lib/components/player/TvInfo.svelte';
 	import Toast from '#lib/components/Toast.svelte';
-	import Author from '#lib/components/Author.svelte';
-	import Description from '#lib/components/watch/Description.svelte';
-	import LikesDislikes from '#lib/components/watch/LikesDislikes.svelte';
-	import { letterCase } from '#lib/letterCasing';
 	import Mousetrap from 'mousetrap';
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
-	import { _ } from '#lib/i18n/index';
 	import { playlistCacheStore, playlistSettingsStore } from '#lib/store';
 	import { fade } from 'svelte/transition';
-	import ItemsList from '#lib/components/layout/ItemsList.svelte';
 	import { getNextFocus } from '@bbc/tv-lrud-spatial';
 	import { isAndroidTv, keyCodeMap } from '#lib/utils';
 	import type { Segment } from 'sponsorblock-api';
 	import type shaka from 'shaka-player/dist/shaka-player.ui';
 	import TvSettings from '#lib/components/player/settings/TvSettings.svelte';
+	import type { TimelineThumbnail } from '#lib/player/thumbnails';
 	import { goToNextVideo } from '#lib/player/index';
 	import { goto } from '$app/navigation';
 	import { resolveWatchPath } from '#lib/paths';
@@ -30,6 +25,8 @@
 	let shakaPlayer: shaka.Player | undefined = $state();
 	// SponsorBlock segments, fetched inside Player and shared with TvControls.
 	let tvSegments: Segment[] = $state([]);
+	// Storyboard frames, loaded inside TvControls and shared with TvInfo.
+	let tvThumbnails: TimelineThumbnail[] = $state.raw([]);
 	let showTvSettings = $state(false);
 	let tvSettings: TvSettings | undefined = $state();
 	// The TV control bar is a row of buttons in TvControls; focus moves along it by
@@ -41,8 +38,7 @@
 	let returnFocusTo: HTMLElement | undefined;
 	let controlsPinTimeout: ReturnType<typeof setTimeout> | undefined;
 	let showInfo = $state(false);
-	let infoPanel: HTMLElement | undefined = $state();
-	let infoScope: HTMLElement | undefined = $state();
+	let tvInfo: TvInfo | undefined = $state();
 	let playerCurrentTime: number = $state(0);
 	// Single owner of "bar visible": syncControls() derives it from pinned / seeking /
 	// paused. Player's own mouse/auto-hide logic is disabled on TV.
@@ -63,9 +59,7 @@
 	let keydownHandledMovement = false;
 	let enterStartedOnControl = false;
 
-	const hasChapters = $derived(data.content.timestamps.length > 0);
 	const hasPlaylist = $derived(!!data.playlistId && data.playlistId in $playlistCacheStore);
-	const hasRecommended = $derived(data.video.recommendedVideos.length > 0);
 
 	// Next-video button: playlist successor, else the first unfiltered recommendation.
 	const playlistVideos = $derived(
@@ -174,12 +168,6 @@
 		}
 	}
 
-	function focusElement(el: HTMLElement | null | undefined) {
-		if (!el) return;
-		el.focus();
-		el.scrollIntoView({ block: 'center', inline: 'nearest' });
-	}
-
 	// preventScroll: focusing inside the clipped player container must not shift the video.
 	function focusControl(element: HTMLElement | undefined) {
 		// The bar toggles `visibility` and a hidden element can't take focus, so retry for a
@@ -242,14 +230,7 @@
 		unpinControls();
 		showInfo = true;
 
-		tick().then(() => {
-			if (infoScope) infoScope.scrollTop = 0;
-
-			const first = infoScope?.querySelector<HTMLElement>(
-				'[tabindex]:not([tabindex="-1"]), a, button, summary'
-			);
-			focusElement(first ?? infoPanel);
-		});
+		tick().then(() => tvInfo?.focusEntry());
 	}
 
 	function openTvSettings(opener: HTMLElement) {
@@ -300,22 +281,9 @@
 		restoreControlFocus();
 	}
 
+	// The panel moves focus itself; Up on key-up only closes it when there was nowhere to go.
 	function handleInfoKeyDown(event: KeyboardEvent) {
-		if (event.defaultPrevented) {
-			keydownHandledMovement = true;
-			return;
-		}
-
-		keydownHandledMovement = false;
-		const keyCode = keyCodeMap[event.key];
-		if (!keyCode || keyCode === 13 || !infoPanel) return;
-
-		const next = getNextFocus(document.activeElement, keyCode, infoPanel);
-		if (next instanceof HTMLElement) {
-			event.preventDefault();
-			keydownHandledMovement = true;
-			focusElement(next);
-		}
+		keydownHandledMovement = event.defaultPrevented;
 	}
 
 	function activateChapter(timestamp: { time: number }) {
@@ -458,15 +426,8 @@
 
 				if (moved) return true;
 
-				const activeElement = document.activeElement;
-				const atTop = activeElement?.id === 'info-close' || !infoScope || infoScope.scrollTop === 0;
-
-				if (atTop) {
-					closeInfo();
-					return false;
-				}
-
-				return true;
+				closeInfo();
+				return false;
 			},
 			'keyup'
 		);
@@ -566,13 +527,14 @@
 <TvControls
 	bind:rowElement={tvControlsRow}
 	bind:timelineElement={tvTimeline}
+	bind:thumbnails={tvThumbnails}
 	video={data.video}
 	content={data.content}
 	segments={tvSegments}
 	{playerElement}
 	{currentTime}
 	{userManualSeeking}
-	visible={showControls && !embeddedPlayback}
+	visible={showControls && !embeddedPlayback && !showInfo}
 	{playlistPosition}
 	hasNext={hasNextVideo}
 	onPlayPause={togglePlayback}
@@ -587,100 +549,26 @@
 {/if}
 
 {#if !embeddedPlayback && showInfo}
-	<article
-		id="shown-info"
-		transition:fade
-		bind:this={infoPanel}
+	<div
+		class="info-panel"
+		transition:fade={{ duration: 150 }}
 		onkeydown={handleInfoKeyDown}
 		role="dialog"
+		tabindex="-1"
 		aria-label={data.video.title}
 	>
-		<nav class="info-header">
-			<h5>{letterCase(data.video.title)}</h5>
-			<button
-				id="info-close"
-				class="circle surface-container-highest"
-				aria-label={$_('player.closePlayer')}
-				onclick={(event) => {
-					if (event.detail === 0) infoClosedByEnter = true;
-					closeInfo();
-				}}
-			>
-				<i>close</i>
-			</button>
-		</nav>
-
-		<div bind:this={infoScope} class="info-body" tabindex="-1">
-			<section class="info-section">
-				{#if !data.video.playbackUnavailable}
-					<Author channel={data.video} />
-				{/if}
-				<div class="space"></div>
-				<LikesDislikes video={data.video} returnYTDislikes={data.streamed.returnYTDislikes} />
-				<article class="border">
-					<Description video={data.video} description={data.content.description} />
-				</article>
-			</section>
-
-			{#if hasChapters}
-				<section class="info-section">
-					<h5 style="margin-bottom: 0;">{$_('player.chapters')}</h5>
-					<div class="grid">
-						{#each data.content.timestamps as timestamp, index (timestamp)}
-							{@const isCurrent =
-								playerCurrentTime >= timestamp.time &&
-								(playerCurrentTime <= timestamp.endTime || timestamp.endTime === -1)}
-							<ContentColumn>
-								<article
-									tabindex="0"
-									id={`chapter-${index}`}
-									aria-label={timestamp.title}
-									class:chapter-current={isCurrent}
-									style="cursor: pointer;height: 100%;"
-									onclick={() => activateChapter(timestamp)}
-									onkeydown={(event) => {
-										if (event.key === 'Enter') {
-											event.preventDefault();
-											activateChapter(timestamp);
-										}
-									}}
-								>
-									<div
-										style="white-space: pre-line; overflow-wrap: anywhere; word-break: break-word; text-align: center; min-width: 0;"
-									>
-										<p style="no-margin no-padding">{timestamp.title}</p>
-										<span
-											class="chip no-margin"
-											class:primary={isCurrent}
-											class:surface-container-highest={!isCurrent}>{timestamp.timePretty}</span
-										>
-									</div>
-								</article>
-							</ContentColumn>
-						{/each}
-					</div>
-				</section>
-			{/if}
-
-			{#if hasPlaylist}
-				<section class="info-section">
-					<h5>{$_('playlistVideos')}</h5>
-					<ItemsList
-						classes=""
-						items={$playlistCacheStore[data.playlistId!].videos}
-						rememberLastItem={false}
-					/>
-				</section>
-			{/if}
-
-			{#if hasRecommended}
-				<section class="info-section">
-					<h5>{$_('recommendedVideos')}</h5>
-					<ItemsList classes="" items={data.video.recommendedVideos} rememberLastItem={false} />
-				</section>
-			{/if}
-		</div>
-	</article>
+		<TvInfo
+			bind:this={tvInfo}
+			video={data.video}
+			content={data.content}
+			returnYTDislikes={data.streamed.returnYTDislikes}
+			playlistId={data.playlistId}
+			{playlistVideos}
+			currentTime={playerCurrentTime}
+			frames={tvThumbnails}
+			onChapter={activateChapter}
+		/>
+	</div>
 {/if}
 
 <style>
@@ -690,56 +578,14 @@
 		--video-player-height: 100vh;
 	}
 
-	#shown-info {
+	/* Desktop browsers also have the player's own controls, which would show through the panel. */
+	:global(body:has(.info-panel) #player-container :is(#player-controls, #mobile-time)) {
+		display: none;
+	}
+
+	.info-panel {
 		position: fixed;
-		bottom: 0;
-		left: 0;
-		width: 100%;
-		height: 75%;
+		inset: 0;
 		z-index: 101;
-		display: flex;
-		flex-direction: column;
-		background-color: var(--surface);
-		box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.4);
-		border-bottom-left-radius: 0px;
-		border-bottom-right-radius: 0px;
-	}
-
-	.info-header {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 1em;
-		padding: 0.75em 1em;
-		border-bottom: 1px solid var(--outline-variant);
-		flex-shrink: 0;
-	}
-
-	.info-header h5 {
-		margin: 0;
-		flex: 1;
-		min-width: 0;
-		overflow-wrap: anywhere;
-		white-space: normal;
-	}
-
-	.info-body {
-		flex: 1;
-		min-height: 0;
-		overflow-y: auto;
-		padding: 1em;
-	}
-
-	.info-body:focus {
-		outline: none !important;
-	}
-
-	.info-section {
-		margin-bottom: 1.5em;
-	}
-
-	.chapter-current {
-		background-color: var(--primary-container);
-		color: var(--on-primary-container);
 	}
 </style>

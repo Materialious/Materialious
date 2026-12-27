@@ -40,7 +40,8 @@
 		onSettings,
 		onInfo,
 		rowElement = $bindable(),
-		timelineElement = $bindable()
+		timelineElement = $bindable(),
+		thumbnails = $bindable([])
 	}: {
 		video: VideoPlay;
 		content: ParsedDescription;
@@ -57,6 +58,8 @@
 		onInfo: (opener: HTMLElement) => void;
 		rowElement: HTMLElement | undefined;
 		timelineElement: HTMLElement | undefined;
+		/** Storyboard frames, loaded here and shared with TvInfo. */
+		thumbnails?: TimelineThumbnail[];
 	} = $props();
 
 	let playing = $state(false);
@@ -103,7 +106,6 @@
 	}
 
 	// Storyboard seek preview (same sources Timeline uses).
-	let thumbnails: TimelineThumbnail[] = $state([]);
 	let previewCanvas: HTMLCanvasElement | undefined = $state();
 	const thumbnailCache = new ImageCache();
 

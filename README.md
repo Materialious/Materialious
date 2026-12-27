@@ -90,108 +90,66 @@ This version of Materialious is still **fully** supported, but is purely just a 
 
 # Installing as a app
 
-<!--This layout is taken from spotube's README as I really liked its layout.
-I've commented out places what aren't relevant but might be in the future.-->
+## Desktop
+
+| Platform                 | x64                         | ARM64                         |
+| ------------------------ | --------------------------- | ----------------------------- |
+| **Windows**              | [Installer (.exe)][win-x64] | [Installer (.exe)][win-arm64] |
+| **macOS**                | [Universal (.dmg)][mac]     | [Universal (.dmg)][mac]       |
+| **Debian / Ubuntu**      | [.deb][deb-x64]             | [.deb][deb-arm64]             |
+| **Fedora / openSUSE**    | [.rpm][rpm-x64]             | [.rpm][rpm-arm64]             |
+| **Any Linux (AppImage)** | [.AppImage][appimage-x64]   | [.AppImage][appimage-arm64]   |
+| **Any Linux (zip)**      | [.zip][zip-x64]             | [.zip][zip-arm64]             |
+
+### Flatpak
+
+<a href="https://flathub.org/apps/us.materialio.Materialious"><img height="56" alt="Get it on Flathub" src="https://flathub.org/assets/badges/flathub-badge-en.png" /></a>
+
+```bash
+flatpak install flathub us.materialio.Materialious
+```
+
+### Installing a downloaded Linux package
+
+Run the command for your distribution from the folder you downloaded the package to:
+
+| Distribution        | Command                                       |
+| ------------------- | --------------------------------------------- |
+| **Debian / Ubuntu** | `sudo apt install ./Materialious-linux-*.deb` |
+| **Fedora**          | `sudo dnf install ./Materialious-linux-*.rpm` |
+| **openSUSE**        | `sudo zypper in ./Materialious-linux-*.rpm`   |
+
+## Android
+
 <table>
   <tr>
-    <th>Platform</th>
-    <th>Package/Installation Method</th>
+    <td align="center"><a href="https://f-droid.org/packages/us.materialio.app/"><img height="80" alt="Get it on F-Droid" src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png" /></a></td>
+    <td align="center"><a href="https://apt.izzysoft.de/fdroid/index/apk/us.materialio.app"><img height="80" alt="Get it on IzzyOnDroid" src="https://codeberg.org/IzzyOnDroid/repo/raw/commit/9873f08e282332a231e64d9729f810f427a521e4/assets/IzzyOnDroid.png" /></a></td>
   </tr>
   <tr>
-    <td>Windows</td>
-    <td>
-      <a href="https://github.com/Materialious/Materialious/releases/latest/download/Materialious-win32-x64.exe">
-        <img width="220" alt="Windows Download" src="https://get.todoist.help/hc/article_attachments/4403191721234/WindowsButton.svg">
-      </a>
-  </tr>
-  <tr>
-    <td>MacOS (x64 & arm64)</td>
-    <td>
-      <a href="https://github.com/Materialious/Materialious/releases/latest/download/Materialious-darwin-universal.dmg">
-        <img width="220" alt="MacOS Download" src="https://www.filesdna.com/wp-content/uploads/2021/03/mac-download-button-1.png">
-      </a>
-    </td>
-  </tr>
-  <tr>
-    <td>Android</td>
-    <td>
-      <br>
-      <a href="https://github.com/Materialious/Materialious/releases/latest/download/app-universal-release-signed.apk">
-        <img src="https://raw.githubusercontent.com/NeoApplications/Neo-Backup/034b226cea5c1b30eb4f6a6f313e4dadcbb0ece4/badge_github.png" alt="Get it on GitHub" height="80"/>
-      </a>
-      </br>
-      <br>
-        <a href="http://apps.obtainium.imranr.dev/redirect.html?r=obtainium://add/https://github.com/Materialious/Materialious">
-          <img height="60" alt="Get it on Obtainium" src="https://raw.githubusercontent.com/ImranR98/Obtainium/e3fcf6e0b5187445a76462b4042aba6b2fc15047/assets/graphics/badge_obtainium.png" />
-        </a>
-      </br>
-      <br>
-        <a href="https://f-droid.org/packages/us.materialio.app/">
-          <img height="80" alt="Get it on F-Droid" src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png" />
-        </a>
-      </br>
-      <br>
-      <a href="https://apt.izzysoft.de/fdroid/index/apk/us.materialio.app">
-        <img height="80" alt="Get it on Izzysoft" src="https://codeberg.org/IzzyOnDroid/repo/raw/commit/9873f08e282332a231e64d9729f810f427a521e4/assets/IzzyOnDroid.png" />
-      </a>
-      </br>
-    </td>
-  </tr>
-  <tr>
-    <td>Android TV</td>
-    <td>
-      <a href="https://github.com/Materialious/Materialious/releases/latest/download/app-universal-release-tv-signed.apk">
-          Download the Android TV APK
-      </a>
-      <p>The TV edition checks GitHub for updates and asks before installing them. Android may ask you to allow installs from Materialious. It installs separately from the regular Android app.</p>
-    </td>
-  </tr>
-  <tr>
-  <tr>
-    <td>Flatpak</td>
-    <td>
-      <p><code>flatpak install flathub us.materialio.Materialious</code></p>
-      <a href="https://flathub.org/apps/us.materialio.Materialious">
-        <img width="220" alt="Download on Flathub" src="https://flathub.org/assets/badges/flathub-badge-en.png">
-      </a>
-    </td>
-  </tr>
-  <tr>
-    <td>AppImage</td>
-    <td>
-      <a href="https://github.com/Materialious/Materialious/releases/latest/download/Materialious-linux-x86_64.AppImage">
-        <img width="220" alt="Download on Flathub" src="https://user-images.githubusercontent.com/61944859/169455015-13385466-8901-48fe-ba90-b62d58b0be64.png">
-      </a>
-    </td>
-  </tr>
-  <tr>
-    <td>Debian/Ubuntu</td>
-    <td>
-      <a href="https://github.com/Materialious/Materialious/releases/latest/download/Materialious-linux-amd64.deb">
-        <img width="220" alt="Debian/Ubuntu Download" src="https://user-images.githubusercontent.com/61944859/169097994-e92aff78-fd75-4c93-b6e4-f072a4b5a7ed.png">
-      </a>
-      <p>Then run: <code>sudo apt install ./Materialious-linux-amd64.deb</code></p>
-    </td>
-  </tr>
-  <tr>
-    <td>Fedora/OpenSuse</td>
-    <td>
-      <a href="https://github.com/Materialious/Materialious/releases/latest/download/Materialious-linux-x86_64.rpm">
-        <img width="220" alt="Fedora/OpenSuse Download" src="https://user-images.githubusercontent.com/61944859/223638350-5926b9da-04d6-4edd-931d-ad533e4ff058.png">
-      </a>
-      <p>For Fedora: <code>sudo dnf install ./Materialious-linux-x86_64.rpm</code></p>
-      <p>For OpenSuse: <code>sudo zypper in ./Materialious-linux-x86_64.rpm</code></p>
-    </td>
-  </tr>
-  <tr>
-    <td>Linux (zip)</td>
-    <td>
-      <a href="https://github.com/Materialious/Materialious/releases/latest/download/Materialious-linux-x64.zip">
-        <img width="220" alt="Linux zip download" src="https://user-images.githubusercontent.com/61944859/169456985-e0ba1fd4-10e8-4cc0-ab94-337acc6e0295.png">
-      </a>
-    </td>
+    <td align="center"><a href="https://github.com/Materialious/Materialious/releases/latest/download/app-universal-release-signed.apk"><img height="80" alt="Get it on GitHub" src="https://raw.githubusercontent.com/NeoApplications/Neo-Backup/034b226cea5c1b30eb4f6a6f313e4dadcbb0ece4/badge_github.png" /></a></td>
+    <td align="center"><a href="http://apps.obtainium.imranr.dev/redirect.html?r=obtainium://add/https://github.com/Materialious/Materialious"><img height="54" alt="Get it on Obtainium" src="https://raw.githubusercontent.com/ImranR98/Obtainium/e3fcf6e0b5187445a76462b4042aba6b2fc15047/assets/graphics/badge_obtainium.png" /></a></td>
   </tr>
 </table>
+
+## Android TV
+
+[Download the Android TV APK][android-tv]
+
+The TV edition checks GitHub for updates and asks before installing them. Android may ask you to allow installs from Materialious. It installs separately from the regular Android app.
+
+[win-x64]: https://github.com/Materialious/Materialious/releases/latest/download/Materialious-win32-x64.exe
+[win-arm64]: https://github.com/Materialious/Materialious/releases/latest/download/Materialious-win32-arm64.exe
+[mac]: https://github.com/Materialious/Materialious/releases/latest/download/Materialious-darwin-universal.dmg
+[deb-x64]: https://github.com/Materialious/Materialious/releases/latest/download/Materialious-linux-amd64.deb
+[deb-arm64]: https://github.com/Materialious/Materialious/releases/latest/download/Materialious-linux-arm64.deb
+[rpm-x64]: https://github.com/Materialious/Materialious/releases/latest/download/Materialious-linux-x86_64.rpm
+[rpm-arm64]: https://github.com/Materialious/Materialious/releases/latest/download/Materialious-linux-aarch64.rpm
+[appimage-x64]: https://github.com/Materialious/Materialious/releases/latest/download/Materialious-linux-x86_64.AppImage
+[appimage-arm64]: https://github.com/Materialious/Materialious/releases/latest/download/Materialious-linux-arm64.AppImage
+[zip-x64]: https://github.com/Materialious/Materialious/releases/latest/download/Materialious-linux-x64.zip
+[zip-arm64]: https://github.com/Materialious/Materialious/releases/latest/download/Materialious-linux-arm64.zip
+[android-tv]: https://github.com/Materialious/Materialious/releases/latest/download/app-universal-release-tv-signed.apk
 
 # Translations
 

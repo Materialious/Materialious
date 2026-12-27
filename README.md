@@ -124,7 +124,7 @@ Run the command for your distribution from the folder you downloaded the package
 <table>
   <tr>
     <td align="center"><a href="https://f-droid.org/packages/us.materialio.app/"><img height="80" alt="Get it on F-Droid" src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png" /></a></td>
-    <td align="center"><a href="https://apt.izzysoft.de/fdroid/index/apk/us.materialio.app"><img height="80" alt="Get it on IzzyOnDroid" src="https://codeberg.org/IzzyOnDroid/repo/raw/commit/9873f08e282332a231e64d9729f810f427a521e4/assets/IzzyOnDroid.png" /></a></td>
+    <td align="center"><a href="https://apt.izzysoft.de/fdroid/index/apk/us.materialio.app"><img height="80" alt="Get it on IzzyOnDroid" src="https://gitlab.com/IzzyOnDroid/repo/-/raw/9873f08e282332a231e64d9729f810f427a521e4/assets/IzzyOnDroid.png" /></a></td>
   </tr>
   <tr>
     <td align="center"><a href="https://github.com/Materialious/Materialious/releases/latest/download/app-universal-release-signed.apk"><img height="80" alt="Get it on GitHub" src="https://raw.githubusercontent.com/NeoApplications/Neo-Backup/034b226cea5c1b30eb4f6a6f313e4dadcbb0ece4/badge_github.png" /></a></td>

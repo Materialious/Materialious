@@ -36,6 +36,7 @@ export async function runSequelizeMigrations(sequelize: Sequelize) {
 	await widenToText(sequelize, 'UserHistory', 'titleCipher');
 	await widenToText(sequelize, 'UserHistory', 'authorCipher');
 	await widenToText(sequelize, 'UserHistory', 'thumbnailCipher');
+	await widenToText(sequelize, 'Subscriptions', 'channelNameCipher');
 	await hashLegacyPasswordHashes(sequelize);
 	await deleteOrphanedUserData(sequelize);
 }

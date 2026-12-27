@@ -237,7 +237,7 @@ export function getSequelize(): {
 			allowNull: false
 		},
 		channelNameCipher: {
-			type: DataTypes.STRING,
+			type: DataTypes.TEXT,
 			allowNull: false
 		},
 		channelNameNonce: {

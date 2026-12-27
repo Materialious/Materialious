@@ -31,20 +31,25 @@ export async function runSequelizeMigrations(sequelize: Sequelize) {
 		});
 	}
 
-	await widenKeyValues(sequelize);
+	// 255 characters is too few for channel categories, long non-Latin text and thumbnail URLs.
+	await widenToText(sequelize, 'UserKeyValue', 'valueCipher');
+	await widenToText(sequelize, 'UserHistory', 'titleCipher');
+	await widenToText(sequelize, 'UserHistory', 'authorCipher');
+	await widenToText(sequelize, 'UserHistory', 'thumbnailCipher');
+	await widenToText(sequelize, 'Subscriptions', 'channelNameCipher');
 	await hashLegacyPasswordHashes(sequelize);
 	await deleteOrphanedUserData(sequelize);
 }
 
-// Values were limited to 255 characters, too few for channel categories. SQLite never
-// enforced it, and changing a column there means rebuilding the table.
-async function widenKeyValues(sequelize: Sequelize) {
+// Lifts the 255 character limit of a required string column. SQLite never enforced
+// it, and changing a column there means rebuilding the table.
+async function widenToText(sequelize: Sequelize, model: string, column: string) {
 	if (sequelize.getDialect() === 'sqlite') return;
 	const queryInterface = sequelize.getQueryInterface();
-	const table = sequelize.models.UserKeyValue.getTableName();
-	const { valueCipher } = await queryInterface.describeTable(table);
-	if (/text/i.test(valueCipher.type)) return;
-	await queryInterface.changeColumn(table, 'valueCipher', {
+	const table = sequelize.models[model].getTableName();
+	const columns = await queryInterface.describeTable(table);
+	if (/text/i.test(columns[column].type)) return;
+	await queryInterface.changeColumn(table, column, {
 		type: DataTypes.TEXT,
 		allowNull: false
 	});

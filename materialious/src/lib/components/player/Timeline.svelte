@@ -1,15 +1,14 @@
 <script lang="ts">
 	import type { ParsedDescription, Timestamp } from '#lib/description';
-	import { invidiousInstanceStore, sponsorBlockTimelineStore } from '#lib/store';
+	import { sponsorBlockTimelineStore } from '#lib/store';
 	import type { Segment } from 'sponsorblock-api';
 	import { Slider } from 'melt/builders';
 	import { _ } from '#lib/i18n/index';
 	import { ImageCache } from '#lib/images';
 	import type { VideoPlay } from '#lib/api/model';
 	import {
-		generateThumbnailWebVTT,
 		drawTimelineThumbnail,
-		storyboardThumbnails,
+		loadStoryboard,
 		type TimelineThumbnail
 	} from '#lib/player/thumbnails';
 	import { onDestroy, onMount } from 'svelte';
@@ -139,46 +138,16 @@
 		return () => unbinds.forEach((unbind) => unbind());
 	});
 
-	onMount(async () => {
+	onMount(() => {
 		playerElement?.addEventListener('timeupdate', () => {
 			const buffered = playerElement.buffered;
 
 			playerBufferedTo = buffered.length > 0 ? buffered.end(0) : 0;
 		});
 
-		if (video.storyboards && video.storyboards.length > 2) {
-			let thumbnailVTT: string | undefined;
-
-			const selectedStoryboard = video.storyboards[2];
-
-			if (
-				video.fallbackPatch === 'youtubejs' &&
-				typeof selectedStoryboard.rows !== 'undefined' &&
-				typeof selectedStoryboard.columns !== 'undefined'
-			) {
-				thumbnailVTT = generateThumbnailWebVTT(
-					{
-						...selectedStoryboard,
-						rows: selectedStoryboard.rows,
-						columns: selectedStoryboard.columns
-					},
-					playerMaxKnownTime
-				);
-			} else if (!video.fallbackPatch) {
-				const thumbnailVTTResp = await fetch(`${$invidiousInstanceStore}${selectedStoryboard.url}`);
-				if (thumbnailVTTResp.ok) thumbnailVTT = await thumbnailVTTResp.text();
-			}
-
-			if (thumbnailVTT) {
-				try {
-					storyboardThumbnails(thumbnailVTT).then((thumbnails) => {
-						playerTimelineThumbnails = thumbnails;
-					});
-				} catch {
-					// Continue regardless of error.
-				}
-			}
-		}
+		loadStoryboard(video, playerMaxKnownTime)
+			.then((loaded) => (playerTimelineThumbnails = loaded))
+			.catch(() => {});
 	});
 
 	onDestroy(() => {

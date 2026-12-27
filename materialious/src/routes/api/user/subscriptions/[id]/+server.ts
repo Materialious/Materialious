@@ -5,7 +5,7 @@ import z from 'zod';
 const zSubscriptionCreate = z.object({
 	channelIdCipher: z.string().max(255),
 	channelIdNonce: z.string().max(255),
-	channelNameCipher: z.string().max(255),
+	channelNameCipher: z.string().max(4096),
 	channelNameNonce: z.string().max(255)
 });
 

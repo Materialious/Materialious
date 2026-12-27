@@ -4,7 +4,6 @@
 	import type { Comments, PlaylistPage } from '#lib/api/model';
 	import Thumbnail from '#lib/components/thumbnail/VideoThumbnail.svelte';
 	import Transcript from '#lib/components/watch/Transcript.svelte';
-	import { getBestThumbnail } from '#lib/images';
 	import { letterCase } from '#lib/letterCasing';
 	import { numberWithCommas } from '#lib/numbers';
 	import {
@@ -35,6 +34,7 @@
 	import Author from '#lib/components/Author.svelte';
 	import Description from '#lib/components/watch/Description.svelte';
 	import LikesDislikes from '#lib/components/watch/LikesDislikes.svelte';
+	import Chapters from '#lib/components/watch/Chapters.svelte';
 	import Comment from '#lib/components/watch/Comment.svelte';
 	import { expandSummery } from '#lib/utils';
 	import { humanizeSeconds, relativeTimestamp } from '#lib/time';
@@ -644,72 +644,14 @@
 			</article>
 
 			{#if data.content.timestamps.length > 0}
-				<article class="border">
-					<details>
-						<summary id="chapter-section" class="bold none">
-							<nav>
-								<div class="max">
-									<p>{$_('player.chapters')}</p>
-								</div>
-							</nav>
-						</summary>
-						<div class="space"></div>
-						<div class="chapter-list" id="chapters">
-							<ul class="list">
-								{#each data.content.timestamps as timestamp (timestamp)}
-									<li>
-										<img
-											class="round large"
-											loading="lazy"
-											src={getBestThumbnail(data.video.videoThumbnails) as string}
-											alt="Thumbnail for current video"
-											role="presentation"
-											onclick={() => {
-												if (playerElement) playerElement.currentTime = timestamp.time;
-											}}
-										/>
-										<div
-											role="presentation"
-											onclick={() => {
-												if (playerElement) playerElement.currentTime = timestamp.time;
-											}}
-											class="max"
-											style="white-space: pre-line; overflow-wrap: break-word;"
-										>
-											<p style="margin: 0;">{timestamp.title}</p>
-											<span
-												class:primary={playerCurrentTime >= timestamp.time &&
-													(playerCurrentTime <= timestamp.endTime || timestamp.endTime === -1)}
-												class="chip no-margin">{timestamp.timePretty}</span
-											>
-										</div>
-										<Share
-											shares={[
-												{
-													type: 'materialious',
-													path: `${resolve('/(app)/watch/[slug]', { slug: data.video.videoId })}?time=${Math.round(timestamp.time)}`
-												},
-												{
-													type: 'invidious',
-													path: `/watch?v=${data.video.videoId}&t=${Math.round(timestamp.time)}`
-												},
-												{
-													type: 'invidious redirect',
-													path: `/watch?v=${data.video.videoId}&t=${Math.round(timestamp.time)}`
-												},
-												{
-													type: 'youtube',
-													path: `/watch?v=${data.video.videoId}&t=${Math.round(timestamp.time)}`
-												}
-											]}
-											iconOnly={true}
-										/>
-									</li>
-								{/each}
-							</ul>
-						</div>
-					</details>
-				</article>
+				<Chapters
+					video={data.video}
+					chapters={data.content.timestamps}
+					currentTime={playerCurrentTime}
+					onSeek={(time) => {
+						if (playerElement) playerElement.currentTime = time;
+					}}
+				/>
 			{/if}
 
 			{#if comments && comments.comments.length > 0}
@@ -827,14 +769,9 @@
 {/if}
 
 <style>
-	.chapter-list,
 	.comment-list {
 		overflow-y: scroll;
 		overflow-x: hidden;
-	}
-
-	.chapter-list {
-		max-height: 300px;
 	}
 
 	.comment-list {

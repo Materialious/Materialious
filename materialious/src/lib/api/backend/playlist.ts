@@ -131,6 +131,16 @@ export async function postPersonalPlaylistBackend(title: string, options: Reques
 	return prefix + created.id;
 }
 
+export async function renamePersonalPlaylistBackend(id: string, title: string) {
+	const titleField = await encrypt(title);
+	await checked(
+		await backendFetch(path(id), {
+			method: 'PATCH',
+			body: JSON.stringify({ titleCipher: titleField.cipher, titleNonce: titleField.nonce })
+		})
+	);
+}
+
 export async function deletePersonalPlaylistBackend(id: string) {
 	await checked(await backendFetch(path(id), { method: 'DELETE' }));
 }

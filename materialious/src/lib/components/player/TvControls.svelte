@@ -6,15 +6,10 @@
 	import { letterCase } from '#lib/letterCasing';
 	import { videoLength } from '#lib/numbers';
 	import { truncate } from '#lib/utils';
+	import { sponsorBlockTimelineStore, activeCaptionTrack } from '#lib/store';
 	import {
-		invidiousInstanceStore,
-		sponsorBlockTimelineStore,
-		activeCaptionTrack
-	} from '#lib/store';
-	import {
-		generateThumbnailWebVTT,
 		drawTimelineThumbnail,
-		storyboardThumbnails,
+		loadStoryboard,
 		type TimelineThumbnail
 	} from '#lib/player/thumbnails';
 	import { ImageCache } from '#lib/images';
@@ -40,7 +35,8 @@
 		onSettings,
 		onInfo,
 		rowElement = $bindable(),
-		timelineElement = $bindable()
+		timelineElement = $bindable(),
+		thumbnails = $bindable([])
 	}: {
 		video: VideoPlay;
 		content: ParsedDescription;
@@ -57,6 +53,8 @@
 		onInfo: (opener: HTMLElement) => void;
 		rowElement: HTMLElement | undefined;
 		timelineElement: HTMLElement | undefined;
+		/** Storyboard frames, loaded here and shared with TvInfo. */
+		thumbnails?: TimelineThumbnail[];
 	} = $props();
 
 	let playing = $state(false);
@@ -103,7 +101,6 @@
 	}
 
 	// Storyboard seek preview (same sources Timeline uses).
-	let thumbnails: TimelineThumbnail[] = $state([]);
 	let previewCanvas: HTMLCanvasElement | undefined = $state();
 	const thumbnailCache = new ImageCache();
 
@@ -124,35 +121,10 @@
 		playing = false;
 	}
 
-	onMount(async () => {
-		if (video.storyboards && video.storyboards.length > 2) {
-			const selectedStoryboard = video.storyboards[2];
-			let thumbnailVTT: string | undefined;
-
-			if (
-				video.fallbackPatch === 'youtubejs' &&
-				typeof selectedStoryboard.rows !== 'undefined' &&
-				typeof selectedStoryboard.columns !== 'undefined'
-			) {
-				thumbnailVTT = generateThumbnailWebVTT(
-					{
-						...selectedStoryboard,
-						rows: selectedStoryboard.rows,
-						columns: selectedStoryboard.columns
-					},
-					video.lengthSeconds
-				);
-			} else if (!video.fallbackPatch) {
-				const thumbnailVTTResp = await fetch(`${$invidiousInstanceStore}${selectedStoryboard.url}`);
-				if (thumbnailVTTResp.ok) thumbnailVTT = await thumbnailVTTResp.text();
-			}
-
-			if (thumbnailVTT) {
-				storyboardThumbnails(thumbnailVTT)
-					.then((storyboardThumbnails) => (thumbnails = storyboardThumbnails))
-					.catch(() => {});
-			}
-		}
+	onMount(() => {
+		loadStoryboard(video, video.lengthSeconds)
+			.then((loaded) => (thumbnails = loaded))
+			.catch(() => {});
 	});
 
 	$effect(() => {

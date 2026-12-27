@@ -1,6 +1,8 @@
-import type { StoryBoard } from '#lib/api/model';
+import { get } from 'svelte/store';
+import type { StoryBoard, VideoPlay } from '#lib/api/model';
 import { ImageCache } from '#lib/images';
 import { parseText } from 'media-captions';
+import { invidiousInstanceStore } from '#lib/store';
 import { findElementForTime } from '#lib/utils';
 
 export interface TimelineThumbnail {
@@ -108,6 +110,32 @@ export async function storyboardThumbnails(WebVTT: string): Promise<TimelineThum
 	});
 
 	return thumbnails;
+}
+
+export function hasStoryboard(video: VideoPlay): boolean {
+	return (video.storyboards?.length ?? 0) > 2;
+}
+
+/** Storyboard frames of a video, empty when it has none. */
+export async function loadStoryboard(
+	video: VideoPlay,
+	videoLengthSeconds: number
+): Promise<TimelineThumbnail[]> {
+	if (!video.storyboards || !hasStoryboard(video)) return [];
+
+	const storyboard = video.storyboards[2];
+	const { rows, columns } = storyboard;
+
+	if (video.fallbackPatch === 'youtubejs' && rows !== undefined && columns !== undefined) {
+		return storyboardThumbnails(
+			generateThumbnailWebVTT({ ...storyboard, rows, columns }, videoLengthSeconds)
+		);
+	}
+
+	if (video.fallbackPatch) return [];
+
+	const response = await fetch(`${get(invidiousInstanceStore)}${storyboard.url}`);
+	return response.ok ? storyboardThumbnails(await response.text()) : [];
 }
 
 export async function drawTimelineThumbnail(

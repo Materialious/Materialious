@@ -34,6 +34,8 @@
 		idPrefix?: string;
 		/** Ends the list with a link to the rest, for remotes that cannot reach one above it. */
 		moreHref?: string;
+		/** The item that is playing, marked with `aria-current`. */
+		currentItemId?: string;
 	}
 
 	let {
@@ -45,7 +47,8 @@
 		rememberLastItem = true,
 		row = false,
 		idPrefix = '',
-		moreHref
+		moreHref,
+		currentItemId
 	}: Props = $props();
 
 	let gridElement: HTMLElement | undefined = $state();
@@ -247,6 +250,7 @@
 								} else handleItemSelect(event, idPrefix + uniqueItemId);
 							}}
 							id={idPrefix + uniqueItemId}
+							aria-current={uniqueItemId === currentItemId ? 'true' : undefined}
 							class="no-padding item-select border"
 							class:bulk-selection={multipleActions}
 							class:selected={multipleActions && selectedIds.has(uniqueItemId)}

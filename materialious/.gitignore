@@ -17,5 +17,6 @@ android/release.jks*
 .electron-cache
 **/.settings/**
 /shared/dist
+/materialious-dev.db*
 .playwright-cli/
 static/nodejsAndroid/

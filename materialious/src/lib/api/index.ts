@@ -5,6 +5,7 @@ import {
 	getPlaylistBackend,
 	isMaterialiousPlaylist,
 	postPersonalPlaylistBackend,
+	renamePersonalPlaylistBackend,
 	removePlaylistVideoBackend
 } from './backend/playlist';
 import { getVideoYTjs, getVideoPageYTjs, continueVideoPlayerYTjs } from '#lib/api/youtubejs/video';
@@ -109,6 +110,7 @@ import {
 	getPersonalPlaylistsInvidious,
 	getPlaylistInvidious,
 	postPersonalPlaylistInvidious,
+	renamePersonalPlaylistInvidious,
 	removePlaylistVideoInvidious
 } from './invidious/playlist';
 import {
@@ -126,6 +128,7 @@ import {
 	getPlaylistLocal,
 	isLocalPlaylist,
 	postPersonalPlaylistLocal,
+	renamePersonalPlaylistLocal,
 	removePlaylistVideoLocal
 } from './local/playlist';
 import { localDb } from '#lib/dexie';
@@ -577,6 +580,13 @@ export async function deletePersonalPlaylist(playlistId: string) {
 	if (isMaterialiousPlaylist(playlistId)) await deletePersonalPlaylistBackend(playlistId);
 	else if (isLocalPlaylist(playlistId)) await deletePersonalPlaylistLocal(playlistId);
 	else await deletePersonalPlaylistInvidious(playlistId);
+	invalidatePersonalPlaylists();
+}
+
+export async function renamePersonalPlaylist(playlistId: string, title: string) {
+	if (isMaterialiousPlaylist(playlistId)) await renamePersonalPlaylistBackend(playlistId, title);
+	else if (isLocalPlaylist(playlistId)) await renamePersonalPlaylistLocal(playlistId, title);
+	else await renamePersonalPlaylistInvidious(playlistId, title);
 	invalidatePersonalPlaylists();
 }
 

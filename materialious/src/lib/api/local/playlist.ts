@@ -63,6 +63,11 @@ export async function postPersonalPlaylistLocal(title: string): Promise<string> 
 	return playlistId;
 }
 
+export async function renamePersonalPlaylistLocal(id: string, title: string) {
+	const updated = await localDb.playlists.update(id, { title, updated: new Date() });
+	if (!updated) throw new Error('This playlist is not on this device');
+}
+
 export async function deletePersonalPlaylistLocal(id: string) {
 	await localDb.playlists.delete(id);
 }

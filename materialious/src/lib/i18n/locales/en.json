@@ -231,6 +231,8 @@
 	},
 	"playlist": {
 		"createPlaylist": "Create playlist",
+		"rename": "Rename playlist",
+		"renameFailed": "Couldn't rename playlist",
 		"public": "Public",
 		"unlisted": "Unlisted",
 		"private": "Private",

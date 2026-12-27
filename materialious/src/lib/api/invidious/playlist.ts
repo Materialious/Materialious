@@ -51,6 +51,19 @@ export async function getPersonalPlaylistsInvidious(
 	return await resp.json();
 }
 
+export async function renamePersonalPlaylistInvidious(playlistId: string, title: string) {
+	const headers: Record<string, Record<string, string>> = buildAuthHeaders();
+	headers['headers']['Content-type'] = 'application/json';
+
+	await fetchErrorHandle(
+		await fetch(buildPath(`auth/playlists/${playlistId}`), {
+			method: 'PATCH',
+			body: JSON.stringify({ title }),
+			...headers
+		})
+	);
+}
+
 export async function deletePersonalPlaylistInvidious(playlistId: string) {
 	await fetchErrorHandle(
 		await fetch(buildPath(`auth/playlists/${playlistId}`), {

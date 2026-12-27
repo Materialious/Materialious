@@ -6,7 +6,7 @@ const USER_AGENT =
 	'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36(KHTML, like Gecko)';
 
 const CORS_ORIGIN = 'https://www.youtube.com';
-const CORS_METHODS = 'GET, POST, PUT, DELETE, OPTIONS';
+const CORS_METHODS = 'GET, POST, PUT, PATCH, DELETE, OPTIONS';
 const CORS_HEADERS = [
 	'Origin',
 	'X-Requested-With',

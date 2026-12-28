@@ -63,7 +63,9 @@
         "storage": "再生リストの保存",
         "encryptedPrivate": "Materialious アカウントにより、非公開かつ暗号化されています。",
         "thisDevice": "このデバイス",
-        "localPrivate": "非公開で、このデバイスに保存されています。"
+        "localPrivate": "非公開で、このデバイスに保存されています。",
+        "rename": "プレイリストの名前を変更",
+        "renameFailed": "プレイリストの名前を変更できませんでした"
     },
     "thumbnail": {
         "live": "ライブ",

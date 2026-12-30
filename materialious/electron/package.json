@@ -47,7 +47,7 @@
 	},
 	"devDependencies": {
 		"@capacitor/cli": "^9.2.0",
-		"electron": "^45.5.0",
+		"electron": "^45.8.2",
 		"electron-builder": "^26.18.0",
 		"electron-rebuild": "^3.2.9",
 		"typescript": "^7.1.2"

@@ -50,7 +50,7 @@
 		"electron": "^45.5.0",
 		"electron-builder": "^26.18.0",
 		"electron-rebuild": "^3.2.9",
-		"typescript": "^7.0.2"
+		"typescript": "^7.1.2"
 	},
 	"overrides": {
 		"tar": "^8.1.9",

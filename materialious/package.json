@@ -111,7 +111,7 @@
 		"googlevideo": "^5.1.0",
 		"jsdom": "^30.1.1",
 		"jsqr": "^1.4.0",
-		"libsodium-wrappers-sumo": "^0.8.4",
+		"libsodium-wrappers-sumo": "^0.9.0",
 		"mariadb": "^3.5.4",
 		"mediabunny": "^1.66.5",
 		"mysql2": "^3.27.0",

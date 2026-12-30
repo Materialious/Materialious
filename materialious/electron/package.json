@@ -39,7 +39,7 @@
 		"electron-unhandled": "^6.0.0",
 		"electron-updater": "^6.8.11",
 		"electron-window-state": "^5.0.3",
-		"googlevideo": "^5.1.0",
+		"googlevideo": "^5.2.0",
 		"jsdom": "^31.0.1",
 		"jsonfile": "^6.2.1",
 		"mediabunny": "^1.66.5",
@@ -50,7 +50,7 @@
 		"electron": "^45.5.0",
 		"electron-builder": "^26.18.0",
 		"electron-rebuild": "^3.2.9",
-		"typescript": "^7.0.2"
+		"typescript": "^7.1.2"
 	},
 	"overrides": {
 		"tar": "^8.1.9",

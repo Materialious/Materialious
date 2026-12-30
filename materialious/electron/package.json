@@ -39,7 +39,7 @@
 		"electron-unhandled": "^6.0.0",
 		"electron-updater": "^6.8.11",
 		"electron-window-state": "^5.0.3",
-		"googlevideo": "^5.1.0",
+		"googlevideo": "^5.2.0",
 		"jsdom": "^31.0.1",
 		"jsonfile": "^6.2.1",
 		"mediabunny": "^1.66.5",

@@ -8,7 +8,12 @@ import {
 	homeSectionIds,
 	moveHomeSection
 } from '../src/lib/homeSections.ts';
-import { historyOffset, isUnfinished, minutesLeft } from '../src/lib/watchProgress.ts';
+import {
+	historyOffset,
+	isUnfinished,
+	minutesLeft,
+	watchProgressPercent
+} from '../src/lib/watchProgress.ts';
 
 const ids = (sections: { id: string }[]) => sections.map((section) => section.id);
 
@@ -44,6 +49,14 @@ test('each section has its own layout unless changed', () => {
 test('shows at least one minute left', () => {
 	assert.equal(minutesLeft({ progress: 300, lengthSeconds: 600 }), 5);
 	assert.equal(minutesLeft({ progress: 585, lengthSeconds: 600 }), 1);
+});
+
+test('shows how much of a video was watched as a percentage', () => {
+	assert.equal(watchProgressPercent({ progress: 150, lengthSeconds: 600 }), 25);
+	assert.equal(watchProgressPercent({ progress: 900, lengthSeconds: 600 }), 100);
+	assert.equal(watchProgressPercent({ progress: -10, lengthSeconds: 600 }), 0);
+	assert.equal(watchProgressPercent({ progress: 10, lengthSeconds: 0 }), undefined);
+	assert.equal(watchProgressPercent({ progress: Number.NaN, lengthSeconds: 600 }), 0);
 });
 
 test('keeps a row limit only when one is set', () => {

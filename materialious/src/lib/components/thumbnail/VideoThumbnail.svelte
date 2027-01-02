@@ -24,6 +24,7 @@
 	import { getDeArrow, getThumbnailDeArrow, pickDeArrow } from '#lib/api/dearrow';
 	import AuthorAvatar from '../AuthorAvatar.svelte';
 	import Share from '../Share.svelte';
+	import WatchProgressBar from '../WatchProgressBar.svelte';
 	import PlaylistManager from '../PlaylistManager.svelte';
 	import CategoryOptions from '../categories/CategoryOptions.svelte';
 	import Popup from '../popup/Popup.svelte';
@@ -70,7 +71,8 @@
 		watchUrl.searchParams.set('playlist', playlistId);
 	}
 
-	let progress: string | undefined = $state();
+	let progress: number | undefined = $state();
+	let hasProgress = $derived(progress !== undefined);
 	let historyRequest = 0;
 
 	const highQualityThumbnailSrc =
@@ -187,12 +189,12 @@
 		// Live videos have no length.
 		const watched = Math.max(1, video.lengthSeconds || 0);
 		await saveWatchHistory(video, watched);
-		progress = String(watched);
+		progress = watched;
 	}
 
 	async function toggleWatched() {
 		historyRequest++;
-		if (progress) {
+		if (hasProgress) {
 			await deleteWatchHistoryItem(video.videoId);
 			progress = undefined;
 		} else {
@@ -276,7 +278,7 @@
 			const request = ++historyRequest;
 			progress = undefined;
 			queueGetWatchHistory(video.videoId).then((watchHistory) => {
-				if (request === historyRequest) progress = watchHistory?.progress.toString();
+				if (request === historyRequest) progress = watchHistory?.progress;
 			});
 		});
 
@@ -349,8 +351,8 @@
 				/>
 			{/if}
 			{#if actionsView === 'root'}
-				<PopupItem icon={progress ? 'visibility_off' : 'visibility'} onclick={toggleWatched}>
-					{progress ? $_('markAs.unwatched') : $_('markAs.watched')}
+				<PopupItem icon={hasProgress ? 'visibility_off' : 'visibility'} onclick={toggleWatched}>
+					{hasProgress ? $_('markAs.unwatched') : $_('markAs.watched')}
 				</PopupItem>
 				<PopupItem icon="disabled_visible" opensView onclick={() => (actionsView = 'filter')}>
 					{$_('layout.filter.addFilter')}
@@ -422,7 +424,6 @@
 				<div class:crop={thumbnailHeight > thumbnailWidth || useYtCrop} class:yt-crop={useYtCrop}>
 					<img
 						class="responsive"
-						class:watched={progress}
 						{...thumbnail.image}
 						bind:this={thumbnailImageElement}
 						decoding="async"
@@ -436,9 +437,10 @@
 				{/if}
 
 				{#if !isAndroidTv() && !sideways}
-					{#if progress}
+					{#if hasProgress}
 						<button
 							class="chip surface-container-highest"
+							aria-label={$_('markAs.unwatched')}
 							onclick={(e) => {
 								e.stopPropagation();
 								e.preventDefault();
@@ -454,6 +456,7 @@
 					{:else}
 						<button
 							class="chip surface-container-highest"
+							aria-label={$_('markAs.watched')}
 							onclick={(e) => {
 								e.stopPropagation();
 								e.preventDefault();
@@ -476,13 +479,8 @@
 					{/if}
 				{/if}
 			</div>
-			{#if progress}
-				<progress
-					class="absolute right bottom"
-					style="z-index: 1;"
-					value={progress}
-					max={video.lengthSeconds}
-				></progress>
+			{#if progress !== undefined}
+				<WatchProgressBar progress={progress} lengthSeconds={video.lengthSeconds} />
 			{/if}
 			{#if !('liveVideo' in video) || !video.liveVideo}
 				{#if video.lengthSeconds !== 0}
@@ -723,10 +721,13 @@
 		position: absolute;
 		top: 8px;
 		right: 8px;
+		opacity: 0;
+		transition: opacity 0.15s ease;
 	}
 
-	.watched {
-		filter: brightness(40%);
+	.thumbnail-image:hover .chip,
+	.thumbnail-image .chip:focus-visible {
+		opacity: 1;
 	}
 
 	.align-end {

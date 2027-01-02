@@ -6,6 +6,7 @@
 	import { resolveWatchPath } from '#lib/paths';
 	import { deArrowEnabledStore, feedLastItemId, playerState } from '#lib/store';
 	import type { ThumbnailVideo } from '#lib/thumbnail';
+	import WatchProgressBar from '#lib/components/WatchProgressBar.svelte';
 	import { minutesLeft } from '#lib/watchProgress';
 	import { onMount } from 'svelte';
 
@@ -98,9 +99,7 @@
 	<div class="picture">
 		{#if image}<img src={image} alt="" />{/if}
 		{#if watched}
-			<div class="bar">
-				<div style:width="{Math.min(100, (watched.progress / watched.lengthSeconds) * 100)}%"></div>
-			</div>
+			<WatchProgressBar progress={watched.progress} lengthSeconds={watched.lengthSeconds} />
 		{/if}
 	</div>
 	<div class="text">
@@ -145,18 +144,6 @@
 		object-fit: cover;
 	}
 
-	.bar {
-		position: absolute;
-		inset: auto 0 0;
-		height: 0.25rem;
-		background: #fff6;
-	}
-
-	.bar div {
-		height: 100%;
-		background: var(--primary);
-	}
-
 	.text {
 		display: flex;
 		flex-direction: column;
@@ -196,11 +183,6 @@
 		position: absolute;
 		inset: 0;
 		aspect-ratio: auto;
-	}
-
-	.lead .bar {
-		z-index: 1;
-		height: 0.3rem;
 	}
 
 	.lead .text {
